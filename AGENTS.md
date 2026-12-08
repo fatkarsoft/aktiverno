@@ -38,7 +38,7 @@ Verify version, license and compatibility before adding any dependency; record t
 - Server Actions may call use cases but are never the only entry point for a business operation.
 - A module may import another module only through its `contracts/` (public API). Never import another module's internals or persistence models.
 - No circular module dependencies.
-- Booking, availability and resource allocation stay inside one transactional boundary (`bookings` module owns allocation).
+- Booking, availability and resource allocation stay inside one transactional boundary (the `reservations` module owns allocation, ADR-0002).
 - PostgreSQL is the source of truth for capacity. Redis is never authoritative. Realtime never replaces transactions.
 - Every tenant-scoped query is filtered by an organization ID taken from the server-side request context, never from the client.
 - Raw SQL only with parameters (`Prisma.sql` / tagged templates). Never `$queryRawUnsafe` with interpolated input.
@@ -110,15 +110,20 @@ Local commits are allowed only when the owner has authorized them for the sessio
 
 ## 13. Commands
 
-Not available yet — the application is not scaffolded (Phase 0). Sprint 1 will define and record here:
+Requirements: Node.js 22.12+ or 24 LTS, pnpm via Corepack (`corepack enable`), Docker Desktop. Copy `.env.example` to `.env` (git-ignored) and set `POSTGRES_PASSWORD` and the database URLs.
 
 ```text
-pnpm install          # install (package manager pending: TD-004)
-pnpm dev              # local dev server
-pnpm build            # production build
-pnpm typecheck        # tsc --noEmit
-pnpm lint             # lint
-pnpm test             # unit tests
-pnpm test:integration # PostgreSQL integration + concurrency tests
-docker compose up -d  # local PostgreSQL + Redis
+docker compose up -d       # local PostgreSQL 17, Redis 8, Mailpit (127.0.0.1 only)
+pnpm install               # install dependencies
+pnpm db:generate           # generate the Prisma client (src/generated, not committed)
+pnpm db:migrate            # create/apply migrations in development (prisma migrate dev)
+pnpm dev                   # dev server on http://localhost:3000
+pnpm typecheck             # tsc --noEmit
+pnpm lint                  # ESLint (incl. raw-SQL safety rule)
+pnpm format:check          # Prettier
+pnpm depcruise             # module boundary rules (.dependency-cruiser.cjs)
+pnpm test                  # unit tests (Vitest)
+pnpm test:integration      # real PostgreSQL; resets the *_test database from TEST_DATABASE_URL
+pnpm build                 # prisma generate + next build (standalone output)
+pnpm check                 # typecheck + lint + format + depcruise + unit tests
 ```

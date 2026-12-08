@@ -24,39 +24,58 @@ Versions below were checked on 2026-12-07 via official sites/release notes; exac
 | ID | Topic | Status | Proposal / notes |
 |---|---|---|---|
 | TD-001 | Realtime provider identity | **RESOLVED** (2026-12-07) | Owner confirmed **Pubb** (pubb.io, github.com/pubbio). Verified capabilities in §1; integration design ADR-0010. |
-| TD-002 | Node.js runtime + base image | PROPOSED | Node.js 24 LTS (or 22 LTS) — choose the Active LTS supported by Next.js 16 and Prisma 7 at install time; `node:<lts>-alpine` runtime image. |
-| TD-003 | PostgreSQL version | PROPOSED | Latest stable major supported by Prisma 7 (17 or 18), official Docker image. |
-| TD-004 | Package manager | PROPOSED | **pnpm** (strict dependency resolution, fast, lockfile). Alternative: npm (zero setup). Requires Corepack on dev machines. |
-| TD-005 | Zod (validation) | PROPOSED — MVP needed | Request/response validation shared by API, forms and OpenAPI generation. MIT. Alternatives: Valibot, ArkType. Better Auth also uses Zod internally. |
+| TD-002 | Node.js runtime + base image | DECIDED (Sprint 1) | Docker/CI: Node.js 24 LTS, `node:24-alpine`. Local dev: Node 22.12+ or 24 (`engines`). Next 16.5 needs ≥ 20.9, Prisma 7.10 `^20.19 \|\| ^22.12 \|\| >=24`, Vitest 5 `^22.12 \|\| ^24`. |
+| TD-003 | PostgreSQL version | DECIDED (Sprint 1) | `postgres:17-alpine` locally (Compose) and in CI. Agent cloud sandbox runs integration tests on PostgreSQL 16 (no Docker there). |
+| TD-004 | Package manager | APPROVED (owner, 2026-12-08) | **pnpm** 10.28.0 pinned via `packageManager`; `corepack enable` on dev machines. Build scripts allowed only for listed packages (`pnpm.onlyBuiltDependencies`). |
+| TD-005 | Zod (validation) | ADOPTED (Sprint 1) | zod 4.6.7, MIT. Validation + OpenAPI schemas via built-in `z.toJSONSchema`. |
 | TD-006 | Mobile/API authentication | PENDING (future) | Better Auth bearer / JWT plugins or Expo plugin; decide before mobile work. Web uses cookies. |
 | TD-007 | BullMQ | DEFERRED | See ADR-0006. Revisit on job volume. |
 | TD-008 | Better Auth secondary storage in Redis | DEFERRED | Only if session lookups become a bottleneck. |
 | TD-009 | Email provider | PENDING | Candidates: Amazon SES, Resend, Postmark, SMTP. Requires owner choice (cost, KVKK). Dev: Mailpit container. |
-| TD-010 | dependency-cruiser | PROPOSED — MVP needed | Enforce module boundaries and no cycles in CI. MIT. Alternative: ESLint `import/no-restricted-paths`/boundaries plugin. |
-| TD-011 | ID strategy | PROPOSED | UUID v7 generated in app (`uuid` package, MIT) or PostgreSQL 18 `uuidv7()` if PG 18 chosen (no dependency). |
+| TD-010 | dependency-cruiser | ADOPTED (Sprint 1) | 18.9.0, MIT. Rules in `.dependency-cruiser.cjs`; verified to fail on deliberate violations. |
+| TD-011 | ID strategy | ADOPTED (Sprint 1) | UUID v7 generated in app by `src/shared/ids.ts` (RFC 9562, monotonic, no dependency). |
 | TD-012 | i18n library | PROPOSED — needs approval (not in candidate list) | `next-intl` (MIT) — App Router support, ICU messages, locale routing. Alternative: minimal own dictionary loader (YAGNI-friendly but loses pluralization/ICU). |
 | TD-013 | DB roles and RLS | PROPOSED / DEFERRED | Separate migration vs app roles; revoke UPDATE/DELETE on `audit_log` for app role. RLS deferred (ADR-0003). |
 | TD-014 | Hosting provider & region | PENDING — owner | KVKK cross-border transfer implications (Turkey vs EU). |
 | TD-015 | Calendar / scheduler UI | PROPOSED — later sprint | FullCalendar **standard (MIT) plugins only**; its resource-timeline/scheduler plugins are commercially licensed → do not use without approval. Alternative: custom day/week grid on Untitled UI. Decide at Sprint 13. |
-| TD-016 | Vitest | PROPOSED — MVP needed | Unit/integration/API tests. MIT. Alternative: Jest (slower ESM support). |
-| TD-017 | Testcontainers | PROPOSED | Real PostgreSQL per test run. MIT. Alternative: docker-compose test service (simpler on CI). Decide in Sprint 1; Windows dev machines need Docker Desktop either way. |
+| TD-016 | Vitest | ADOPTED (Sprint 1) | 5.1.2, MIT. Projects `unit` and `integration`. |
+| TD-017 | Testcontainers | REJECTED for now (Sprint 1) | Integration tests use the Compose/CI PostgreSQL server: a `*_test` database is dropped, recreated and migrated per run (`tests/integration/global-setup.ts`). No extra dependency; works on Windows with Docker Desktop. |
 | TD-018 | Playwright | PROPOSED — later | E2E. Apache-2.0. Start at first vertical slice with UI. |
 | TD-019 | GitHub Actions | PROPOSED | CI pipeline per TESTING_STRATEGY §6. Free minutes for private repos are limited — monitor. AI review is done by Inkspect (GitHub App), not by an Actions step. |
 | TD-020 | Reverse proxy | PENDING | Caddy (automatic HTTPS, small config) vs Nginx (in the prompt's list, widely known). Recommendation: Caddy for MVP simplicity. |
-| TD-021 | Pino | PROPOSED — MVP needed | Structured JSON logging with redaction. MIT. |
+| TD-021 | Pino | ADOPTED (Sprint 1) | pino 10.4.0, MIT. Redaction list in `src/infrastructure/logging/logger.ts`. |
 | TD-022 | TanStack Query | PROPOSED — when client data fetching starts | Polling/refetch for availability, cache invalidation. MIT. |
 | TD-023 | React Hook Form | PROPOSED — first forms | With Zod resolver. MIT. Alternative: React 19 form actions only. |
 | TD-024 | TanStack Table | PROPOSED — first data tables | Headless; pairs with Untitled UI table styles. MIT. |
 | TD-025 | Zustand | DEFERRED | No global client state need identified. |
 | TD-026 | Recharts | DEFERRED → Reporting sprint | Check whether Untitled UI free charts (built on Recharts) suffice. MIT. |
 | TD-027 | OpenTelemetry | DEFERRED | Logs + health checks are enough for MVP. |
-| TD-028 | TypeScript | PROPOSED — strongly recommended | Strict mode. Required by Prisma 7 ≥ 5.4; Untitled UI is TS. |
-| TD-029 | OpenAPI generation | PROPOSED | Generate from Zod schemas (e.g. `zod-openapi` or `@asteasolutions/zod-to-openapi`, MIT) — pick in Sprint 1 after compatibility check with the Zod major in use. |
-| TD-030 | Redis distribution/license | PENDING | Redis (RSAL/SSPL/AGPL) vs Valkey (BSD). Both fine for self-hosting; owner preference. |
+| TD-028 | TypeScript | APPROVED (owner, 2026-12-08) | **TypeScript 6.0.3** (last JS-based compiler). TS 7 (native) rejected for now: `eslint-config-next` 16.5 requires `typescript <6.1`. Strict + `noUncheckedIndexedAccess`. |
+| TD-029 | OpenAPI generation | ADOPTED (Sprint 1) | No library: OpenAPI 3.1 document built in `src/infrastructure/openapi/document.ts` with Zod 4 `z.toJSONSchema` (draft 2020-12), served at `/api/v1/openapi.json`. Revisit if path definitions grow large. |
+| TD-030 | Redis distribution/license | APPROVED (owner, 2026-12-08) | Redis, `redis:8-alpine`. No Redis client library yet: readiness uses a tiny RESP probe (`node:net`); a client is chosen when rate limiting is built (Sprint 2). |
 | TD-031 | Inkspect setup | DECIDED (owner): run **locally** with Docker Desktop | GitHub must reach the webhook (`/api/webhooks/github`) and Inkspect needs a public HTTPS origin (`BETTER_AUTH_URL`) → expose the local port (default 3002) through a tunnel (Cloudflare Tunnel proposed; ngrok alternative). Reviews only run while the PC, Docker and tunnel are up. Still needed: GitHub App on `fatkarsoft/aktiverno`, sign-in method (GitHub OAuth proposed), model provider (AWS region/models) + review budget, optional separate Pubb app for its live UI. Source code is sent to the model provider. Task SPR-001-T011. |
-| TD-032 | Pubb operational details | Plan: owner has the full plan (2026-12-07) | Dev app created by owner: App ID `de76d281-9cb4-4996-b6fe-fa15bbad8218` (public key in `.env.example`; secret only in local `.env.local`). One Pubb app per environment: `aktiverno-staging` / `aktiverno-prod` before deployment (optional `inkspect`). Credentials go only into local/server env files, never into the repo or chat. Still open: data location/region and DPA (KVKK) — ask Pubb. Webhooks not needed. |
+| TD-032 | Pubb operational details | Plan: owner has the full plan (2026-12-07) | Dev app created by owner: App ID `de76d281-9cb4-4996-b6fe-fa15bbad8218` (public key in `.env.example`; secret only in local `.env`). One Pubb app per environment: `aktiverno-staging` / `aktiverno-prod` before deployment (optional `inkspect`). Credentials go only into local/server env files, never into the repo or chat. Still open: data location/region and DPA (KVKK) — ask Pubb. Webhooks not needed. |
 
-## 3. Dependency Admission Checklist
+## 3. Installed Versions (Sprint 1, verified on npm 2026-12-08)
+
+| Package | Version | Notes |
+|---|---|---|
+| next / eslint-config-next | 16.5.1 | `output: "standalone"` |
+| react / react-dom | 19.3.1 | |
+| typescript | 6.0.3 | see TD-028 |
+| @prisma/client / @prisma/adapter-pg / prisma | 7.10.1 | npm `latest` tag of `prisma` points to 8.0 RC — pinned to 7.10.1 (`prev`) on purpose |
+| pg / @types/pg | 8.23.1 | driver for the Prisma adapter and tests |
+| zod | 4.6.7 | |
+| pino | 10.4.0 | |
+| eslint | 10.16.0 | plugins `eslint-plugin-react`/`jsx-a11y` declare peer ≤ 9 but lint runs cleanly; ESLint 9 is EOL |
+| prettier | 3.10.2 | |
+| dependency-cruiser | 18.9.0 | |
+| vitest | 5.1.2 | |
+| @types/node | 24.19.4 | |
+| Docker images | `postgres:17-alpine`, `redis:8-alpine`, `axllent/mailpit:v1.32`, `node:24-alpine` | |
+| GitHub Actions | checkout@v7, setup-node@v7, pnpm/action-setup@v6 | |
+
+## 4. Dependency Admission Checklist
 
 Before adding any dependency: purpose and MVP necessity · alternatives considered · license (MIT/Apache/BSD preferred; no paid/copyleft surprises) ·
 maintenance activity and security advisories · compatibility with Next.js 16 / React 19 / Node LTS / ESM · bundle impact (client deps) ·

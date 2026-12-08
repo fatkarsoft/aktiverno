@@ -186,7 +186,9 @@ aktiverno/
 │   │       └── health/
 │   ├── modules/                # business modules (see §3)
 │   ├── infrastructure/         # db client, auth config, redis, logger, outbox dispatcher, realtime adapter
-│   ├── shared/                 # kernel: ids, Result/errors, money, time, pagination, RequestContext, problem details
+│   ├── config/                 # validated server environment (env.ts)
+│   ├── generated/              # Prisma client (generated, not committed)
+│   ├── shared/                 # kernel: ids, errors, money, pagination, RequestContext, request ID, problem details
 │   ├── ui/                     # Untitled UI components (copied source) + app-level shared components
 │   ├── features/               # web feature UI (forms, tables) composed per screen
 │   ├── i18n/                   # messages tr/en
