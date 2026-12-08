@@ -20,6 +20,7 @@ import {
 import { HintText } from '@/ui/components/base/input/hint-text';
 import { Label } from '@/ui/components/base/input/label';
 import { Tooltip, TooltipTrigger } from '@/ui/components/base/tooltip/tooltip';
+import { useUiText } from '@/ui/ui-text';
 import { cx, sortCx } from '@/ui/utils/cx';
 
 export interface InputBaseProps extends Omit<AriaInputProps, 'size'> {
@@ -74,6 +75,7 @@ export const InputBase = ({
   type = 'text',
   ...inputProps
 }: InputBaseProps) => {
+  const uiText = useUiText(); // local change: translated label for the password toggle
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
   // Check if the input has a leading icon or tooltip
@@ -191,7 +193,7 @@ export const InputBase = ({
       {/* Password visibility toggle */}
       {type === 'password' && (
         <AriaButton
-          aria-label="Toggle password visibility"
+          aria-label={uiText.togglePasswordVisibility}
           onClick={() => setIsPasswordVisible(!isPasswordVisible)}
           className={cx(
             'absolute flex cursor-pointer items-center justify-center text-fg-quaternary transition duration-100 ease-linear hover:text-fg-quaternary_hover focus:text-fg-quaternary_hover focus:outline-hidden',

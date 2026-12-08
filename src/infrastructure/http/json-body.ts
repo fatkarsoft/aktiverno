@@ -1,0 +1,19 @@
+import type { z } from 'zod';
+import { AppError } from '@/shared/errors';
+import { fromZodError } from '@/shared/problem-details';
+
+/** Parse and validate a JSON request body; invalid JSON or schema violations become 422 problem responses. */
+export async function readJson<S extends z.ZodType>(request: Request, schema: S): Promise<z.infer<S>> {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    throw new AppError('VALIDATION_FAILED', 'The request body must be valid JSON.');
+  }
+  const result = schema.safeParse(body);
+  if (!result.success) throw fromZodError(result.error);
+  return result.data;
+}
+
+export const json = (body: unknown, init: { status?: number } = {}) =>
+  Response.json(body, { status: init.status ?? 200, headers: { 'cache-control': 'no-store' } });

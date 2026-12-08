@@ -65,6 +65,9 @@ describe('email + password authentication', () => {
     const body = await response.json();
     expect(body).toEqual({
       user: { id: expect.any(String), name: 'Ayşe Yılmaz', email, emailVerified: true, isPlatformAdmin: false },
+      memberships: [],
+      activeOrganizationId: null,
+      permissions: [],
     });
   });
 

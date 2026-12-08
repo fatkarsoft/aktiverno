@@ -50,10 +50,10 @@ Capability column: O = operator, P = partner, A = platform admin, U = any authen
 
 | Method & path | Purpose | Cap. | Permission |
 |---|---|---|---|
-| `GET /me` | Current user (Sprint 2: `{ user: { id, name, email, emailVerified, isPlatformAdmin } }`); memberships, active organization, permissions added in Sprint 3 | U | – |
-| `POST /me/active-organization` | Switch active organization | U | membership |
-| `POST /organizations` | Create organization | U | verified email |
-| `GET/PATCH /organization` | Active organization profile | O/P | `organization:update` |
+| `GET /me` | `{ user, memberships[], activeOrganizationId, permissions[] }` (Sprint 3) | U | – |
+| `POST /me/active-organization` | Switch active organization `{ organizationId }` → 204; non-member → 404 | U | membership |
+| `GET /organizations`, `POST /organizations` | My organizations; create (caller becomes Owner, becomes active) | U | verified email |
+| `GET/PATCH /organization` | Active organization profile (GET: any member, incl. own roles/permissions) | O/P | PATCH: `organization:update` |
 | `GET /members`, `PATCH/DELETE /members/{id}` | Members | O/P | `member:*` |
 | `POST /invitations`, `GET /invitations`, `DELETE /invitations/{id}` | Employee invitations | O/P | `member:invite` |
 | `GET /partners` | Operator: my partners | O | `partnership:read` |

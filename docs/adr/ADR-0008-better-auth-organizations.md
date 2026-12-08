@@ -34,3 +34,13 @@ We must avoid duplicating identity/organization data and must keep business auth
 - Schema generation works with `npx auth@1.7.30 generate` (Prisma); tables are then mapped to snake_case by hand.
 Notes: Better Auth disables origin/CSRF checks when `NODE_ENV=test`; our config forces them on. The organization plugin itself is
 enabled in Sprint 3 together with `organization_profile`.
+
+## Implementation (SPR-003, 2026-12-08)
+- Plugin enabled in `src/infrastructure/authentication/auth.ts` with the roles from `src/modules/organizations/domain/permissions.ts`
+  (owner, manager, reservationStaff, salesStaff, operationsStaff); `creatorRole: owner`; `allowUserToCreateOrganization: false`.
+- The plugin's HTTP endpoints (`/api/auth/organization/*`) are closed (404). Organizations are created and changed through `/api/v1`
+  use cases so that profile, validation and audit happen in one transaction; the server calls the plugin API directly
+  (e.g. `setActiveOrganization`). Membership is always re-validated: a stale or tampered `session.active_organization_id` falls back
+  to the user's own first organization.
+- Permission checks use the code-defined bundles (`authorize()` in the organizations contract), restricted by capabilities (BR-ROL-02).
+

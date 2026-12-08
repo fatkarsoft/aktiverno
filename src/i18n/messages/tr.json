@@ -13,7 +13,8 @@
       "dark": "Koyu tema"
     },
     "signOut": "Çıkış yap",
-    "signOutFailed": "Çıkış yapılamadı. Lütfen tekrar deneyin."
+    "signOutFailed": "Çıkış yapılamadı. Lütfen tekrar deneyin.",
+    "togglePassword": "Şifreyi göster veya gizle"
   },
   "auth": {
     "email": "E-posta",
@@ -91,14 +92,68 @@
   },
   "app": {
     "nav": {
-      "home": "Ana sayfa"
+      "home": "Ana sayfa",
+      "settings": "Ayarlar"
     },
     "userMenu": "Hesap menüsü",
     "home": {
       "title": "Hoş geldiniz, {name}",
-      "subtitle": "Aktiverno çalışma alanınız hazırlanıyor.",
-      "emptyTitle": "Henüz bir organizasyonunuz yok",
-      "emptyBody": "Operatör veya acente organizasyonu oluşturma bir sonraki adımda eklenecek."
+      "subtitle": "{organization} çalışma alanınız.",
+      "emptyTitle": "Kurulum devam ediyor",
+      "emptyBody": "Aktiviteler, kaynaklar ve partnerlikler sonraki adımlarda eklenecek."
+    }
+  },
+  "org": {
+    "switcher": "Organizasyon değiştir",
+    "create": "Yeni organizasyon",
+    "capabilities": {
+      "OPERATOR": "Operatör",
+      "PARTNER": "Acente / Partner"
+    },
+    "roles": {
+      "owner": "Sahip",
+      "manager": "Yönetici",
+      "reservationStaff": "Rezervasyon personeli",
+      "salesStaff": "Satış personeli",
+      "operationsStaff": "Operasyon personeli"
+    },
+    "form": {
+      "name": "Organizasyon adı",
+      "namePlaceholder": "Örn. Kapadokya Balon Turları",
+      "nameHint": "Ekipte ve partnerlerinizde görünen ad.",
+      "legalName": "Ticari unvan",
+      "legalNamePlaceholder": "Örn. Kapadokya Balon Turizm A.Ş.",
+      "capabilities": "Organizasyon türü",
+      "capabilitiesHint": "Birini veya ikisini seçin.",
+      "operatorHint": "Aktivite düzenliyor ve kapasite satıyorum (ATV, balon, tekne…).",
+      "partnerHint": "Operatörlerin aktivitelerini müşterilerime satıyorum (acente, otel…).",
+      "country": "Ülke kodu",
+      "timeZone": "Saat dilimi",
+      "currency": "Varsayılan para birimi",
+      "locale": "Varsayılan dil",
+      "taxNumber": "Vergi numarası (isteğe bağlı)",
+      "contactEmail": "İletişim e-postası (isteğe bağlı)",
+      "contactPhone": "İletişim telefonu (isteğe bağlı)",
+      "capabilitiesRequired": "En az bir tür seçin."
+    },
+    "onboarding": {
+      "title": "Organizasyonunuzu oluşturun",
+      "subtitle": "Aktiverno'yu kullanmak için şirketinizi tanımlayın. Bilgileri daha sonra değiştirebilirsiniz.",
+      "submit": "Organizasyonu oluştur",
+      "cancel": "Vazgeç"
+    },
+    "settings": {
+      "title": "Organizasyon ayarları",
+      "subtitle": "Şirket bilgileri ve varsayılanlar.",
+      "save": "Değişiklikleri kaydet",
+      "saved": "Değişiklikler kaydedildi.",
+      "readOnly": "Bu bilgileri yalnızca organizasyon sahibi değiştirebilir.",
+      "yourRole": "Rolünüz"
+    },
+    "errors": {
+      "validation": "Lütfen işaretli alanları düzeltin.",
+      "forbidden": "Bu işlem için yetkiniz yok.",
+      "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
     }
   }
 }

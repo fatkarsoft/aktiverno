@@ -11,6 +11,9 @@ describe('OpenAPI document', () => {
       '/api/health/live',
       '/api/health/ready',
       '/api/v1/me',
+      '/api/v1/me/active-organization',
+      '/api/v1/organizations',
+      '/api/v1/organization',
       '/api/v1/openapi.json',
     ]);
   });

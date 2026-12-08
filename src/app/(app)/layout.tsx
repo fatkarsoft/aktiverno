@@ -1,16 +1,20 @@
-import { headers } from 'next/headers';
-import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { requireWorkspace } from '@/features/organizations/workspace';
 import { AppHeader } from '@/features/shell/app-header';
-import { getCurrentUser } from '@/modules/identity';
 
-/** Signed-in workspace. Anonymous visitors are sent to sign-in (the API enforces access independently). */
+/**
+ * Organization workspace. Requires a session (→ /sign-in) and an organization (→ /onboarding).
+ * The API enforces access independently; this only shapes navigation.
+ */
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const user = await getCurrentUser(await headers());
-  if (!user) redirect('/sign-in');
+  const { user, memberships, active } = await requireWorkspace();
   return (
     <div className="flex min-h-dvh flex-col bg-secondary_subtle">
-      <AppHeader user={{ name: user.name, email: user.email }} />
+      <AppHeader
+        user={{ name: user.name, email: user.email }}
+        organizations={memberships.map(({ organizationId, name }) => ({ organizationId, name }))}
+        activeOrganizationId={active.organization.organizationId}
+      />
       <main className="mx-auto w-full max-w-container flex-1 px-4 py-8 md:px-8">{children}</main>
     </div>
   );

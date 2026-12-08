@@ -19,7 +19,7 @@ IDs: `FR-<AREA>-<NN>`. Status: all **[PROPOSED]** unless marked. Business rules 
 |---|---|
 | FR-ORG-01 | A verified user creates an organization and becomes its Owner. |
 | FR-ORG-02 | Organization profile: legal name, display name, slug, country, time zone (IANA), default currency, default locale, contact data, tax number (optional). |
-| FR-ORG-03 | Capabilities: `OPERATOR`, `PARTNER` (one or both). Enabling a capability may require platform approval (Q-11). |
+| FR-ORG-03 | Capabilities: `OPERATOR`, `PARTNER` (one or both). Self-selected by the organization; a platform admin can suspend (Q-11, decided). |
 | FR-ORG-04 | Owners/managers invite users by email with a role; invitations expire (default 7 days). |
 | FR-ORG-05 | Members can be assigned roles, suspended or removed. The last Owner cannot be removed or demoted. |
 | FR-ORG-06 | Branches: an operator may define branches (locations) and scope activities/resources/members to branches. [PENDING Q-08: MVP or later] |
