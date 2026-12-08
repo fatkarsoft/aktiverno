@@ -6,15 +6,15 @@ import { authRequest, BASE_URL, CookieJar, linkFrom, restoreAuth, uniqueEmail, u
 
 /** Identity flows against the real database (SPR-002-T002, T003, T007, T008). */
 describe('email + password authentication', () => {
-  let outbox: ReturnType<typeof useTestAuth>;
+  let outbox: Awaited<ReturnType<typeof useTestAuth>>;
   const password = 'correct-horse-battery';
 
-  beforeAll(() => {
-    outbox = useTestAuth(inject('databaseUrl'));
+  beforeAll(async () => {
+    outbox = await useTestAuth(inject('databaseUrl'));
   });
   afterAll(async () => {
     await db().$disconnect();
-    restoreAuth();
+    await restoreAuth();
   });
 
   const me = (jar?: CookieJar) =>

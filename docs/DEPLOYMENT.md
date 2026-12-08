@@ -54,26 +54,32 @@ Configuration via environment variables documented in `.env.example` (Sprint 1):
 - Restore procedure documented and **tested quarterly** (restore into a scratch container and run smoke queries).
 - Never run destructive commands on production without explicit owner approval.
 
-## 5. Observability
+## 5. Reverse Proxy Requirements
+
+- Overwrite `X-Forwarded-For` with the real client address (do not append client-supplied values) and set `X-Forwarded-Proto`/`Host`;
+  auth rate limits key on this IP (docs/SECURITY.md §1).
+- Redis must be reachable by `web` for shared rate-limit counters (`REDIS_URL`); without it each instance limits in memory.
+
+## 6. Observability
 
 - Structured JSON logs (Pino proposed, TD-021) to stdout; Docker log rotation; request ID and organization ID in every log line; PII redaction.
 - Health: `/api/health/live` (process up), `/api/health/ready` (DB reachable; Redis degraded-but-ready).
 - Metrics/tracing (OpenTelemetry) — FUTURE unless needed earlier.
 - Uptime monitoring with an external pinger [PROPOSED].
 
-## 6. CI/CD (proposed, TD-019)
+## 7. CI/CD (proposed, TD-019)
 
 GitHub Actions: CI on every PR (see TESTING_STRATEGY §6). CD: build image → push to GHCR → manual approval → SSH deploy on VPS
 (`docker compose pull && docker compose run --rm migrate && docker compose up -d`). Production deploys always require owner approval.
 
-## 7. External Services and Developer Tooling
+## 8. External Services and Developer Tooling
 
 | Service | Role | Environments | Notes |
 |---|---|---|---|
 | Pubb (pubb.io) | Realtime refetch notifications (ADR-0010) | one Pubb app per env | Env: `PUBB_APP_ID`, `PUBB_APP_SECRET` (secret), `NEXT_PUBLIC_PUBB_APP_KEY`, `NEXT_PUBLIC_PUBB_WS_HOST`, `PUBB_API_HOST`. Outbound HTTPS from worker and browser WebSocket to `ws.pubb.io` must be allowed (CSP `connect-src`). |
-| Inkspect | AI pull request review (dev tooling) | one instance | Compose stack on the owner's PC (Docker Desktop); ngrok tunnel → `localhost:3002` gives the public HTTPS origin and webhook URL; reviews run only while PC + tunnel are up; credentials stay on that PC, never in this repo. See §8. |
+| Inkspect | AI pull request review (dev tooling) | one instance | Compose stack on the owner's PC (Docker Desktop); ngrok tunnel → `localhost:3002` gives the public HTTPS origin and webhook URL; reviews run only while PC + tunnel are up; credentials stay on that PC, never in this repo. See §9. |
 
-## 8. Inkspect Setup (developer tooling, installed 2026-12-08)
+## 9. Inkspect Setup (developer tooling, installed 2026-12-08)
 
 Inkspect is not part of the Aktiverno runtime. It reviews pull requests on `fatkarsoft/aktiverno`. Source: https://github.com/inkspect-code-review/inkspect
 (`docs/installation.md`, `docs/agent-install.md`). No Inkspect secrets are stored in this repository.
@@ -115,7 +121,7 @@ Known issues:
   `Get-Content script.sh -Raw | docker compose exec -T engine sh`.
 - If the ngrok domain changes, update `BETTER_AUTH_URL` in Inkspect's `.env` and every URL of the GitHub App, then `docker compose up -d`.
 
-## 9. Open Deployment Questions
+## 10. Open Deployment Questions
 
 - VPS provider and region (KVKK, latency for Turkey/EU) — TD-014.
 - Reverse proxy: Caddy (automatic TLS, simple) vs Nginx (listed in prompt) — TD-020.

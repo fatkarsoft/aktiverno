@@ -5,6 +5,7 @@ Format based on Keep a Changelog. Versions follow SemVer once the application is
 ## [Unreleased]
 
 ### Added
+- 2026-12-08: Auth rate limiting per client IP and per (hashed) email with Redis and an in-process fallback. (SPR-002-T004)
 - 2026-12-08: Authentication with Better Auth — email/password sign-up and sign-in, email verification, password reset (tr/en emails over SMTP), `GET /api/v1/me`; organization plugin validated by spike. (SPR-002-T001…T003, T007, T008)
 - 2026-12-08: Engineering foundation — Next.js 16 app skeleton, shared kernel, Prisma 7 with baseline migration, health and OpenAPI endpoints, Vitest unit/integration tests, Docker Compose, Dockerfile and GitHub Actions CI. (SPR-001-T001…T010)
 - Phase 0 documentation: agent instructions (AGENTS.md, CLAUDE.md), product and functional requirements, business rules,
