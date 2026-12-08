@@ -110,7 +110,7 @@
     "roles": {
       "owner": "Sahip",
       "manager": "Yönetici",
-      "reservationStaff": "Rezervasyon personeli",
+      "reservationStaff": "Randevu personeli",
       "salesStaff": "Satış personeli",
       "operationsStaff": "Operasyon personeli"
     },
@@ -193,7 +193,7 @@
     },
     "providerOnly": {
       "title": "Bu bölüm organizasyonlar içindir",
-      "body": "Aktivite, kaynak ve rezervasyon kuralları, hizmeti veren organizasyonlar tarafından yönetilir. Acenteler randevu alma ekranlarını kullanır (yakında).",
+      "body": "Aktivite, kaynak ve randevu kuralları, hizmeti veren organizasyonlar tarafından yönetilir. Acenteler randevu alma ekranlarını kullanır (yakında).",
       "home": "Ana sayfaya dön"
     }
   },
@@ -283,7 +283,7 @@
       "ARCHIVED": "Arşivlendi"
     },
     "mode": {
-      "SESSION": "Seanslı",
+      "SESSION": "Belirli randevu saatleri",
       "RENTAL": "Süreli kiralama"
     },
     "modeHint": {
@@ -295,8 +295,8 @@
       "RESOURCE": "Araç/kaynak adedine göre"
     },
     "unitHint": {
-      "PARTICIPANT": "Rezervasyonda kişi sayısı seçilir; gereken araçlar hesaplanır.",
-      "RESOURCE": "Rezervasyonda araç adedi seçilir (örn. 3 ATV); fiyat araç başınadır."
+      "PARTICIPANT": "Randevuda kişi sayısı seçilir; gereken araçlar hesaplanır.",
+      "RESOURCE": "Randevuda araç adedi seçilir (örn. 3 ATV); fiyat araç başınadır."
     },
     "create": {
       "title": "Yeni aktivite",
@@ -304,7 +304,7 @@
       "typePlaceholder": "Örn. ATV, Balon, Tekne",
       "name": "Ad",
       "mode": "Satış modu",
-      "unit": "Rezervasyon birimi",
+      "unit": "Randevu birimi",
       "submit": "Aktivite oluştur"
     },
     "editor": {
@@ -314,7 +314,7 @@
       "meetingPoint": "Buluşma noktası",
       "requirements": "Gereksinimler",
       "timing": "Süre ve zamanlama",
-      "duration": "Seans süresi (dakika)",
+      "duration": "Randevu süresi (dakika)",
       "preparation": "Hazırlık süresi (dakika)",
       "preparationHint": "Başlangıçtan önce kaynakların ayrıldığı süre.",
       "buffer": "Ara süre (dakika)",
@@ -328,13 +328,13 @@
       "open": "Açılış",
       "close": "Kapanış",
       "capacity": "Kapasite",
-      "sessionCapacity": "Seans kapasitesi (kişi, isteğe bağlı)",
+      "sessionCapacity": "Randevu saati kapasitesi (kişi, isteğe bağlı)",
       "sessionCapacityHint": "Kaynaklardan bağımsız üst sınır (örn. rehber başına 30 kişi).",
-      "minParticipants": "Rezervasyon başına en az kişi",
-      "maxParticipants": "Rezervasyon başına en çok kişi",
+      "minParticipants": "Randevu başına en az kişi",
+      "maxParticipants": "Randevu başına en çok kişi",
       "maxPerResource": "Araç başına en çok kişi (bilgi)",
-      "policies": "Rezervasyon ve iptal kuralları",
-      "bookingCutoff": "Satış kapanışı (seanstan önce, dakika)",
+      "policies": "Randevu ve iptal kuralları",
+      "bookingCutoff": "Satış kapanışı (başlangıçtan önce, dakika)",
       "cancellationCutoff": "Ücretsiz iptal sınırı (başlangıçtan önce, dakika)",
       "defaultHint": "Boş bırakılırsa organizasyon varsayılanı kullanılır: {minutes} dk.",
       "confirmation": "Onay",
@@ -364,14 +364,14 @@
     "requirements": {
       "title": "Kullanılan kaynaklar",
       "hintParticipant": "Bu aktivitenin hangi kaynak havuzlarından ne kadar kullandığını belirtin.",
-      "hintResource": "Satılan araç havuzunu seçin; isteğe bağlı olarak rezervasyon başına ek kaynak (örn. rehber) ekleyin.",
+      "hintResource": "Satılan araç havuzunu seçin; isteğe bağlı olarak randevu başına ek kaynak (örn. rehber) ekleyin.",
       "pool": "Havuz",
       "mode": "Kullanım",
       "quantity": "Adet",
       "groupSize": "Grup büyüklüğü",
       "modes": {
         "PER_PARTICIPANT": "Kişi başına",
-        "PER_BOOKING": "Rezervasyon başına",
+        "PER_BOOKING": "Randevu başına",
         "PER_GROUP": "Her N kişi için",
         "PER_UNIT": "Satılan birim (araç başına)"
       },
@@ -386,14 +386,14 @@
       "ready": "Aktivite satışa açılmaya hazır.",
       "issues": {
         "NAME_MISSING": "Aktivite adı girin.",
-        "DURATION_MISSING": "Seans süresini girin.",
+        "DURATION_MISSING": "Randevu süresini girin.",
         "RENTAL_RULES_MISSING": "En kısa, en uzun kiralama ve başlangıç adımını girin.",
         "RENTAL_RANGE_INVALID": "En kısa kiralama en uzundan büyük olamaz.",
         "OPENING_HOURS_MISSING": "Çalışma saatlerini girin.",
         "CATEGORIES_MISSING": "Kapasite kaplayan en az bir katılımcı türü ekleyin.",
-        "CAPACITY_LIMIT_MISSING": "Kişi başı/grup başı bir kaynak veya seans kapasitesi tanımlayın.",
+        "CAPACITY_LIMIT_MISSING": "Kişi başı/grup başı bir kaynak veya randevu saati kapasitesi tanımlayın.",
         "UNIT_POOL_MISSING": "Satılan araç havuzunu seçin (\"Satılan birim\").",
-        "REQUIREMENT_MODE_INVALID": "Kaynak kullanım türleri rezervasyon birimine uymuyor."
+        "REQUIREMENT_MODE_INVALID": "Kaynak kullanım türleri randevu birimine uymuyor."
       },
       "activate": "Satışa aç",
       "deactivate": "Satıştan kaldır (taslak)",
@@ -401,8 +401,8 @@
       "restore": "Taslağa geri al"
     },
     "settings": {
-      "tab": "Rezervasyon kuralları",
-      "title": "Rezervasyon kuralları",
+      "tab": "Randevu kuralları",
+      "title": "Randevu kuralları",
       "subtitle": "Tüm aktiviteler için varsayılanlar. Aktivite bazında değiştirilebilir.",
       "bookingCutoff": "Satış kapanışı (başlangıçtan önce, dakika)",
       "cancellationCutoff": "Ücretsiz iptal sınırı (başlangıçtan önce, dakika)",
@@ -426,21 +426,21 @@
       "CATEGORIES_NOT_USED": "Bu aktivite araç adediyle satılıyor; katılımcı türü kullanmaz.",
       "POOL_IN_USE": "Bu havuz satıştaki bir aktivitede kullanılıyor.",
       "POOL_ARCHIVED": "Arşivlenmiş bir kaynak havuzu kullanılamaz. O satırı kaldırın veya başka bir havuz seçin.",
-      "MIN_ABOVE_MAX": "En az kişi sayısı, rezervasyon başına en çok kişi sayısından büyük olamaz.",
+      "MIN_ABOVE_MAX": "En az kişi sayısı, randevu başına en çok kişi sayısından büyük olamaz.",
       "validation": "Lütfen alanları kontrol edin (dönem tarihleri çakışmamalı, başlangıç ve bitiş birlikte girilmeli).",
       "forbidden": "Bu işlem için yetkiniz yok.",
       "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
     },
     "sessions": {
-      "open": "Seanslar ve planlar",
-      "title": "Seanslar ve planlar",
-      "subtitle": "Her seans {minutes} dakika sürer. Seanslar planlardan 3 ay ileriye kadar otomatik oluşturulur.",
-      "durationMissing": "Önce aktivite sayfasında seans süresini girin.",
+      "open": "Randevu saatleri",
+      "title": "Randevu saatleri ve planlar",
+      "subtitle": "Her randevu {minutes} dakika sürer. Randevu saatleri planlardan 3 ay ileriye kadar otomatik oluşturulur.",
+      "durationMissing": "Önce aktivite sayfasında randevu süresini girin.",
       "cancel": "Vazgeç",
       "plans": {
-        "title": "Seans planları",
-        "hint": "Hangi günlerde ve saatlerde seans olacağını belirleyin. Dönemsel saatler için tarih aralıklı birden fazla plan ekleyebilirsiniz (örn. yaz ve kış).",
-        "empty": "Henüz plan yok. İlk planı ekleyin ya da aşağıdan tek seferlik seans açın.",
+        "title": "Randevu saati planları",
+        "hint": "Hangi günlerde ve saatlerde randevu alınabileceğini belirleyin. Dönemsel saatler için tarih aralıklı birden fazla plan ekleyebilirsiniz (örn. yaz ve kış).",
+        "empty": "Henüz plan yok. İlk planı ekleyin ya da aşağıdan tek seferlik randevu saati açın.",
         "unnamed": "Plan",
         "name": "Plan adı (isteğe bağlı)",
         "namePlaceholder": "Örn. Yaz sezonu",
@@ -456,20 +456,20 @@
         "add": "Plan ekle",
         "edit": "Düzenle",
         "delete": "Planı sil",
-        "deleteConfirm": "Bu plandan oluşturulmuş, rezervasyonu olmayan açık seanslar silinir. Devam edilsin mi?",
+        "deleteConfirm": "Bu plandan oluşturulmuş, randevusu olmayan açık randevu saatleri silinir. Devam edilsin mi?",
         "period": "{from} – {to}",
         "openEnded": "{from} tarihinden itibaren",
         "everyDay": "Her gün",
-        "synced": "{created} seans oluşturuldu, {removed} seans kaldırıldı.",
-        "deleted": "Plan silindi; {removed} seans kaldırıldı."
+        "synced": "{created} randevu saati oluşturuldu, {removed} randevu saati kaldırıldı.",
+        "deleted": "Plan silindi; {removed} randevu saati kaldırıldı."
       },
       "week": {
-        "title": "Haftalık seanslar",
-        "hint": "Seansları kapatabilir (satışa kapatır), yeniden açabilir veya iptal edebilirsiniz.",
+        "title": "Haftalık randevu saatleri",
+        "hint": "Randevu saatlerini satışa kapatabilir, yeniden açabilir veya iptal edebilirsiniz.",
         "previous": "Önceki hafta",
         "today": "Bu hafta",
         "next": "Sonraki hafta",
-        "none": "Seans yok",
+        "none": "Randevu saati yok",
         "beyondHorizon": "Henüz oluşturulmadı (3 aylık sınırın ötesi)"
       },
       "status": {
@@ -482,24 +482,24 @@
       "close": "Satışa kapat",
       "reopen": "Yeniden aç",
       "cancelSession": "İptal et",
-      "cancelConfirm": "Seans iptal edilsin mi? Bu geri alınamaz.",
+      "cancelConfirm": "Bu randevu saati iptal edilsin mi? Bu geri alınamaz.",
       "extra": {
-        "title": "Tek seferlik seans ekle",
+        "title": "Tek seferlik randevu saati ekle",
         "date": "Tarih",
         "time": "Saat",
         "cap": "Kapasite (kişi, isteğe bağlı)",
-        "capHint": "Boşsa aktivitenin seans kapasitesi geçerli.",
-        "submit": "Seans ekle"
+        "capHint": "Boşsa aktivitenin randevu saati kapasitesi geçerli.",
+        "submit": "Randevu saati ekle"
       },
       "errors": {
-        "NOT_SESSION_MODE": "Bu aktivite süreli kiralama ile satılıyor; seans planı kullanmaz.",
-        "DURATION_MISSING": "Önce aktivite sayfasında seans süresini girin.",
-        "SESSION_EXISTS": "Bu saatte zaten bir seans var.",
-        "OUT_OF_RANGE": "Seans gelecekte ve en fazla 3 ay sonrası için açılabilir.",
-        "SESSION_STARTED": "Başlamış bir seans değiştirilemez.",
-        "SESSION_CANCELLED": "İptal edilmiş bir seans yeniden açılamaz.",
-        "SESSION_HAS_BOOKINGS": "Bu seansın rezervasyonları var; önce rezervasyonlar ele alınmalı.",
-        "CAPACITY_CONFLICT": "Kapasite, mevcut rezervasyonların altına düşürülemez.",
+        "NOT_SESSION_MODE": "Bu aktivite süreli kiralama ile satılıyor; randevu saati planı kullanmaz.",
+        "DURATION_MISSING": "Önce aktivite sayfasında randevu süresini girin.",
+        "SESSION_EXISTS": "Bu saatte zaten bir randevu saati var.",
+        "OUT_OF_RANGE": "Randevu saati gelecekte ve en fazla 3 ay sonrası için açılabilir.",
+        "SESSION_STARTED": "Başlamış bir randevu saati değiştirilemez.",
+        "SESSION_CANCELLED": "İptal edilmiş bir randevu saati yeniden açılamaz.",
+        "SESSION_HAS_BOOKINGS": "Bu saatte alınmış randevular var; önce randevular ele alınmalı.",
+        "CAPACITY_CONFLICT": "Kapasite, alınmış randevuların altına düşürülemez.",
         "validation": "Lütfen alanları kontrol edin (tarih, gün ve saatler).",
         "forbidden": "Bu işlem için yetkiniz yok.",
         "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
@@ -507,7 +507,7 @@
       "remainingPeople": "{count} kişilik yer kaldı",
       "remainingUnits": "{count} adet kaldı",
       "unlimited": "Sınırsız (kaynak tanımlı değil)",
-      "notActive": "Aktivite satışta değil; seanslar hazırlanabilir ama satılamaz. Aktivite sayfasından satışa açın."
+      "notActive": "Aktivite satışta değil; randevu saatleri hazırlanabilir ama randevu alınamaz. Aktivite sayfasından satışa açın."
     },
     "availability": {
       "title": "Uygunluk kontrolü",
