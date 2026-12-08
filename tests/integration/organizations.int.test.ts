@@ -107,6 +107,10 @@ describe('organizations', () => {
     expect(again.status).toBe(409);
     expect(await again.json()).toMatchObject({ reason: 'USER_HAS_ORGANIZATION' });
     expect(await db().organization.count({ where: { name: 'Second' } })).toBe(0); // rolled back
+
+    const refused = await create({ name: 'Admin Org', owner: { name: 'A', email: admin.email } });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ reason: 'PLATFORM_ADMIN_ACCOUNT' });
   });
 
   it('rejects invalid input with field errors', async () => {

@@ -24,10 +24,13 @@ SPR-004B-T002 → IN_REVIEW: platform-managed onboarding (ADR-0012 §5).
   7 days, only while no password, replaces earlier links), `requirePlatformAdmin` (404 otherwise). `/set-password` page.
 - organizations `platform-admin.ts`: create organization/agency + owner (existing user without organization attached; one
   organization per user → 409 `USER_HAS_ORGANIZATION`), list, detail with `passwordSet`, suspend/reactivate (audited), member links.
-  `members.ts`: `addMember` (name, email, role) + `issueMemberSetPasswordLink`; managers cannot issue links for owners.
+  `members.ts`: `addMember` (name, email, role; new addresses only → 409 `EMAIL_IN_USE`) + `issueMemberSetPasswordLink`
+  (under member locks with actor revalidation; managers cannot issue links for owners). Links are issued inside the
+  provisioning transaction; platform-admin accounts can never be attached or linked by tenants (PR #12 review P1s).
 - `/admin` panel (list, create, detail); team page "Kişi ekle" with link box; switcher only with several organizations;
   `/no-organization` page; `pnpm admin:create` CLI (bundled as `dist/create-platform-admin.mjs`, copied into the image).
 - Tests: integration helpers create users through set-password links and organizations through the admin API.
+- Collected P2: audit platform-admin reads (list/detail) — next PR (SPR-004B-T003).
 - Commands: `pnpm check` ✓ (129 unit); `pnpm test:integration` ✓ (63); `pnpm build` ✓; `pnpm admin:create` ✓; browser run: admin
   sets password → creates provider + agency → owner sets password, lands in workspace (no switcher) → adds staff → staff signs in;
   staff `/admin` 404; `/sign-up` 404; suspend → API 403 → reactivate.

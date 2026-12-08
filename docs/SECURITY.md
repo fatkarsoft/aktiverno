@@ -8,7 +8,8 @@ Status: **[PROPOSED]**. Baseline: OWASP ASVS 4.x Level 2 as a guideline, OWASP T
   new organization or agency) or by an organization owner/manager (`member:invite`), created as verified.
 - **Set-password links**: a one-time Better Auth reset token (`verification` row), valid 7 days, issued only while the account has no
   password (409 `PASSWORD_ALREADY_SET` afterwards — whoever issues links cannot take over an account that is in use; such users use
-  "forgot password"). Issuing a new link invalidates earlier ones; links are shown once to the issuer (emailed in a later sprint) and
+  "forgot password"), and in the same transaction as the authorization checks (member locks, actor revalidation). Tenants can add
+  only new email addresses (409 `EMAIL_IN_USE`) and never obtain links for platform-admin accounts. Issuing a new link invalidates earlier ones; links are shown once to the issuer (emailed in a later sprint) and
   never logged. Setting the password goes through Better Auth `/reset-password` (hashing, rate limits, session revocation).
 - Platform admin bootstrap: `pnpm admin:create --email … --name …` (CLI on the server, ADR-0012); there is no UI or API to grant the flag.
 - Password hashing: Better Auth default (scrypt); minimum length 10, breached-password check considered later.

@@ -171,8 +171,8 @@
         "validation": "Lütfen ad ve geçerli bir e-posta adresi girin.",
         "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
         "organizationChanged": "Aktif organizasyon başka bir sekmede değişti. Sayfa yenilendi; lütfen tekrar deneyin.",
-        "USER_HAS_ORGANIZATION": "Bu e-posta adresi başka bir organizasyona kayıtlı.",
-        "PASSWORD_ALREADY_SET": "Bu kişi şifresini zaten belirlemiş. Şifresini unuttuysa giriş ekranındaki \"Şifremi unuttum\" bağlantısını kullanabilir."
+        "PASSWORD_ALREADY_SET": "Bu kişi şifresini zaten belirlemiş. Şifresini unuttuysa giriş ekranındaki \"Şifremi unuttum\" bağlantısını kullanabilir.",
+        "EMAIL_IN_USE": "Bu e-posta adresiyle zaten bir hesap var. Bu kişiyi eklemek için Aktiverno yönetimine başvurun."
       },
       "cancel": "Vazgeç"
     },

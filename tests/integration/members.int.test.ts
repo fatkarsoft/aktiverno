@@ -7,6 +7,7 @@ import { POST as postLink } from '@/app/api/v1/members/[id]/set-password-link/ro
 import { db, inTransaction } from '@/infrastructure/database/client';
 import { dispatchOutbox, enqueueEvent } from '@/infrastructure/outbox/outbox';
 import { uuidv7 } from '@/shared/ids';
+import { findOrCreateUser, issueSetPasswordLink } from '@/modules/identity';
 import { createOrganization, setPassword, signIn, verifiedUser, type TestUser } from './api-client';
 import { BASE_URL, CookieJar, restoreAuth, uniqueEmail, useTestAuth } from './auth-helpers';
 
@@ -94,25 +95,26 @@ describe('members', () => {
     expect(actions).toEqual(['organization.created', 'member.added', 'member.set_password_link_issued']);
   });
 
-  it('refuses existing members and people from other organizations; attaches users without one', async () => {
+  it('adds only new addresses: no existing account can be attached or taken over by a tenant', async () => {
     const o = await owner();
     const dup = await add(o.jar, o.email);
     expect(dup.status).toBe(409);
     expect(await dup.json()).toMatchObject({ reason: 'ALREADY_MEMBER' });
 
     const other = await owner('Other Org');
-    const taken = await add(o.jar, other.email);
-    expect(taken.status).toBe(409);
-    expect(await taken.json()).toMatchObject({ reason: 'USER_HAS_ORGANIZATION' });
-
     const loner = await verifiedUser();
-    const attached = await add(o.jar, loner.email, 'salesStaff');
-    expect(attached.status).toBe(201);
-    expect(await attached.json()).toMatchObject({
-      member: { userId: loner.id, passwordSet: true },
-      setPasswordLink: null,
-    });
-    expect((await call(listMembers, o.jar)).status).toBe(200);
+    // a bootstrapped platform admin who has not set a password yet (the attack an attach rule would allow)
+    const adminEmail = uniqueEmail();
+    const { userId: adminId } = await inTransaction((tx) => findOrCreateUser(tx, { name: 'Admin', email: adminEmail }));
+    await db().user.update({ where: { id: adminId }, data: { isPlatformAdmin: true } });
+    const adminLink = await issueSetPasswordLink(adminId);
+    for (const email of [other.email, loner.email, adminEmail]) {
+      const refused = await add(o.jar, email);
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toMatchObject({ reason: 'EMAIL_IN_USE' });
+    }
+    expect(await db().member.count({ where: { organizationId: o.organizationId } })).toBe(1);
+    expect((await setPassword(adminLink.url)).status).toBe(200); // the admin's own link was not replaced
     expect((await add(o.jar, 'not-an-email')).status).toBe(422);
   });
 

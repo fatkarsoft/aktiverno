@@ -64,21 +64,26 @@ export async function adminCreateOrganization(
   requirePlatformAdmin(ctx);
   for (let attempt = 1; ; attempt++) {
     try {
-      const created = await createOnce(ctx, input, attempt > 1);
-      const setPasswordLink = (await hasPassword(created.owner.userId))
-        ? null
-        : await issueSetPasswordLink(created.owner.userId);
-      return { ...created, setPasswordLink };
+      return await createOnce(ctx, input, attempt > 1);
     } catch (error) {
       if (attempt >= 4 || !isUniqueViolation(error, 'organization_slug_key')) throw error;
     }
   }
 }
 
-async function createOnce(ctx: AuthenticatedContext, input: AdminCreateOrganizationInput, randomSlug: boolean) {
+async function createOnce(
+  ctx: AuthenticatedContext,
+  input: AdminCreateOrganizationInput,
+  randomSlug: boolean,
+): Promise<CreatedOrganization> {
   const organizationId = uuidv7();
   return inTransaction(async (tx) => {
     const owner = await findOrCreateUser(tx, input.owner);
+    if (owner.isPlatformAdmin) {
+      throw new AppError('CONFLICT', 'Platform admin accounts cannot belong to an organization.', {
+        extensions: { reason: 'PLATFORM_ADMIN_ACCOUNT' },
+      });
+    }
     if (!owner.created) await assertWithoutOrganization(tx, owner.userId);
     const slug = await uniqueSlug(tx, input.name, randomSlug);
     await tx.organization.create({ data: { id: organizationId, name: input.name, slug } });
@@ -103,7 +108,17 @@ async function createOnce(ctx: AuthenticatedContext, input: AdminCreateOrganizat
       ...clientInfo(ctx),
     });
     const email = (await tx.user.findUniqueOrThrow({ where: { id: owner.userId }, select: { email: true } })).email;
-    return { organizationId, slug, kind: input.kind, owner: { userId: owner.userId, email, created: owner.created } };
+    // Issued in the same transaction: provisioning and its link succeed or fail together.
+    const setPasswordLink = (await hasPassword(owner.userId, tx))
+      ? null
+      : await issueSetPasswordLink(owner.userId, { tx });
+    return {
+      organizationId,
+      slug,
+      kind: input.kind,
+      owner: { userId: owner.userId, email, created: owner.created },
+      setPasswordLink,
+    };
   });
 }
 
@@ -212,11 +227,11 @@ export async function adminIssueSetPasswordLink(
   memberId: string,
 ): Promise<SetPasswordLink> {
   requirePlatformAdmin(ctx);
-  const member = await db().member.findFirst({ where: { id: memberId, organizationId }, select: { userId: true } });
-  if (!member) throw new AppError('NOT_FOUND', 'Member not found.');
-  const link = await issueSetPasswordLink(member.userId);
-  await inTransaction((tx) =>
-    recordAudit(tx, {
+  return inTransaction(async (tx) => {
+    const member = await tx.member.findFirst({ where: { id: memberId, organizationId }, select: { userId: true } });
+    if (!member) throw new AppError('NOT_FOUND', 'Member not found.');
+    const link = await issueSetPasswordLink(member.userId, { tx });
+    await recordAudit(tx, {
       actor: { type: 'USER', userId: ctx.user.id },
       organizationId,
       action: 'member.set_password_link_issued',
@@ -224,7 +239,7 @@ export async function adminIssueSetPasswordLink(
       changes: { byPlatformAdmin: true },
       requestId: ctx.requestId,
       ...clientInfo(ctx),
-    }),
-  );
-  return link;
+    });
+    return link;
+  });
 }

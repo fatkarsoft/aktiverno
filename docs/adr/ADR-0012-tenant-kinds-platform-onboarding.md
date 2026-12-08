@@ -31,9 +31,10 @@ After Sprint 4 the owner reviewed the model and corrected it:
 5. Onboarding is platform-managed (PR 2): Better Auth `disableSignUp`, a platform super admin (CLI bootstrap
    `pnpm admin:create`) creates an organization or agency and its first user in an `/admin` panel; the first user sets a
    password from a set-password link (a one-time Better Auth reset token, 7 days, copied from the panel now, emailed later).
-   Owners and managers add their own staff the same way; email invitations are removed. An existing user without an
-   organization is attached instead of duplicated; one organization per user is enforced (409 `USER_HAS_ORGANIZATION`).
-   Links are issued only while the account has no password. The organization switcher is hidden while users have a single
+   Owners and managers add their own staff the same way, for new email addresses only (409 `EMAIL_IN_USE`): a tenant can
+   never attach or obtain access to an existing account. Email invitations are removed. The platform admin may attach an
+   existing user without an organization (one organization per user, 409 `USER_HAS_ORGANIZATION`), never a platform-admin
+   account. Links are issued only while the account has no password, in the same transaction as the checks that allow them. The organization switcher is hidden while users have a single
    membership; memberships stay many-to-many.
 6. The future direct-customer channel will be a separate actor (customer account or guest booking), not a third tenant kind.
 

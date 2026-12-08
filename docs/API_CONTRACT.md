@@ -55,7 +55,7 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `GET /organizations` | My organizations (created by the platform admin, ADR-0012) | U | – |
 | `GET/PATCH /organization` | Active organization profile (GET: any member, incl. own roles/permissions); PATCH cannot change `kind` (422) | O/P | PATCH: `organization:update` |
 | `GET /members`, `PATCH/DELETE /members/{id}` | Members (GET: any member; PATCH `{role}`; DELETE also = leave). Owner role only granted/changed by owners; last owner protected (409 `LAST_OWNER`) | O/P | `member:update` / `member:remove` |
-| `GET /members`, `POST /members` | Members (with `passwordSet`); add `{name, email, role}` → `{member, setPasswordLink}` (409 `ALREADY_MEMBER` / `USER_HAS_ORGANIZATION`) | O/P | GET: any member; POST: `member:invite` |
+| `GET /members`, `POST /members` | Members (with `passwordSet`); add `{name, email, role}` → `{member, setPasswordLink}` (new addresses only: 409 `ALREADY_MEMBER` / `EMAIL_IN_USE`) | O/P | GET: any member; POST: `member:invite` |
 | `POST /members/{id}/set-password-link` | New set-password link while the member has no password (409 `PASSWORD_ALREADY_SET`) | O/P | `member:invite` |
 | `GET /providers` (planned) | Agency: browse all active providers and their activities (replaces partnerships, ADR-0012) | P | `activity:read` |
 | `GET/POST /activity-types`, `GET/PATCH /activity-types/{id}` | Activity types | O | `activity:manage` |

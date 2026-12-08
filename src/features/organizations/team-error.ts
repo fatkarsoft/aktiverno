@@ -7,7 +7,7 @@ export function teamErrorKey(
   | 'LAST_OWNER'
   | 'OWNER_ROLE_RESERVED'
   | 'ALREADY_MEMBER'
-  | 'USER_HAS_ORGANIZATION'
+  | 'EMAIL_IN_USE'
   | 'PASSWORD_ALREADY_SET'
   | 'organizationChanged'
   | 'forbidden'
@@ -18,7 +18,7 @@ export function teamErrorKey(
     reason === 'LAST_OWNER' ||
     reason === 'OWNER_ROLE_RESERVED' ||
     reason === 'ALREADY_MEMBER' ||
-    reason === 'USER_HAS_ORGANIZATION' ||
+    reason === 'EMAIL_IN_USE' ||
     reason === 'PASSWORD_ALREADY_SET'
   )
     return reason;

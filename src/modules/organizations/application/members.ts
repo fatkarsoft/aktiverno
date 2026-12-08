@@ -4,7 +4,6 @@ import { db, inTransaction, type TransactionClient } from '@/infrastructure/data
 import { recordAudit } from '@/modules/audit';
 import {
   findOrCreateUser,
-  hasPassword,
   issueSetPasswordLink,
   usersWithoutPassword,
   type AuthenticatedContext,
@@ -194,13 +193,14 @@ export async function assertWithoutOrganization(tx: TransactionClient, userId: s
 }
 
 /**
- * Add a person to the active organization (`member:invite`). Creates the user account when the address is new; an
- * existing user without an organization is attached. Returns a set-password link while the person has no password.
+ * Add a person to the active organization (`member:invite`) and return their set-password link. Only new addresses:
+ * a tenant can never attach or obtain access to an existing account (another tenant's user, a removed user, a platform
+ * admin); those cases go through the Aktiverno administration.
  */
 export async function addMember(
   ctx: AuthenticatedContext,
   input: AddMemberInput,
-): Promise<{ member: MemberView; setPasswordLink: SetPasswordLink | null }> {
+): Promise<{ member: MemberView; setPasswordLink: SetPasswordLink }> {
   const orgCtx = await authorize(ctx, 'member:invite');
   const organizationId = orgCtx.organization.organizationId;
   const member = await inTransaction(async (tx) => {
@@ -221,7 +221,9 @@ export async function addMember(
           extensions: { reason: 'ALREADY_MEMBER' },
         });
       }
-      await assertWithoutOrganization(tx, user.userId);
+      throw new AppError('CONFLICT', 'This email address already has an account.', {
+        extensions: { reason: 'EMAIL_IN_USE' },
+      });
     }
     const memberId = uuidv7();
     const row = await tx.member.create({
@@ -233,9 +235,10 @@ export async function addMember(
       orgCtx,
       'member.added',
       { type: 'member', id: memberId },
-      { userId: user.userId, role: input.role, newAccount: user.created },
+      { userId: user.userId, role: input.role },
     );
-    return {
+    const setPasswordLink = await issueSetPasswordLink(user.userId, { tx, forTenant: true });
+    const view: MemberView = {
       memberId,
       userId: user.userId,
       name: row.user.name,
@@ -244,13 +247,10 @@ export async function addMember(
       joinedAt: row.createdAt.toISOString(),
       isYou: false,
       passwordSet: false,
-    } satisfies MemberView;
+    };
+    return { member: view, setPasswordLink };
   });
-  const passwordSet = await hasPassword(member.userId);
-  return {
-    member: { ...member, passwordSet },
-    setPasswordLink: passwordSet ? null : await issueSetPasswordLink(member.userId),
-  };
+  return member;
 }
 
 /** A new set-password link for a member who has not chosen a password yet (`member:invite`). */
@@ -259,16 +259,18 @@ export async function issueMemberSetPasswordLink(
   memberId: string,
 ): Promise<SetPasswordLink> {
   const orgCtx = await authorize(ctx, 'member:invite');
-  const member = await db().member.findFirst({
-    where: { id: memberId, organizationId: orgCtx.organization.organizationId },
-    select: { userId: true, role: true },
+  // Everything under the member locks: a concurrent promotion, demotion or removal cannot slip in before the link exists.
+  return inTransaction(async (tx) => {
+    const { members } = await lockMembers(tx, orgCtx.organization.organizationId);
+    const actorRoles = await revalidateActor(tx, orgCtx, 'member:invite');
+    const member = members.find((m) => m.id === memberId);
+    if (!member) throw new AppError('NOT_FOUND', 'Member not found.');
+    // Managers cannot hand out access to an owner account.
+    if (primaryRole(member.role) === 'owner' && !actorRoles.includes('owner')) {
+      throw violationError('OWNER_ROLE_RESERVED');
+    }
+    const link = await issueSetPasswordLink(member.userId, { tx, forTenant: true });
+    await audit(tx, orgCtx, 'member.set_password_link_issued', { type: 'member', id: memberId });
+    return link;
   });
-  if (!member) throw new AppError('NOT_FOUND', 'Member not found.');
-  // Managers cannot hand out access to an owner account.
-  if (primaryRole(member.role) === 'owner' && !orgCtx.organization.roles.includes('owner')) {
-    throw violationError('OWNER_ROLE_RESERVED');
-  }
-  const link = await issueSetPasswordLink(member.userId);
-  await inTransaction((tx) => audit(tx, orgCtx, 'member.set_password_link_issued', { type: 'member', id: memberId }));
-  return link;
 }

@@ -98,10 +98,11 @@ export function TeamManager({
     let memberId = '';
     void run(
       async () => {
-        const result = await apiRequest<{ member: MemberView; setPasswordLink: SetPasswordLink | null }>(
-          '/api/v1/members',
-          { method: 'POST', body: { name, email: newEmail.trim(), role: newRole }, headers: scoped },
-        );
+        const result = await apiRequest<{ member: MemberView; setPasswordLink: SetPasswordLink }>('/api/v1/members', {
+          method: 'POST',
+          body: { name, email: newEmail.trim(), role: newRole },
+          headers: scoped,
+        });
         if (result.ok) {
           setNewName('');
           setNewEmail('');

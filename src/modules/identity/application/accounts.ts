@@ -28,20 +28,20 @@ export function requirePlatformAdmin(ctx: AuthenticatedContext): void {
 /**
  * Find or create the user for an email inside the caller's transaction. Email ownership is vouched for by whoever
  * creates the account and proven when the user opens the set-password link sent to (or handed over for) that address,
- * so the user is created verified. Returns whether the user already existed.
+ * so the user is created verified. Returns whether the user already existed and whether it is a platform admin.
  */
 export async function findOrCreateUser(
   tx: TransactionClient,
   input: { name: string; email: string },
-): Promise<{ userId: string; created: boolean }> {
+): Promise<{ userId: string; created: boolean; isPlatformAdmin: boolean }> {
   const email = normalizeEmail(input.email);
   // Serializes concurrent creates for one address (the unique index would otherwise surface as a 500).
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`user:${email}`}))`;
-  const existing = await tx.user.findUnique({ where: { email }, select: { id: true } });
-  if (existing) return { userId: existing.id, created: false };
+  const existing = await tx.user.findUnique({ where: { email }, select: { id: true, isPlatformAdmin: true } });
+  if (existing) return { userId: existing.id, created: false, isPlatformAdmin: existing.isPlatformAdmin };
   const userId = uuidv7();
   await tx.user.create({ data: { id: userId, name: input.name.trim(), email, emailVerified: true } });
-  return { userId, created: true };
+  return { userId, created: true, isPlatformAdmin: false };
 }
 
 /** Whether the user has chosen a password (credential account with a hash). */
@@ -67,12 +67,20 @@ export async function usersWithoutPassword(userIds: string[]): Promise<Set<strin
 /**
  * Issue a set-password link for a user who has not chosen a password yet. Earlier links of the user stop working.
  * Users with a password use "forgot password" instead: an owner or admin must not be able to take over an account.
+ * Pass the caller's transaction so the link is issued atomically with the checks that authorized it.
  */
-export async function issueSetPasswordLink(userId: string): Promise<SetPasswordLink> {
+export async function issueSetPasswordLink(
+  userId: string,
+  options: { tx?: TransactionClient; forTenant?: boolean } = {},
+): Promise<SetPasswordLink> {
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + SET_PASSWORD_TTL_MS);
-  await inTransaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${userId} FOR UPDATE`;
+  const issue = async (tx: TransactionClient) => {
+    const rows = await tx.$queryRaw<{ is_platform_admin: boolean }[]>`
+      SELECT is_platform_admin FROM "user" WHERE id = ${userId} FOR UPDATE`;
+    if (!rows[0]) throw new AppError('NOT_FOUND', 'User not found.');
+    // Platform admin accounts are bootstrapped only through the CLI; tenants can never obtain access to them.
+    if (options.forTenant && rows[0].is_platform_admin) throw new AppError('NOT_FOUND', 'User not found.');
     if (await hasPassword(userId, tx)) {
       throw new AppError('CONFLICT', 'This user has already set a password.', {
         extensions: { reason: 'PASSWORD_ALREADY_SET' },
@@ -82,7 +90,9 @@ export async function issueSetPasswordLink(userId: string): Promise<SetPasswordL
     await tx.verification.create({
       data: { id: uuidv7(), identifier: `${RESET_PREFIX}${token}`, value: userId, expiresAt },
     });
-  });
+  };
+  if (options.tx) await issue(options.tx);
+  else await inTransaction(issue);
   const url = new URL('/set-password', serverEnv().BETTER_AUTH_URL);
   url.searchParams.set('token', token);
   return { url: url.toString(), expiresAt: expiresAt.toISOString() };
