@@ -4,7 +4,7 @@
 Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4b (model correction)
 
 ## Current Branch
-`feature/SPR-004B-followups` (based on `main` `f722a6a`, PR #12 merged).
+`feature/SPR-005-sessions` (based on `main` `3ac6270`, PR #13 merged).
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -13,12 +13,25 @@ Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4b (model correction)
 - The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it was preserved (stash/pop) when updating.
 
 ## Last Completed Task
-SPR-004B-T002 (PR #12): platform-managed accounts, admin panel, set-password links.
+Sprint 4b closed (PRs #11–#13).
 
 ## Current Task
-SPR-004B-T003 → IN_REVIEW: review follow-ups.
+SPR-005-T001 → IN_REVIEW. Owner decisions for Sprint 5 (2026-12-08): horizon 3 months; dated plans; provider enters prices (default +
+optional dated prices); one price for all agencies for now.
 
-## Summary of Changes (SPR-004B-T003)
+## Summary of Changes (SPR-005-T001)
+- Migration `…_schedules_sessions`: `schedule`, `activity_session` (Better Auth owns `session`), CHECKs, unique `(activity_id, starts_at)`.
+- `reservations/domain/schedule.ts` (dates, ISO weekdays, occurrences, `SESSION_HORIZON_DAYS = 90`) + unit tests.
+- `reservations/application/sessions.ts`: plans CRUD with sync (create missing, remove future OPEN unbooked sessions not in the plan),
+  stand-alone sessions, close/reopen/cancel/cap with lock + audit, `onActivityTimingChanged` (duration moves future unbooked sessions;
+  leaving SESSION mode removes plans/sessions) via a new `afterUpdate` hook of catalog `updateActivity`, `rollSessionsForward` (worker,
+  hourly). All writes lock the activity row (`lockActivity`, now also returning mode/duration/session capacity).
+- API: `/activities/{id}/schedules`, `/schedules/{id}`, `/activities/{id}/sessions`, `/sessions/{id}`; `readQuery` helper; OpenAPI.
+- UI: `/activities/{id}/sessions` (plans with edit/delete, week view with close/reopen/cancel, one-off session form); link from the
+  activity editor. PR #13 P2 fixed: opening ranges keep their order while editing (sorted when saving).
+- Commands: `pnpm check` ✓ (134 unit); `sessions.int.test.ts` ✓ (7); full `pnpm test:integration` and `pnpm build` (see PR).
+
+## Previous summary (SPR-004B-T003)
 - `authorizeForKind(ctx, kind, permission?)` in the organizations contract: kind before permission (consistent `KIND_REQUIRED`);
   used by catalog activities, resources and activity setup.
 - Platform-admin list/detail reads audited (`platform.organizations_listed`, `organization.viewed`); admin audits use actor
@@ -86,7 +99,7 @@ SPR-004B-T003 → IN_REVIEW: review follow-ups.
 
 ## Next Action
 1. This PR: CI green and no P1/security finding → merge.
-2. Sprint 5: ask the owner the open questions (session generation horizon, seasonal/day-based prices, …) before building.
+2. SPR-005-T002 availability, then SPR-005-T003 base prices.
 
 ---
 

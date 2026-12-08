@@ -25,6 +25,10 @@ describe('OpenAPI document', () => {
       '/api/v1/resource-units/{id}',
       '/api/v1/resource-unavailabilities',
       '/api/v1/resource-unavailabilities/{id}',
+      '/api/v1/activities/{id}/schedules',
+      '/api/v1/schedules/{id}',
+      '/api/v1/activities/{id}/sessions',
+      '/api/v1/sessions/{id}',
       '/api/v1/openapi.json',
     ]);
   });

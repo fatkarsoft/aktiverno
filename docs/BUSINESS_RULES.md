@@ -57,6 +57,16 @@ Rules:
 - BR-CAP-06 Reducing capacity (pool quantity decrease, unavailability window, session cap decrease) that would violate BR-CAP-01 for existing active allocations is **rejected** with a conflict list. The operator must first move/cancel bookings or use an explicit "force" that marks affected bookings as `NEEDS_ATTENTION` (flag, not a state). [PENDING Q-09 — default: reject]
 - BR-CAP-07 Partner allotments (reserved sub-capacity) are not in the proposed MVP. [PENDING Q-03]
 
+### Sessions and schedules (S5)
+
+- BR-SCH-01 Sessions of SESSION-mode activities are generated from plans (weekdays × start times within a validity period, Europe/Istanbul
+  wall times; several plans per activity) for **90 days ahead** (owner decision 2026-12-08, Q-14); a background job rolls them forward
+  hourly. Stand-alone sessions can be added within the same horizon.
+- BR-SCH-02 Changing or deleting a plan only removes future **open** sessions **without bookings**; closed, cancelled or booked sessions stay.
+- BR-SCH-03 A session that has started cannot be changed. `OPEN ↔ CLOSED`; `CANCELLED` is final; a session with bookings cannot be
+  cancelled here (bulk-cancel flow, BR-BKG-11). A session cap below the booked seats is rejected (BR-CAP-06).
+- BR-SCH-04 A new activity duration moves the end of future sessions without bookings; sessions with bookings keep their times.
+
 ## 5. Booking State Machine
 
 ```mermaid
@@ -121,7 +131,7 @@ stateDiagram-v2
 | Q-01 | Do partner bookings need operator approval (PENDING) or are they instantly confirmed? Do pending bookings hold capacity and for how long? | Configurable per activity; default auto-confirm; pending holds capacity for 24 h. |
 | Q-02 | Is capacity always "seat-based" per session, or do operators also sell resources by duration (e.g. rent ATV for 3 h, any start time)? | **DECIDED 2026-12-08:** both — per activity `SESSION` (operator-defined slots) or `RENTAL` (customer-chosen start/end); booking unit per activity: participants or resources (ADR-0011). |
 | Q-03 | Do operators allocate fixed allotments/quotas per partner (common with agencies)? | Not in MVP; shared pool for all partners. |
-| Q-04 | How do partner prices work: net contract price per partner, discount %, or commission-based? Who sees which price? | Partner-specific price lists (net prices); partner sees only its own. |
+| Q-04 | How do partner prices work: net contract price per partner, discount %, or commission-based? Who sees which price? | **DECIDED 2026-12-08 (partly):** prices are entered by the provider; for now one price list for all agencies (agency-specific prices later). |
 | Q-05 | Default cut-off times for partner booking / modification / cancellation? | **DECIDED 2026-12-08:** configurable in the UI by the owner/authorized users: organization defaults (initially booking cut-off 60 min, cancellation cut-off 24 h), overridable per activity. |
 | Q-06 | Cancellation fees / no-show charges: just recorded, or enforced? | **DECIDED 2026-12-08:** record policy text and fee only; not enforced or charged. |
 | Q-07 | Are custom roles per organization required in MVP? | **DECIDED 2026-12-08:** No; predefined roles only. |
@@ -131,7 +141,7 @@ stateDiagram-v2
 | Q-11 | Can any organization self-enable OPERATOR/PARTNER, or does a platform admin approve? | **DECIDED 2026-12-08:** Self-service, admin can suspend. |
 | Q-12 | Subscription plans: names, limits (users, activities, bookings), trial, billing provider? | **DECIDED 2026-12-08:** None for now; later manual plan assignment by admin (Sprint 11), no billing integration. |
 | Q-13 | May platform admins view tenant booking/guest data for support? | Only via audited "support access" with reason. |
-| Q-14 | How far in advance can sessions be booked (booking horizon)? | 365 days; sessions materialized 180 days ahead. |
+| Q-14 | How far in advance can sessions be booked (booking horizon)? | **DECIDED 2026-12-08:** 3 months (90 days); sessions generated 90 days ahead. |
 | Q-15 | What guest data must be collected (name, phone, nationality, passport, hotel room, age, weight for balloons)? | Lead guest name + phone required; rest optional/configurable per activity. |
 | Q-16 | Do partners pay operators through the platform? Any need for current-account (cari) tracking in MVP? | No payments; receivable report only. |
 | Q-17 | Pickup/transfer (hotel pickup times, vehicles) — part of MVP? | Pickup info as text field only. |

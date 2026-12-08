@@ -1,6 +1,7 @@
 import { db } from '@/infrastructure/database/client';
 import { logger } from '@/infrastructure/logging/logger';
 import { dispatchOutbox } from '@/infrastructure/outbox/outbox';
+import { rollSessionsForward } from '@/modules/reservations';
 import { outboxHandlers } from './handlers';
 
 /**
@@ -9,7 +10,17 @@ import { outboxHandlers } from './handlers';
  * SIGTERM/SIGINT: finish the current batch, then exit.
  */
 const POLL_MS = Number(process.env.WORKER_POLL_MS ?? 2000);
+/** Scheduled jobs: generate sessions as days pass (SPR-005-T001). Several workers may run it; it is idempotent. */
+const ROLL_SESSIONS_MS = 60 * 60 * 1000;
 let stopping = false;
+let lastSessionRoll = 0;
+
+async function runScheduledJobs() {
+  if (Date.now() - lastSessionRoll < ROLL_SESSIONS_MS) return;
+  lastSessionRoll = Date.now();
+  const result = await rollSessionsForward();
+  if (result.created > 0) logger.info({ event: 'sessions.rolled', ...result }, 'sessions generated');
+}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -24,6 +35,7 @@ async function main() {
   }
   while (!stopping) {
     try {
+      await runScheduledJobs();
       const result = await dispatchOutbox(outboxHandlers);
       if (result.processed + result.retried + result.failed > 0)
         logger.info({ event: 'worker.batch', ...result }, 'outbox batch');

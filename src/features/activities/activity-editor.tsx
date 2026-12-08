@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, CheckCircle, Plus, Trash01 } from '@untitledui/icons';
+import { ArrowLeft, CalendarDate, CheckCircle, Plus, Trash01 } from '@untitledui/icons';
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { FormAlert } from '@/features/auth/auth-card';
@@ -60,9 +60,16 @@ export function ActivityEditor({
             {t(`status.${a.status}`)}
           </Badge>
         </div>
-        <p className="text-sm text-tertiary">
-          {a.type} · {t(`mode.${a.bookingMode}`)} · {t(`unit.${a.bookingUnit}`)}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-tertiary">
+            {a.type} · {t(`mode.${a.bookingMode}`)} · {t(`unit.${a.bookingUnit}`)}
+          </p>
+          {a.bookingMode === 'SESSION' && (
+            <Button size="sm" color="secondary" iconLeading={CalendarDate} href={`/activities/${a.id}/sessions`}>
+              {t('sessions.open')}
+            </Button>
+          )}
+        </div>
       </div>
       <StatusPanel url={url} headers={headers} activity={a} readiness={detail.readiness} canManage={canManage} />
       <DetailsForm url={url} headers={headers} activity={a} defaults={defaults} canManage={canManage} />
@@ -185,7 +192,7 @@ function DetailsForm({
   const changeHours = (next: (current: OpeningHours) => OpeningHours) => {
     setSaved(false);
     action.clearError();
-    setHours((current) => next(current).sort((x, y) => x.weekday - y.weekday || x.open.localeCompare(y.open)));
+    setHours(next); // order is kept while editing (focus stays on the edited range); sorted when saving
   };
   const setDayOpen = (weekday: number, open: boolean) =>
     changeHours((current) => [
@@ -226,7 +233,7 @@ function DetailsForm({
         rentalMinMinutes: num(v.rentalMin),
         rentalMaxMinutes: num(v.rentalMax),
         rentalStepMinutes: num(v.rentalStep),
-        openingHours: hours,
+        openingHours: [...hours].sort((x, y) => x.weekday - y.weekday || x.open.localeCompare(y.open)),
       });
     }
     if (a.bookingUnit === 'RESOURCE') body.maxParticipantsPerResource = num(v.maxPerResource);

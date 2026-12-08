@@ -15,5 +15,12 @@ export async function readJson<S extends z.ZodType>(request: Request, schema: S)
   return result.data;
 }
 
+/** Parse and validate query parameters (first value of each name); violations become 422 problem responses. */
+export function readQuery<S extends z.ZodType>(request: Request, schema: S): z.infer<S> {
+  const result = schema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  if (!result.success) throw fromZodError(result.error);
+  return result.data;
+}
+
 export const json = (body: unknown, init: { status?: number } = {}) =>
   Response.json(body, { status: init.status ?? 200, headers: { 'cache-control': 'no-store' } });

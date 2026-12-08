@@ -66,8 +66,8 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `GET/POST /resource-pools`, `GET/PATCH /resource-pools/{id}` | Pools (GET: any operator member; PATCH: name, kind, quantity, archived). Quantity of unit-tracking pools = active units | O | `resource:manage` |
 | `GET/POST /resource-pools/{id}/units`, `PATCH /resource-units/{id}` | Units | O | `resource:manage` |
 | `GET/POST /resource-unavailabilities`, `DELETE /resource-unavailabilities/{id}` | Maintenance/unavailability; `startsAt`/`endsAt` are wall times `YYYY-MM-DDTHH:mm` in the organization time zone; 409 `CAPACITY_CONFLICT` if more than the pool would be unavailable | O | `resource-unavailability:manage` |
-| `GET/POST /schedules`, `GET/PATCH /schedules/{id}` | Recurring schedules | O | `schedule:manage` |
-| `GET /sessions`, `POST /sessions`, `POST /sessions/{id}:close|reopen|cancel` | Sessions | O | `schedule:manage` |
+| `GET/POST /activities/{id}/schedules`, `PUT/DELETE /schedules/{id}` | Session plans (validity, weekdays, start times); writes return `{created, removed}` sessions (S5) | O | GET: any member; writes `schedule:manage` |
+| `GET /activities/{id}/sessions?from&to`, `POST /activities/{id}/sessions`, `PATCH /sessions/{id}` | Sessions of a day range (≤ 62 days); stand-alone session (wall time); `{status: OPEN|CLOSED|CANCELLED, capacityCap}` (409 `SESSION_STARTED`, `SESSION_CANCELLED`, `SESSION_HAS_BOOKINGS`, `CAPACITY_CONFLICT`) | O | GET: any member; writes `schedule:manage` |
 | `GET /availability?activityId&from&to` | Remaining capacity per session | O/P | `availability:read` |
 | `GET /bookings`, `GET /bookings/{id}` | List/detail (scoped to caller as operator or partner) | O/P | `booking:read` |
 | `POST /bookings` | Create | O/P | `booking:create` |

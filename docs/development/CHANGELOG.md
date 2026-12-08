@@ -10,6 +10,7 @@ Format based on Keep a Changelog. Versions follow SemVer once the application is
 - 2026-12-08: Model correction (ADR-0012) — tenants are providers (Organizasyon) or agencies (Acente) instead of operator/partner capabilities; partnerships removed; Turkish-only UI with Europe/Istanbul and TRY (English catalogue, language switcher and per-organization locale settings removed; activity texts are plain Turkish). (SPR-004B-T001)
 
 ### Added
+- 2026-12-08: Session plans and sessions — weekdays and start times per plan (several plans, e.g. summer and winter), sessions created 3 months ahead and rolled forward hourly, extra one-off sessions, close/reopen/cancel per session; sessions page per activity. (SPR-005-T001)
 - 2026-12-08: Activities — sessions or time-range rentals, booked by people or by vehicles (ADR-0011); participant types, resource requirements, readiness checks before sale, configurable booking/cancellation rules with organization defaults. (SPR-004-T002)
 - 2026-12-08: Resources — pools by quantity or individually tracked units, unavailable periods (maintenance/breakdown) in the organization's time zone, capacity never exceeded; booking modes decided (ADR-0011). (SPR-004-T001)
 - 2026-12-08: Team management — invite by email with a role, accept/decline, change roles, remove or leave (last owner protected); transactional outbox and background worker (`pnpm worker`) for invitation emails. (SPR-003-T007, T008)

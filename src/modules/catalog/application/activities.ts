@@ -257,7 +257,10 @@ export async function lockActivity(tx: TransactionClient, organizationId: string
   if (!row) throw new AppError('NOT_FOUND', 'Activity not found.');
   return {
     status: row.status,
+    bookingMode: row.bookingMode,
     bookingUnit: row.bookingUnit,
+    durationMinutes: row.durationMinutes,
+    sessionCapacity: row.sessionCapacity,
     issuesWith: (modes: RequirementMode[]) => readinessIssues(facts(row, modes)),
   };
 }
@@ -352,6 +355,13 @@ export async function createActivity(
   return getActivity(orgCtx, id);
 }
 
+export type ActivityTimingChange = {
+  organizationId: string;
+  activityId: string;
+  before: { bookingMode: BookingMode; durationMinutes: number | null };
+  after: { bookingMode: BookingMode; durationMinutes: number | null };
+};
+
 /**
  * Update an activity. Mode and unit are fixed once the activity has been active (bookings will depend on them). An
  * active activity must stay sellable: changes that would make it incomplete are refused (deactivate it first).
@@ -362,6 +372,8 @@ export async function updateActivity(
   input: z.infer<typeof updateActivitySchema>,
   /** Reads the requirement modes (owned by `reservations`) inside this transaction, after the activity lock. */
   requirementModes: (tx: TransactionClient) => Promise<RequirementMode[]>,
+  /** Lets `reservations` adjust what depends on the activity (sessions) in the same transaction. */
+  afterUpdate?: (tx: TransactionClient, change: ActivityTimingChange) => Promise<void>,
 ): Promise<ActivityView> {
   const orgCtx = await provider(ctx, 'activity:manage');
   const organizationId = orgCtx.organization.organizationId;
@@ -406,6 +418,12 @@ export async function updateActivity(
     }
     if (structural && after.bookingUnit === 'RESOURCE')
       await tx.participantCategory.deleteMany({ where: { activityId } });
+    await afterUpdate?.(tx, {
+      organizationId,
+      activityId,
+      before: { bookingMode: before.bookingMode, durationMinutes: before.durationMinutes },
+      after: { bookingMode: after.bookingMode, durationMinutes: after.durationMinutes },
+    });
     if (after.status === 'ACTIVE') {
       const issues = readinessIssues(facts(after, modes));
       if (issues.length > 0) throw notReady(issues);

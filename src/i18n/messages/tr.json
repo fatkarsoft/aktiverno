@@ -430,6 +430,81 @@
       "validation": "Lütfen alanları kontrol edin.",
       "forbidden": "Bu işlem için yetkiniz yok.",
       "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+    },
+    "sessions": {
+      "open": "Seanslar ve planlar",
+      "title": "Seanslar ve planlar",
+      "subtitle": "Her seans {minutes} dakika sürer. Seanslar planlardan 3 ay ileriye kadar otomatik oluşturulur.",
+      "durationMissing": "Önce aktivite sayfasında seans süresini girin.",
+      "cancel": "Vazgeç",
+      "plans": {
+        "title": "Seans planları",
+        "hint": "Hangi günlerde ve saatlerde seans olacağını belirleyin. Dönemsel saatler için tarih aralıklı birden fazla plan ekleyebilirsiniz (örn. yaz ve kış).",
+        "empty": "Henüz plan yok. İlk planı ekleyin ya da aşağıdan tek seferlik seans açın.",
+        "unnamed": "Plan",
+        "name": "Plan adı (isteğe bağlı)",
+        "namePlaceholder": "Örn. Yaz sezonu",
+        "validFrom": "Başlangıç tarihi",
+        "validTo": "Bitiş tarihi",
+        "validToHint": "Boş bırakılırsa süresiz.",
+        "weekdays": "Günler",
+        "startTimes": "Başlangıç saatleri",
+        "startTime": "Başlangıç saati",
+        "addTime": "Saat ekle",
+        "removeTime": "Saati kaldır",
+        "save": "Planı kaydet",
+        "add": "Plan ekle",
+        "edit": "Düzenle",
+        "delete": "Planı sil",
+        "deleteConfirm": "Bu plandan oluşturulmuş, rezervasyonu olmayan açık seanslar silinir. Devam edilsin mi?",
+        "period": "{from} – {to}",
+        "openEnded": "{from} tarihinden itibaren",
+        "everyDay": "Her gün",
+        "synced": "{created} seans oluşturuldu, {removed} seans kaldırıldı.",
+        "deleted": "Plan silindi; {removed} seans kaldırıldı."
+      },
+      "week": {
+        "title": "Haftalık seanslar",
+        "hint": "Seansları kapatabilir (satışa kapatır), yeniden açabilir veya iptal edebilirsiniz.",
+        "previous": "Önceki hafta",
+        "today": "Bu hafta",
+        "next": "Sonraki hafta",
+        "none": "Seans yok",
+        "beyondHorizon": "Henüz oluşturulmadı (3 aylık sınırın ötesi)"
+      },
+      "status": {
+        "OPEN": "Açık",
+        "CLOSED": "Satışa kapalı",
+        "CANCELLED": "İptal"
+      },
+      "capacity": "{booked} / {cap} kişi",
+      "capacityByResources": "Kapasite kaynaklara göre",
+      "manual": "Tek seferlik",
+      "close": "Satışa kapat",
+      "reopen": "Yeniden aç",
+      "cancelSession": "İptal et",
+      "cancelConfirm": "Seans iptal edilsin mi? Bu geri alınamaz.",
+      "extra": {
+        "title": "Tek seferlik seans ekle",
+        "date": "Tarih",
+        "time": "Saat",
+        "cap": "Kapasite (kişi, isteğe bağlı)",
+        "capHint": "Boşsa aktivitenin seans kapasitesi geçerli.",
+        "submit": "Seans ekle"
+      },
+      "errors": {
+        "NOT_SESSION_MODE": "Bu aktivite süreli kiralama ile satılıyor; seans planı kullanmaz.",
+        "DURATION_MISSING": "Önce aktivite sayfasında seans süresini girin.",
+        "SESSION_EXISTS": "Bu saatte zaten bir seans var.",
+        "OUT_OF_RANGE": "Seans gelecekte ve en fazla 3 ay sonrası için açılabilir.",
+        "SESSION_STARTED": "Başlamış bir seans değiştirilemez.",
+        "SESSION_CANCELLED": "İptal edilmiş bir seans yeniden açılamaz.",
+        "SESSION_HAS_BOOKINGS": "Bu seansın rezervasyonları var; önce rezervasyonlar ele alınmalı.",
+        "CAPACITY_CONFLICT": "Kapasite, mevcut rezervasyonların altına düşürülemez.",
+        "validation": "Lütfen alanları kontrol edin (tarih, gün ve saatler).",
+        "forbidden": "Bu işlem için yetkiniz yok.",
+        "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+      }
     }
   },
   "admin": {

@@ -100,3 +100,57 @@ model ActivityResourceRequirement {
   @@index([poolId])
   @@map("activity_resource_requirement")
 }
+
+enum SessionStatus {
+  OPEN
+  CLOSED
+  CANCELLED
+
+  @@map("session_status")
+}
+
+/// A recurring session plan of a SESSION-mode activity (FR-SCH-01): weekdays × start times within a validity period, wall
+/// times in Europe/Istanbul. An activity may have several (e.g. summer and winter times). No FK to `activity` (cross-module).
+model Schedule {
+  id             String    @id @db.Uuid
+  organizationId String    @map("organization_id")
+  activityId     String    @map("activity_id") @db.Uuid
+  name           String?
+  validFrom      DateTime  @map("valid_from") @db.Date
+  validTo        DateTime? @map("valid_to") @db.Date
+  /// ISO weekdays 1 (Monday) … 7 (Sunday).
+  weekdays       Int[]     @db.SmallInt
+  /// Start times `HH:mm`, sorted.
+  startTimes     String[]  @map("start_times")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  sessions       ActivitySession[]
+
+  @@index([organizationId, activityId])
+  @@map("schedule")
+}
+
+/// A bookable time slot (FR-SCH-02/03): generated from a schedule for a rolling horizon or added manually. Named
+/// `activity_session` because `session` is Better Auth's sign-in session table.
+model ActivitySession {
+  id             String        @id @db.Uuid
+  organizationId String        @map("organization_id")
+  activityId     String        @map("activity_id") @db.Uuid
+  scheduleId     String?       @map("schedule_id") @db.Uuid
+  schedule       Schedule?     @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  startsAt       DateTime      @map("starts_at") @db.Timestamptz(3)
+  endsAt         DateTime      @map("ends_at") @db.Timestamptz(3)
+  /// Session-specific participant cap; null = the activity's session capacity (BR-CAP-03).
+  capacityCap    Int?          @map("capacity_cap")
+  /// Seats held by active bookings (maintained under lock from S6).
+  bookedSeats    Int           @default(0) @map("booked_seats")
+  status         SessionStatus @default(OPEN)
+  version        Int           @default(0)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([activityId, startsAt])
+  @@index([organizationId, startsAt])
+  @@index([scheduleId])
+  @@map("activity_session")
+}

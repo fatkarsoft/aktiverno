@@ -128,10 +128,19 @@ count take `quantity × booked units` of the pool (ADR-0011).
 Required units for a booking: `PER_PARTICIPANT: seats × quantity`; `PER_BOOKING: quantity`; `PER_GROUP: ceil(seats / group_size) × quantity`,
 where `seats = Σ(line.quantity × capacity_weight)`.
 
-### session
-`id`, `organization_id`, `activity_id`, `schedule_id?`, `starts_at`, `ends_at`, `occupancy tstzrange` (incl. preparation/buffer snapshot),
-`capacity_cap?`, `booked_seats int` (denormalized; maintained under lock), `status` (`OPEN`, `CLOSED`, `CANCELLED`), `version`.
-Unique `(activity_id, starts_at)` for schedule-generated sessions. Index `(organization_id, starts_at)`.
+### schedule
+`id`, `organization_id`, `activity_id` (no FK, cross-module), `name?`, `valid_from date`, `valid_to date?`, `weekdays smallint[]` (ISO 1–7),
+`start_times text[]` (`HH:mm`, Europe/Istanbul wall times), timestamps. CHECKs: validity order, non-empty weekdays (1–7) and times.
+Implemented S5 (migration `…_schedules_sessions`); several plans per activity (seasonal times, owner decision 2026-12-08).
+
+### activity_session (logical name "session")
+Table `activity_session` because `session` is Better Auth's sign-in session table.
+`id`, `organization_id`, `activity_id`, `schedule_id?` (FK `schedule`, `ON DELETE SET NULL`: removing a plan keeps closed/booked sessions
+as stand-alone ones), `starts_at`, `ends_at` (start + activity duration; moved for future sessions without bookings when the duration
+changes), `capacity_cap?` (null = activity `session_capacity`), `booked_seats int` (maintained under lock from S6), `status`
+(`OPEN`, `CLOSED`, `CANCELLED`), `version`. Unique `(activity_id, starts_at)` (generated and manual alike; generation uses
+`ON CONFLICT DO NOTHING`). Index `(organization_id, starts_at)`, `(schedule_id)`. CHECKs: `ends_at > starts_at`, cap > 0, seats ≥ 0.
+The occupancy range incl. preparation/buffer is computed when allocating (S6), not stored.
 
 ### booking
 `id`, `reference` (unique), `organization_id` (operator), `partner_organization_id?`, `session_id`, `status`, `seats`,
