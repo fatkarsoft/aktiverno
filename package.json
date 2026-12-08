@@ -23,6 +23,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "db:seed": "node scripts/build-worker.mjs && node --env-file-if-exists=.env dist/seed-dev.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm depcruise && pnpm test",
     "build:worker": "node scripts/build-worker.mjs",
     "worker": "node scripts/build-worker.mjs && node --env-file-if-exists=.env --enable-source-maps dist/worker.mjs",
