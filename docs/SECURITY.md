@@ -7,7 +7,22 @@ Status: **[PROPOSED]**. Baseline: OWASP ASVS 4.x Level 2 as a guideline, OWASP T
 - Email + password with email verification required before creating/joining an organization.
 - Password hashing: Better Auth default (scrypt); minimum length 10, breached-password check considered later.
 - Sessions: HTTP-only, `Secure`, `SameSite=Lax` cookies; session expiry and rotation per Better Auth config; "sign out all sessions".
-- Brute-force protection: Better Auth rate limiting + Redis-backed limiter on `/api/auth/*` (per IP and per email).
+- Brute-force protection (SPR-002-T004, `src/infrastructure/authentication/auth.ts`): Better Auth rate limiting on all `/api/auth/*` endpoints
+  per client IP, plus a per-email limit (any IP). Counters live in Redis (atomic `MULTI` INCR/EXPIRE NX), keys are
+  `akt:{env}:auth:rl:…` with **SHA-256-hashed emails** (no personal data in Redis). If Redis is down, an in-process limiter takes over
+  (fail closed). Responses: 429 + `X-Retry-After`.
+
+  | Endpoint | Per IP | Per email |
+  |---|---|---|
+  | `/sign-in/email` | 10 / 1 min | 10 / 15 min |
+  | `/sign-up/email` | 20 / 1 h | – |
+  | `/request-password-reset` | 5 / 15 min | 3 / 15 min |
+  | `/send-verification-email` | 5 / 15 min | 3 / 15 min |
+  | `/reset-password` | 10 / 15 min | – |
+  | other auth endpoints | 100 / 1 min | – |
+
+  The client IP is read from `X-Forwarded-For`; the production reverse proxy must overwrite (not append to) this header
+  (docs/DEPLOYMENT.md). Without a trusted IP, Better Auth falls back to one shared bucket per path.
 - Email enumeration: sign-up of an existing email returns the same success response and sends no new email; password-reset
   responses are identical for known and unknown emails; emails are sent in the background so timing does not leak existence (tested).
 - CSRF: Better Auth validates `Origin` against `BETTER_AUTH_URL` for cookie-authenticated POSTs; forced on even when `NODE_ENV=test`.
@@ -55,7 +70,7 @@ Order of checks for every protected use case (implemented once in an `authorize(
 - Security headers: HSTS, CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`.
 - CORS: same-origin only in MVP.
 - File uploads: none in MVP (logos later with type/size checks and object storage).
-- Rate limiting (Redis): auth endpoints strict; booking writes per user/org; general API per IP. If Redis is down: auth endpoints fail closed with an in-memory fallback limiter, other endpoints fail open with logging.
+- Rate limiting (Redis): auth endpoints implemented (see §1). Booking writes per user/org and general API per IP follow with those endpoints. If Redis is down: auth endpoints keep limiting in-process (implemented), other endpoints fail open with logging.
 
 ## 5. Secrets and Configuration
 

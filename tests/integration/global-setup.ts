@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createClient } from 'redis';
 import { openTestClient } from './pg-client';
 import type { TestProject } from 'vitest/node';
 
@@ -15,6 +16,7 @@ import type { TestProject } from 'vitest/node';
 declare module 'vitest' {
   export interface ProvidedContext {
     databaseUrl: string;
+    redisUrl: string;
   }
 }
 
@@ -57,5 +59,19 @@ export default async function setup(project: TestProject) {
     await client.end();
   }
 
+  // Redis for rate-limit tests: required, and only `akt:test:*` keys are removed (never FLUSHDB).
+  const redisUrl = process.env.TEST_REDIS_URL;
+  if (!redisUrl) throw new Error('TEST_REDIS_URL is not set (see .env.example).');
+  const redis = createClient({ url: redisUrl, socket: { connectTimeout: 5000, reconnectStrategy: false } });
+  await redis.connect();
+  try {
+    for await (const keys of redis.scanIterator({ MATCH: 'akt:test:*', COUNT: 500 })) {
+      if (keys.length > 0) await redis.del(keys);
+    }
+  } finally {
+    await redis.quit();
+  }
+
   project.provide('databaseUrl', databaseUrl);
+  project.provide('redisUrl', redisUrl);
 }

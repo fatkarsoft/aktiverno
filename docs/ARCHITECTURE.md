@@ -250,7 +250,7 @@ No BullMQ in MVP; PostgreSQL-backed polling is sufficient and avoids a second so
 
 | Use | MVP | Notes |
 |---|---|---|
-| Rate limiting | Yes | Fixed/sliding window per IP + user + organization. Fail-open for reads, fail-closed for auth endpoints? → see SECURITY.md. |
+| Rate limiting | Yes (auth since Sprint 2) | Fixed window per IP and per hashed email for `/api/auth/*`; in-process fallback when Redis is down. API limits follow with business endpoints. See SECURITY.md §1. |
 | Better Auth secondary storage | Optional | Only if session lookup becomes a bottleneck (TD-008). |
 | Availability cache | No (YAGNI) | Add only with measurements; keyed `avl:{orgId}:{activityId}:{date}`, TTL ≤ 10 s, invalidated by outbox events. |
 | Job queue | No | See §6. |

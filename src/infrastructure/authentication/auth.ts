@@ -1,8 +1,12 @@
+import { createHash } from 'node:crypto';
 import { betterAuth } from 'better-auth';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { nextCookies } from 'better-auth/next-js';
 import type { PrismaClient } from '@/generated/prisma/client';
 import { serverEnv } from '@/config/env';
+import { createRateLimitStore, type RateLimitRule, type RateLimitStore } from '@/infrastructure/cache/rate-limit-store';
+import { redisClient, redisWindowCounter } from '@/infrastructure/cache/redis';
 import { db } from '@/infrastructure/database/client';
 import { passwordResetEmail, verificationEmail } from '@/infrastructure/email/auth-emails';
 import { mailer, type EmailMessage, type Mailer } from '@/infrastructure/email/mailer';
@@ -16,11 +20,32 @@ import { uuidv7 } from '@/shared/ids';
  * - Sessions in HTTP-only cookies (Secure in production), 7 days, refreshed daily.
  * - Password reset links expire after 1 hour and revoke all existing sessions.
  * - IDs are UUIDv7 (TD-011). Telemetry is disabled. Origin/CSRF checks are always on.
- * Organizations, roles and permissions are added in Sprint 3; rate limiting in SPR-002-T004.
+ * - Rate limits per client IP and per email address (SPR-002-T004), stored in Redis with an in-process fallback.
+ * Organizations, roles and permissions are added in Sprint 3.
  */
 export const PASSWORD_MIN_LENGTH = 10;
 export const PASSWORD_MAX_LENGTH = 128;
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
+
+/** Per-IP limits by auth endpoint (window in seconds). Other auth endpoints: 100 requests / 60 s. */
+export const IP_RATE_LIMITS: Record<string, RateLimitRule> = {
+  '/sign-in/email': { window: 60, max: 10 },
+  '/sign-up/email': { window: 60 * 60, max: 20 },
+  '/request-password-reset': { window: 15 * 60, max: 5 },
+  '/send-verification-email': { window: 15 * 60, max: 5 },
+  '/reset-password': { window: 15 * 60, max: 10 },
+};
+
+/** Per-email limits (any IP): stops distributed guessing against one account and email flooding. */
+export const EMAIL_RATE_LIMITS: Record<string, RateLimitRule> = {
+  '/sign-in/email': { window: 15 * 60, max: 10 },
+  '/request-password-reset': { window: 15 * 60, max: 3 },
+  '/send-verification-email': { window: 15 * 60, max: 3 },
+};
+
+/** Email addresses are hashed in limiter keys so Redis holds no personal data. */
+const emailKey = (path: string, email: string) =>
+  `email:${path}:${createHash('sha256').update(email.trim().toLowerCase()).digest('hex')}`;
 
 export type AuthDependencies = {
   prisma: PrismaClient;
@@ -29,6 +54,7 @@ export type AuthDependencies = {
   /** Resolved lazily so tests can swap the mailer after the auth instance exists. */
   getMailer: () => Mailer;
   production: boolean;
+  rateLimit: RateLimitStore;
 };
 
 export function createAuth(deps: AuthDependencies) {
@@ -88,6 +114,28 @@ export function createAuth(deps: AuthDependencies) {
         sendInBackground('email-verification', verificationEmail(localeOf(request), user.email, user.name, url));
       },
     },
+    rateLimit: {
+      enabled: true, // Better Auth enables it only in production by default
+      window: 60,
+      max: 100,
+      customRules: IP_RATE_LIMITS,
+      customStorage: { consume: (key, rule) => deps.rateLimit.consume(`ip:${key}`, rule) },
+    },
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        const rule = EMAIL_RATE_LIMITS[ctx.path];
+        const email: unknown = ctx.body?.email;
+        if (!rule || typeof email !== 'string' || !email) return;
+        const decision = await deps.rateLimit.consume(emailKey(ctx.path, email), rule);
+        if (!decision.allowed) {
+          throw new APIError(
+            'TOO_MANY_REQUESTS',
+            { message: 'Too many requests. Please try again later.', code: 'RATE_LIMITED' },
+            { 'X-Retry-After': String(decision.retryAfter ?? rule.window) },
+          );
+        }
+      }),
+    },
     // Must stay last: lets Server Actions set auth cookies.
     plugins: [nextCookies()],
   });
@@ -101,12 +149,22 @@ let instance: Auth | undefined;
 export function auth(): Auth {
   if (!instance) {
     const env = serverEnv();
+    let lastFallbackLog = 0;
     instance = createAuth({
       prisma: db(),
       secret: env.BETTER_AUTH_SECRET,
       baseURL: env.BETTER_AUTH_URL,
       getMailer: mailer,
       production: env.NODE_ENV === 'production',
+      rateLimit: createRateLimitStore({
+        keyPrefix: `akt:${env.NODE_ENV}:auth:rl:`,
+        primary: env.REDIS_URL ? redisWindowCounter(redisClient(env.REDIS_URL)) : undefined,
+        onPrimaryError: (error) => {
+          if (Date.now() - lastFallbackLog < 30_000) return; // throttled while Redis is down
+          lastFallbackLog = Date.now();
+          logger.warn({ event: 'ratelimit.fallback', err: error }, 'Redis unavailable; using in-process rate limits');
+        },
+      }),
     });
   }
   return instance;

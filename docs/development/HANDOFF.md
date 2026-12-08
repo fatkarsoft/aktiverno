@@ -4,18 +4,18 @@
 Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 2
 
 ## Current Branch
-`feature/SPR-002-auth` (based on `main` `3967245`) — PR A of Sprint 2 (authentication backend).
+`feature/SPR-002-rate-limit` (based on `main` `cdb268d`, PR #4 merged) — PR B of Sprint 2 (auth rate limiting).
 
-## Working Agreement (owner, 2026-12-08)
+## Working Agreement (owner, 2026-12-08 — "Seçenek A", confirmed explicitly)
 The agent does all development and local setup, opens PRs and merges them when CI (`verify`, `docker`) and both Inkspect reviews are clean;
-the owner is asked only for important decisions. The owner's local `.env` (`C:\Github Projects\aktiverno\.env`) was created by the agent;
-it needs `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `SMTP_URL`, `EMAIL_FROM` added for Sprint 2 (agent does this after merge).
+the owner is asked only for important decisions (technology changes, scope, destructive actions, production). The owner's local `.env` (`C:\Github Projects\aktiverno\.env`) was created by the agent;
+auth/email variables were added after PR #4; `TEST_REDIS_URL` is added after the rate-limit PR.
 
 ## Last Completed Task
 Sprint 1 (all tasks DONE, PRs #2, #3).
 
 ## Current Task
-SPR-002-T001, T002, T003, T007, T008 → `IN_REVIEW` in PR A. Next: T004 (rate limiting, PR B), then T005/T006 (UI, PR C).
+T001–T003, T007 DONE (PR #4). T004 + T008 rate-limit tests → IN_REVIEW in PR B. Next: T005/T006 (UI, PR C).
 
 ## Summary of Changes (PR A)
 - Better Auth 1.7.30 (`src/infrastructure/authentication/auth.ts`): email/password, verification required, 1 h single-use reset links that
@@ -39,10 +39,15 @@ SPR-002-T001, T002, T003, T007, T008 → `IN_REVIEW` in PR A. Next: T004 (rate l
 ## Pending Decisions
 ADR-0001…0010 still `Proposed`; Q-01…Q-18; TD-009 (production email provider), TD-012 (i18n library), TD-014, TD-020, TD-032.
 
+## PR B (rate limiting) — summary
+- `src/infrastructure/cache/rate-limit-store.ts` (fixed-window store, in-process fallback), `redis.ts` (node-redis client per URL,
+  atomic MULTI counter, 500 ms command timeout); Better Auth `rateLimit.customStorage` (per IP) + `hooks.before` (per hashed email).
+- Integration tests need `TEST_REDIS_URL` (CI: redis service; global setup deletes only `akt:test:*` keys).
+- Sandbox run: unit + integration 22 files / 101 tests ✓ without a developer `.env`.
+
 ## Next Action
-1. Push PR A, fix review findings, merge when clean; add the new auth variables to the owner's local `.env`.
-2. PR B: SPR-002-T004 rate limiting (Redis client choice + Better Auth `secondaryStorage`/rate limit config) with tests.
-3. PR C: Tailwind v4 + Untitled UI shell, i18n (tr/en), auth screens.
+1. PR B: CI + Inkspect clean → merge; add `TEST_REDIS_URL=redis://127.0.0.1:6379/1` to the owner's `.env`.
+2. PR C: Tailwind v4 + Untitled UI shell, i18n (tr/en), auth screens (SPR-002-T005, T006).
 
 ---
 

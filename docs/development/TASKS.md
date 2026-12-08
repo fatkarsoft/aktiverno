@@ -75,11 +75,11 @@ Deferred: worker entrypoint placeholder (T008) → Sprint 3 together with the ou
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| SPR-002-T001 | Spike: Better Auth 1.7.30 organization plugin + access control (ADR-0008) | IN_REVIEW | `tests/spikes/better-auth-organization.test.ts` ✓; findings in ADR-0008 |
-| SPR-002-T002 | Email/password sign-up, sign-in, sign-out, secure session cookies | IN_REVIEW | `tests/integration/auth.int.test.ts` ✓ |
-| SPR-002-T003 | Email verification and password reset via SMTP (Mailpit in dev), tr/en emails, background sending | IN_REVIEW | integration + unit tests ✓ |
-| SPR-002-T004 | Auth rate limiting (Redis) | TODO | next PR |
+| SPR-002-T001 | Spike: Better Auth 1.7.30 organization plugin + access control (ADR-0008) | DONE | `tests/spikes/better-auth-organization.test.ts` ✓; findings in ADR-0008 |
+| SPR-002-T002 | Email/password sign-up, sign-in, sign-out, secure session cookies | DONE | `tests/integration/auth.int.test.ts` ✓ |
+| SPR-002-T003 | Email verification and password reset via SMTP (Mailpit in dev), tr/en emails, background sending | DONE | integration + unit tests ✓ |
+| SPR-002-T004 | Auth rate limiting: per IP + per hashed email, Redis (atomic) with in-process fallback | IN_REVIEW | `tests/integration/rate-limit.int.test.ts` ✓ (real Redis; concurrency; Redis down) |
 | SPR-002-T005 | i18n + app shell with Untitled UI, light/dark mode | TODO | UI PR |
 | SPR-002-T006 | Auth screens (tr/en) | TODO | UI PR |
-| SPR-002-T007 | Identity module, `authenticate()` request context, `GET /api/v1/me`, route error wrapper | IN_REVIEW | integration tests ✓ |
-| SPR-002-T008 | Tests: auth API, enumeration safety, CSRF/open redirect, SMTP outage, admin flag | IN_REVIEW (rate-limit tests with T004) | ✓ |
+| SPR-002-T007 | Identity module, `authenticate()` request context, `GET /api/v1/me`, route error wrapper | DONE | integration tests ✓ |
+| SPR-002-T008 | Tests: auth API, enumeration safety, CSRF/open redirect, SMTP outage, admin flag, rate limits | IN_REVIEW | ✓ |

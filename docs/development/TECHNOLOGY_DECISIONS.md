@@ -52,7 +52,7 @@ Versions below were checked on 2026-12-07 via official sites/release notes; exac
 | TD-027 | OpenTelemetry | DEFERRED | Logs + health checks are enough for MVP. |
 | TD-028 | TypeScript | APPROVED (owner, 2026-12-08) | **TypeScript 6.0.3** (last JS-based compiler). TS 7 (native) rejected for now: `eslint-config-next` 16.5 requires `typescript <6.1`. Strict + `noUncheckedIndexedAccess`. |
 | TD-029 | OpenAPI generation | ADOPTED (Sprint 1) | No library: OpenAPI 3.1 document built in `src/infrastructure/openapi/document.ts` with Zod 4 `z.toJSONSchema` (draft 2020-12), served at `/api/v1/openapi.json`. Revisit if path definitions grow large. |
-| TD-030 | Redis distribution/license | APPROVED (owner, 2026-12-08) | Redis, `redis:8-alpine`. No Redis client library yet: readiness uses a tiny RESP probe (`node:net`); a client is chosen when rate limiting is built (Sprint 2). |
+| TD-030 | Redis distribution/license | APPROVED (owner, 2026-12-08) | Redis, `redis:8-alpine`. Client: `redis` 6.4.0 (node-redis, MIT) for rate limiting (Sprint 2); readiness keeps the small RESP probe. |
 | TD-031 | Inkspect setup | DECIDED (owner): run **locally** with Docker Desktop | GitHub must reach the webhook (`/api/webhooks/github`) and Inkspect needs a public HTTPS origin (`BETTER_AUTH_URL`) → expose the local port (default 3002) through a tunnel (Cloudflare Tunnel proposed; ngrok alternative). Reviews only run while the PC, Docker and tunnel are up. Still needed: GitHub App on `fatkarsoft/aktiverno`, sign-in method (GitHub OAuth proposed), model provider (AWS region/models) + review budget, optional separate Pubb app for its live UI. Source code is sent to the model provider. Task SPR-001-T011. |
 | TD-032 | Pubb operational details | Plan: owner has the full plan (2026-12-07) | Dev app created by owner: App ID `de76d281-9cb4-4996-b6fe-fa15bbad8218` (public key in `.env.example`; secret only in local `.env`). One Pubb app per environment: `aktiverno-staging` / `aktiverno-prod` before deployment (optional `inkspect`). Credentials go only into local/server env files, never into the repo or chat. Still open: data location/region and DPA (KVKK) — ask Pubb. Webhooks not needed. |
 
@@ -72,6 +72,7 @@ Versions below were checked on 2026-12-07 via official sites/release notes; exac
 | dependency-cruiser | 18.9.0 | |
 | vitest | 5.1.2 | |
 | better-auth | 1.7.30 (MIT) | Sprint 2; schema generated with `auth@1.7.30 generate`; telemetry disabled |
+| redis (node-redis) | 6.4.0 (MIT) | Sprint 2; official client; rate-limit counters only (`disableOfflineQueue`, fast fallback) |
 | nodemailer / @types/nodemailer | 10.6.4 (MIT-0) / 8.0.2 | Sprint 2; SMTP transport for transactional email (TD-009 provider still pending — any SMTP provider) |
 | @types/node | 24.19.4 | |
 | Docker images | `postgres:17-alpine`, `redis:8-alpine`, `axllent/mailpit:v1.32`, `node:24-alpine` | |
