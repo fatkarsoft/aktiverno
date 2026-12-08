@@ -144,3 +144,15 @@ Owner decisions (2026-12-08): booking horizon 3 months; several dated session pl
 | SPR-005-T001 | Session plans (schedules) and sessions: generation for 90 days, hourly roll-forward in the worker, stand-alone sessions, close/reopen/cancel, cap; duration changes move future sessions; sessions page | DONE (PR #14) | `sessions.int.test.ts` ✓ (7 incl. concurrency, tenant isolation); `schedule.test.ts` ✓; browser run ✓ |
 | SPR-005-T002 | Availability: remaining people/resources per session (cap, booked seats, pools − unavailability over the occupied range) and rental range checks (opening ranges, duration, step, cut-off, horizon); rental check on the activity page, remaining places on the sessions page. PR #14 P2s: plans reconciled together (shared sessions kept), OpenAPI query parameters | DONE (PR #15) | `availability.test.ts` ✓; `availability.int.test.ts` ✓ (3); `sessions.int.test.ts` ✓ (8); browser run ✓ |
 | SPR-005-T003 | Base prices: default + seasons per participant category (by code) or per resource, TRY minor units, `priceOn` for bookings; prices section in the activity editor. PR #15 P2s: 00:00 ends only on the following day; rental check result cleared on edit | DONE (PR #16, follow-up #17: real calendar dates, undated seasons refused in the form) | `pricing.test.ts` ✓; `prices-form.test.ts` ✓; `prices.int.test.ts` ✓ (4); browser run ✓ |
+
+---
+
+## Sprint 6 — Booking engine (started 2026-12-08)
+
+Owner decisions (2026-12-08): agency bookings hold capacity for 24 h until approved; lead guest name + phone required; the
+provider's own bookings (phone/walk-in) are confirmed at once; list price snapshot, staff may set a manual total (audited).
+
+| ID | Description | Status | Verification |
+|---|---|---|---|
+| SPR-006-T001 | Booking, lines, allocations; direct booking under activity share lock → session lock → pool locks; price snapshot + manual total; idempotency; cancel releases; allocations in availability and capacity-reduction checks; quote | IN_REVIEW | `booking.test.ts` ✓; `bookings.int.test.ts` ✓ (8, incl. concurrency: pool, session cap, overlapping rentals, idempotent retries); full suite ✓ (87) |
+| SPR-006-T002 | Randevular screens: list by week, new booking (time picker with remaining places, live price, guest), detail with cancel | IN_REVIEW | browser run ✓ |

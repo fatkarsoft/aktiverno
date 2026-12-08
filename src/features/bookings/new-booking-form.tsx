@@ -1,0 +1,351 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { FormAlert } from '@/features/auth/auth-card';
+import { apiRequest, type Problem } from '@/features/organizations/api-client';
+import { formatLira, parseLira } from '@/features/shared/money';
+import type { BookingView, Quote, SessionAvailability } from '@/modules/reservations/contracts/views';
+import { Button } from '@/ui/components/base/buttons/button';
+import { Input } from '@/ui/components/base/input/input';
+import { NativeSelect } from '@/ui/components/base/select/select-native';
+import { cx } from '@/ui/utils/cx';
+
+type ActivityOption = {
+  id: string;
+  name: string;
+  bookingMode: 'SESSION' | 'RENTAL';
+  bookingUnit: 'PARTICIPANT' | 'RESOURCE';
+  categories: { code: string; name: string }[];
+};
+
+const REASONS = [
+  'CAPACITY_EXCEEDED',
+  'CUTOFF_PASSED',
+  'SESSION_NOT_OPEN',
+  'PRICE_MISSING',
+  'ACTIVITY_NOT_ACTIVE',
+  'RENTAL_RULES',
+  'PARTICIPANTS_OUT_OF_RANGE',
+  'BEYOND_HORIZON',
+] as const;
+
+/** New booking by the provider's staff: activity → time → amounts → live price → guest → confirm (SPR-006). */
+export function NewBookingForm({
+  organizationId,
+  activities,
+  today,
+  canOverride,
+  canCreate,
+}: {
+  organizationId: string;
+  activities: ActivityOption[];
+  today: string;
+  canOverride: boolean;
+  canCreate: boolean;
+}) {
+  const t = useTranslations('bookings.form');
+  const router = useRouter();
+  const headers = { 'x-organization-id': organizationId };
+  const [activityId, setActivityId] = useState(activities[0]?.id ?? '');
+  const activity = activities.find((a) => a.id === activityId);
+  const [date, setDate] = useState(today);
+  // Async results are stored with the request they answer; a stale answer is simply not shown.
+  const [sessionsFor, setSessionsFor] = useState<{ key: string; data: SessionAvailability[] } | null>(null);
+  const [sessionId, setSessionId] = useState('');
+  const [start, setStart] = useState('10:00');
+  const [end, setEnd] = useState('11:00');
+  const [counts, setCounts] = useState<Record<string, string>>({});
+  const [units, setUnits] = useState('1');
+  const [quoteFor, setQuoteFor] = useState<{ key: string; quote: Quote | null; error: string | null } | null>(null);
+  const [manualTotal, setManualTotal] = useState('');
+  const [guest, setGuest] = useState({ name: '', phone: '', pickup: '', notes: '' });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // One key per form: a double click or a retry after a network error never books twice.
+  const idempotencyKey = useRef(crypto.randomUUID());
+
+  const messageFor = (problem: Problem) => {
+    const reason = (problem as { reason?: string }).reason ?? (problem as { code?: string }).code;
+    if (reason && (REASONS as readonly string[]).includes(reason))
+      return t(`errors.${reason}` as 'errors.CAPACITY_EXCEEDED');
+    if (problem.status === 422) return t('errors.validation');
+    if (problem.status === 403) return t('errors.forbidden');
+    return t('errors.generic');
+  };
+
+  // Times of the chosen day (sessions).
+  const sessionsKey = activity?.bookingMode === 'SESSION' && date ? `${activity.id}|${date}` : null;
+  const sessions = sessionsFor && sessionsFor.key === sessionsKey ? sessionsFor.data : null;
+  useEffect(() => {
+    if (!sessionsKey) return;
+    const [id] = sessionsKey.split('|');
+    void apiRequest<{ data: SessionAvailability[] }>(
+      `/api/v1/activities/${id}/availability/sessions?from=${date}&to=${date}`,
+      { method: 'GET' },
+    ).then((result) => setSessionsFor({ key: sessionsKey, data: result.ok ? result.data.data : [] }));
+  }, [sessionsKey, date]);
+
+  const slot = useMemo(() => {
+    if (!activity) return null;
+    let amounts: { lines: { categoryCode: string; quantity: number }[] } | { units: number };
+    if (activity.bookingUnit === 'PARTICIPANT') {
+      const lines = activity.categories
+        .map((c) => ({ categoryCode: c.code, quantity: Number(counts[c.code] || 0) }))
+        .filter((l) => l.quantity > 0);
+      if (lines.length === 0) return null;
+      amounts = { lines };
+    } else {
+      if (!(Number(units) > 0)) return null;
+      amounts = { units: Number(units) };
+    }
+    if (activity.bookingMode === 'SESSION') {
+      return sessionId ? { activityId: activity.id, sessionId, ...amounts } : null;
+    }
+    const endDate = end === '00:00' ? nextDay(date) : date;
+    return { activityId: activity.id, start: `${date}T${start}`, end: `${endDate}T${end}`, ...amounts };
+  }, [activity, counts, units, sessionId, date, start, end]);
+
+  // Live price and feasibility.
+  const quoteKey = slot ? JSON.stringify(slot) : null;
+  const quote = quoteFor && quoteFor.key === quoteKey ? quoteFor.quote : null;
+  const quoteError = quoteFor && quoteFor.key === quoteKey ? quoteFor.error : null;
+  useEffect(() => {
+    if (!quoteKey) return;
+    const timer = setTimeout(() => {
+      void apiRequest<Quote>('/api/v1/bookings/quote', { method: 'POST', body: JSON.parse(quoteKey), headers }).then(
+        (result) =>
+          setQuoteFor({
+            key: quoteKey,
+            quote: result.ok ? result.data : null,
+            error: result.ok ? null : messageFor(result.problem),
+          }),
+      );
+    }, 250);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- headers and messages are derived from stable props
+  }, [quoteKey]);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!slot) return;
+    const total = manualTotal.trim() ? parseLira(manualTotal) : null;
+    if (total !== null && Number.isNaN(total)) return setError(t('errors.amount'));
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/v1/bookings', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'idempotency-key': idempotencyKey.current, ...headers },
+        body: JSON.stringify({
+          ...slot,
+          leadGuestName: guest.name.trim(),
+          leadGuestPhone: guest.phone.trim(),
+          pickupInfo: guest.pickup.trim() || null,
+          notes: guest.notes.trim() || null,
+          ...(total !== null ? { totalMinor: total } : {}),
+        }),
+      });
+      const body: unknown = await response.json();
+      if (!response.ok) {
+        // Only a definite refusal (4xx) proves nothing was booked; then a retry with other values needs a new key.
+        // After a server error the booking may exist: keep the key so a retry returns it instead of booking twice.
+        if (response.status < 500) idempotencyKey.current = crypto.randomUUID();
+        return setError(messageFor({ ...(body as object), status: response.status }));
+      }
+      router.push(`/bookings/${(body as BookingView).id}`);
+      router.refresh();
+    } catch {
+      setError(t('errors.generic'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (activities.length === 0) return <FormAlert tone="info">{t('noActivities')}</FormAlert>;
+  if (!canCreate) return <FormAlert tone="info">{t('noPermission')}</FormAlert>;
+
+  const section = 'flex flex-col gap-4 rounded-xl border border-secondary bg-primary p-4 shadow-xs md:p-6';
+  return (
+    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-6">
+      <section className={section}>
+        <h2 className="text-md font-semibold text-primary">{t('when')}</h2>
+        <NativeSelect
+          label={t('activity')}
+          value={activityId}
+          onChange={(event) => {
+            setActivityId(event.target.value);
+            setCounts({});
+            setSessionId('');
+          }}
+          options={activities.map((a) => ({ value: a.id, label: a.name }))}
+        />
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Input
+            label={t('date')}
+            type="date"
+            value={date}
+            onChange={(value) => {
+              setDate(value);
+              setSessionId('');
+            }}
+            isRequired
+            hideRequiredIndicator
+          />
+          {activity?.bookingMode === 'RENTAL' && (
+            <>
+              <Input
+                label={t('start')}
+                type="time"
+                value={start}
+                onChange={setStart}
+                isRequired
+                hideRequiredIndicator
+              />
+              <Input label={t('end')} type="time" value={end} onChange={setEnd} isRequired hideRequiredIndicator />
+            </>
+          )}
+        </div>
+        {activity?.bookingMode === 'SESSION' && (
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-secondary">{t('time')}</span>
+            {sessions === null ? (
+              <span className="text-sm text-tertiary">{t('loading')}</span>
+            ) : sessions.length === 0 ? (
+              <span className="text-sm text-tertiary">{t('noTimes')}</span>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {sessions.map((s) => (
+                  <button
+                    key={s.sessionId}
+                    type="button"
+                    disabled={!s.bookable}
+                    onClick={() => setSessionId(s.sessionId)}
+                    className={cx(
+                      'flex flex-col items-start rounded-lg border px-3 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50',
+                      sessionId === s.sessionId
+                        ? 'border-brand bg-brand-primary text-brand-secondary'
+                        : 'border-secondary hover:bg-primary_hover',
+                    )}
+                  >
+                    <span className="font-semibold tabular-nums">{s.start.slice(11)}</span>
+                    <span className="text-xs text-tertiary">
+                      {s.bookable
+                        ? s.remaining === null
+                          ? t('open')
+                          : t('left', { count: s.remaining })
+                        : t(`unavailable.${s.reason ?? 'FULL'}`)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section className={section}>
+        <h2 className="text-md font-semibold text-primary">{t('what')}</h2>
+        {activity?.bookingUnit === 'PARTICIPANT' ? (
+          <div className="grid gap-4 sm:grid-cols-3">
+            {activity.categories.map((c) => (
+              <Input
+                key={c.code}
+                label={c.name}
+                type="number"
+                value={counts[c.code] ?? ''}
+                placeholder="0"
+                onChange={(v) => setCounts((current) => ({ ...current, [c.code]: v }))}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input label={t('units')} type="number" value={units} onChange={setUnits} />
+          </div>
+        )}
+        {quoteError && <FormAlert>{quoteError}</FormAlert>}
+        {quote && (
+          <div className="flex flex-col gap-1 rounded-lg bg-secondary_subtle px-4 py-3 text-sm">
+            {quote.lines.map((l) => (
+              <div key={l.categoryCode ?? 'unit'} className="flex justify-between gap-4 text-secondary">
+                <span>
+                  {l.quantity} × {l.categoryName ?? t('perUnit')}
+                </span>
+                <span className="tabular-nums">{formatLira(l.quantity * l.unitPriceMinor)} TL</span>
+              </div>
+            ))}
+            <div className="flex justify-between gap-4 border-t border-secondary pt-1 font-semibold text-primary">
+              <span>{t('total')}</span>
+              <span className="tabular-nums">{formatLira(quote.listTotalMinor)} TL</span>
+            </div>
+          </div>
+        )}
+        {canOverride && quote && (
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input
+              label={t('manualTotal')}
+              hint={t('manualTotalHint')}
+              inputMode="decimal"
+              value={manualTotal}
+              onChange={setManualTotal}
+            />
+          </div>
+        )}
+      </section>
+
+      <section className={section}>
+        <h2 className="text-md font-semibold text-primary">{t('guest')}</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label={t('guestName')}
+            value={guest.name}
+            onChange={(name) => setGuest((g) => ({ ...g, name }))}
+            isRequired
+            hideRequiredIndicator
+            maxLength={120}
+          />
+          <Input
+            label={t('guestPhone')}
+            type="tel"
+            placeholder="+90 5xx xxx xx xx"
+            value={guest.phone}
+            onChange={(phone) => setGuest((g) => ({ ...g, phone }))}
+            isRequired
+            hideRequiredIndicator
+            maxLength={40}
+          />
+          <Input
+            label={t('pickup')}
+            value={guest.pickup}
+            onChange={(pickup) => setGuest((g) => ({ ...g, pickup }))}
+            maxLength={500}
+          />
+          <Input
+            label={t('notes')}
+            value={guest.notes}
+            onChange={(notes) => setGuest((g) => ({ ...g, notes }))}
+            maxLength={2000}
+          />
+        </div>
+      </section>
+
+      {error && <FormAlert>{error}</FormAlert>}
+      <div className="flex justify-end gap-3">
+        <Button color="secondary" size="lg" href="/bookings">
+          {t('cancel')}
+        </Button>
+        <Button type="submit" size="lg" isLoading={busy} isDisabled={!quote} showTextWhileLoading>
+          {t('submit')}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+const nextDay = (date: string) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};

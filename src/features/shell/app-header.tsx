@@ -1,6 +1,6 @@
 'use client';
 
-import { Building07, Compass03, Home02, LogOut01, Settings01, Truck01 } from '@untitledui/icons';
+import { Building07, CalendarCheck01, Compass03, Home02, LogOut01, Settings01, Truck01 } from '@untitledui/icons';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -45,6 +45,7 @@ export function AppHeader({
         { href: '/', label: t('app.nav.home'), icon: Home02 },
         ...(workspace.isProvider
           ? [
+              { href: '/bookings', label: t('bookings.nav'), icon: CalendarCheck01 },
               { href: '/activities', label: t('activities.nav'), icon: Compass03 },
               { href: '/resources', label: t('resources.nav'), icon: Truck01 },
             ]

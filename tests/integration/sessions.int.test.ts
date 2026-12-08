@@ -56,6 +56,30 @@ describe('schedules and sessions', () => {
       scheduleId: string | null;
       effectiveCap: number | null;
     }[];
+  /** A booking row on a session, as the booking engine writes it (seats are kept in sync like a real booking). */
+  const bookOn = async (organizationId: string, activityId: string, sessionId: string, seats: number) => {
+    const session = await db().activitySession.findUniqueOrThrow({ where: { id: sessionId } });
+    await db().activitySession.update({ where: { id: sessionId }, data: { bookedSeats: { increment: seats } } });
+    return db().booking.create({
+      data: {
+        id: uuidv7(),
+        reference: `T-${uuidv7().slice(-8)}`,
+        organizationId,
+        activityId,
+        sessionId,
+        startsAt: session.startsAt,
+        endsAt: session.endsAt,
+        status: 'CONFIRMED',
+        seats,
+        participants: seats,
+        leadGuestName: 'Test',
+        leadGuestPhone: '+90 555 000 00 00',
+        listTotalMinor: 0,
+        totalMinor: 0,
+        createdByUserId: 'test',
+      },
+    });
+  };
   const futureStarts = (rule: Parameters<typeof occurrences>[0]) =>
     occurrences(rule, today(), horizon()).filter((wall) => wallTimeToUtc(wall, TIME_ZONE)! > new Date());
 
@@ -97,7 +121,7 @@ describe('schedules and sessions', () => {
     expect((await call(patchSession, op.jar, { id: s1!.id, method: 'PATCH', body: { status: 'CLOSED' } })).status).toBe(
       200,
     );
-    await db().activitySession.update({ where: { id: s2!.id }, data: { bookedSeats: 2 } });
+    await bookOn(op.organizationId, id, s2!.id, 2);
 
     const changed = await call(putSchedule, op.jar, {
       id: created.schedule.id,
@@ -178,12 +202,13 @@ describe('schedules and sessions', () => {
       status: 'OPEN',
       effectiveCap: 12,
     });
-    await db().activitySession.update({ where: { id: session.id }, data: { bookedSeats: 5 } });
+    const booking = await bookOn(op.organizationId, id, session.id, 5);
     const tooSmall = await patch({ capacityCap: 4 });
     expect(tooSmall.status).toBe(409);
     expect(await tooSmall.json()).toMatchObject({ reason: 'CAPACITY_CONFLICT', bookedSeats: 5 });
     const withBookings = await patch({ status: 'CANCELLED' });
     expect(await withBookings.json()).toMatchObject({ reason: 'SESSION_HAS_BOOKINGS' });
+    await db().booking.update({ where: { id: booking.id }, data: { status: 'CANCELLED' } });
     await db().activitySession.update({ where: { id: session.id }, data: { bookedSeats: 0 } });
     expect((await patch({ status: 'CANCELLED' })).status).toBe(200);
     expect(await (await patch({ status: 'OPEN' })).json()).toMatchObject({ reason: 'SESSION_CANCELLED' });

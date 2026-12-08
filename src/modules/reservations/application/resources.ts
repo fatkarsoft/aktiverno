@@ -9,6 +9,7 @@ import { uuidv7 } from '@/shared/ids';
 import { TIME_ZONE } from '@/shared/locale';
 import { wallTimeToUtc } from '@/shared/zoned-time';
 import { peakQuantity } from '../domain/capacity';
+import { busyWindows } from './busy';
 import { poolInUseByActiveActivity } from './activity-setup';
 
 /**
@@ -107,16 +108,15 @@ async function lockPool(tx: TransactionClient, organizationId: string, poolId: s
   return pool;
 }
 
-/** Highest quantity unavailable at once from now on (future and current windows). */
-async function futureUnavailabilityPeak(tx: TransactionClient, poolId: string, now = new Date()) {
-  const windows = await tx.resourceUnavailability.findMany({
-    where: { poolId, endsAt: { gt: now } },
-    select: { startsAt: true, endsAt: true, quantity: true },
-  });
-  return peakQuantity(
-    windows.map((w) => ({ start: w.startsAt.getTime(), end: w.endsAt.getTime(), quantity: w.quantity })),
-    now.getTime(),
-  );
+const FAR_FUTURE = new Date('9999-12-31T00:00:00Z');
+
+/**
+ * Highest quantity in use at once from now on: unavailability windows plus allocations of bookings (BR-CAP-06 — the
+ * pool can never shrink below what is already promised or out of service).
+ */
+async function futureBusyPeak(tx: TransactionClient, organizationId: string, poolId: string, now = new Date()) {
+  const windows = (await busyWindows(tx, organizationId, [poolId], now, FAR_FUTURE)).get(poolId) ?? [];
+  return peakQuantity(windows, now.getTime());
 }
 
 /* ---------- pools ---------- */
@@ -215,10 +215,10 @@ export async function updatePool(ctx: AuthenticatedContext, poolId: string, inpu
       if (input.quantity !== undefined && input.quantity !== pool.quantity) {
         if (pool.tracksUnits)
           throw conflict('The quantity of this pool is the number of its active units.', 'QUANTITY_FROM_UNITS');
-        const peak = await futureUnavailabilityPeak(tx, poolId);
+        const peak = await futureBusyPeak(tx, organizationId, poolId);
         if (input.quantity < peak) {
           throw conflict(
-            'The quantity cannot be lower than the resources already marked unavailable.',
+            'The quantity cannot be lower than the resources already unavailable or booked.',
             'CAPACITY_CONFLICT',
             { minimum: peak },
           );
@@ -226,6 +226,12 @@ export async function updatePool(ctx: AuthenticatedContext, poolId: string, inpu
       }
       if (input.archived === true && pool.archivedAt === null && (await poolInUseByActiveActivity(tx, poolId))) {
         throw conflict('This pool is used by an active activity.', 'POOL_IN_USE');
+      }
+      if (input.archived === true && pool.archivedAt === null) {
+        const booked = await tx.resourceAllocation.count({
+          where: { poolId, organizationId, releasedAt: null, endsAt: { gt: new Date() } },
+        });
+        if (booked > 0) throw conflict('Upcoming bookings use this pool.', 'POOL_HAS_BOOKINGS');
       }
       const data = {
         name: input.name,
@@ -312,10 +318,10 @@ export async function updateUnit(ctx: AuthenticatedContext, unitId: string, inpu
           const ownWindows = await tx.resourceUnavailability.count({ where: { unitId, endsAt: { gt: now } } });
           if (ownWindows > 0)
             throw conflict('Remove the unit’s upcoming unavailability before retiring it.', 'UNIT_HAS_UNAVAILABILITY');
-          const peak = await futureUnavailabilityPeak(tx, pool.id, now);
+          const peak = await futureBusyPeak(tx, organizationId, pool.id, now);
           if (pool.quantity - 1 < peak) {
             throw conflict(
-              'Retiring this unit would leave less capacity than is already marked unavailable.',
+              'Retiring this unit would leave less capacity than is already unavailable or booked.',
               'CAPACITY_CONFLICT',
               { minimum: peak },
             );
@@ -405,18 +411,19 @@ export async function createUnavailability(
     }
     const overlapping = await tx.resourceUnavailability.findMany({
       where: { poolId: pool.id, startsAt: { lt: endsAt }, endsAt: { gt: startsAt } },
-      select: { startsAt: true, endsAt: true, quantity: true, unitId: true },
+      select: { unitId: true },
     });
     if (input.unitId && overlapping.some((w) => w.unitId === input.unitId)) {
       throw conflict('This unit is already unavailable in that period.', 'UNIT_ALREADY_UNAVAILABLE');
     }
+    // Bookings count too: taking resources out of service may not break what is already sold (BR-CAP-06).
     const windows = [
-      ...overlapping.map((w) => ({ start: w.startsAt.getTime(), end: w.endsAt.getTime(), quantity: w.quantity })),
+      ...((await busyWindows(tx, organizationId, [pool.id], startsAt, endsAt)).get(pool.id) ?? []),
       { start: startsAt.getTime(), end: endsAt.getTime(), quantity },
     ];
     const peak = peakQuantity(windows, startsAt.getTime(), endsAt.getTime());
     if (peak > pool.quantity) {
-      throw conflict('More resources would be unavailable than the pool has.', 'CAPACITY_CONFLICT', {
+      throw conflict('More resources would be unavailable or booked than the pool has.', 'CAPACITY_CONFLICT', {
         available: pool.quantity - (peak - quantity),
       });
     }

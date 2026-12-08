@@ -149,15 +149,23 @@ changes), `capacity_cap?` (null = activity `session_capacity`), `booked_seats in
 `ON CONFLICT DO NOTHING`). Index `(organization_id, starts_at)`, `(schedule_id)`. CHECKs: `ends_at > starts_at`, cap > 0, seats ≥ 0.
 The occupancy range incl. preparation/buffer is computed when allocating (S6), not stored.
 
-### booking
-`id`, `reference` (unique), `organization_id` (operator), `partner_organization_id?`, `session_id`, `status`, `seats`,
-`lead_guest_name`, `lead_guest_phone`, `lead_guest_email?`, `pickup_info?`, `partner_reference?`, `notes?`,
-`currency`, `total_amount_minor`, `price_list_id?`, `hold_expires_at?`, `cancel_reason?`, `cancelled_at?`,
-`created_by_user_id`, `version`, timestamps.
-Indexes: `(organization_id, session_id)`, `(partner_organization_id, created_at)`, `(status, hold_expires_at)` partial for `PENDING`.
+### booking (implemented S6, migration `…_bookings`)
+`id`, `reference` (unique, e.g. `RZ7K-4M2Q`), `organization_id` (provider), `agency_organization_id?` (S7), `activity_id`,
+`session_id?` (SESSION mode; FK restrict), `starts_at`, `ends_at` (session times or the rental range), `status`, `seats`
+(Σ quantity × weight), `units` (resource-count bookings), `participants`, `lead_guest_name`, `lead_guest_phone`, `pickup_info?`,
+`notes?`, `agency_reference?`, `currency` (TRY), `list_total_minor`, `total_minor` (manual total allowed), `hold_expires_at?`,
+`cancel_reason?`, `cancelled_at?`, `created_by_user_id`, `idempotency_key?` + `request_hash?` (unique per organization), `version`,
+timestamps. CHECKs on range, counts, amounts, currency. Indexes `(organization_id, starts_at)`, `(organization_id, status)`,
+`(session_id)`, `(agency_organization_id, created_at)`.
+
+### booking_line
+`id`, `booking_id`, `category_code?` (null = per resource), `category_name?`, `quantity`, `capacity_weight`, `unit_price_minor`
+(snapshot of the booked day's price).
 
 ### resource_allocation
-`id`, `organization_id`, `booking_id`, `session_id`, `pool_id`, `quantity`, `occupancy tstzrange`, `released_at?`.
+`id`, `organization_id`, `booking_id`, `pool_id`, `quantity`, `starts_at`/`ends_at` (occupied range incl. preparation and buffer),
+`released_at?` (set on cancellation). Partial index on active rows `(pool_id, starts_at, ends_at) WHERE released_at IS NULL`.
+Free units = quantity − (unavailability + active allocations) at the busiest instant, recomputed under the pool row lock (ADR-0004).
 Active = `released_at IS NULL`. GiST index on `(pool_id, occupancy)` where active.
 
 ### unit_assignment

@@ -133,6 +133,11 @@ export async function replacePrices(
  * Price of one participant category (or one resource, `categoryCode` null) on a calendar day, for bookings (S6/S7).
  * Null when the provider has not priced it. Never trusts a client-supplied organization.
  */
+/** The price table read inside the caller's transaction (bookings snapshot prices under the activity share lock). */
+export async function priceTableInTx(tx: TransactionClient, organizationId: string, activityId: string) {
+  return readTable(tx, organizationId, activityId);
+}
+
 export async function priceOn(
   organizationId: string,
   activityId: string,

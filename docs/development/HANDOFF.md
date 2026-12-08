@@ -4,7 +4,7 @@
 Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4b (model correction)
 
 ## Current Branch
-`feature/SPR-005-price-fixes` (based on `main` `4bfde71`, PR #16 merged).
+`feature/SPR-006-bookings` (based on `main` `f4f7013`).
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -13,13 +13,32 @@ Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4b (model correction)
 - The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it was preserved (stash/pop) when updating.
 
 ## Last Completed Task
-SPR-005-T002 (PR #15): availability.
+Sprint 5 (PRs #14–#17) and the UI wording change (PR #18: "randevu saati" / "randevu").
 
 ## Current Task
-SPR-005-T003 merged (PR #16); follow-up PR #17: season dates validated as real calendar days; the prices form refuses seasons with
-amounts but without dates. Sprint 5 complete after #17.
+SPR-006 → IN_REVIEW: booking engine. Owner decisions: 24 h hold for agency bookings (S7), lead guest name + phone, provider bookings
+confirmed at once, list price snapshot with optional manual total.
 
-## Summary of Changes (SPR-005-T003)
+## Summary of Changes (SPR-006)
+- Migration `…_bookings`: `booking`, `booking_line`, `resource_allocation` (+ CHECKs, active-allocation index).
+- `reservations/domain/booking.ts` (seats, units needed per requirement, limits, references) + tests.
+- `reservations/application/busy.ts`: unavailability + active allocations; ordered pool locks. Used by availability, bookings and
+  resource changes (pool shrink/retire/unavailability now respect bookings; archiving a pool with upcoming bookings → 409).
+- `reservations/application/bookings.ts`: `plan` (activity FOR SHARE via catalog `readActivityForBooking` → session FOR UPDATE →
+  pools FOR UPDATE → free units → price snapshot via `priceTableInTx`), `quoteBooking` (rolled-back plan), `createDirectBooking`
+  (idempotency key + request hash, race-safe), `cancelBooking` (releases allocations and seats), list/detail.
+- API `/bookings`, `/bookings/quote`, `/bookings/{id}`, `/bookings/{id}/cancel` + OpenAPI. UI: Randevular (list, new, detail).
+- PR #19 review fixes: per-key advisory lock makes concurrent idempotent retries return the booking (even when it took the last
+  places); the form keeps its idempotency key after server errors (P1); sessions referenced by any booking are never deleted by plan
+  sync/mode change, cancelling a session checks active bookings (resource bookings take no seats), duration moves skip sessions with
+  active bookings. Collected P2: paginate the bookings list (currently capped at 1000 per window).
+- `formatLira`/`parseLira` moved to `src/features/shared/money.ts` (usable from server components).
+- Commands: `pnpm check` ✓ (149 unit); `pnpm test:integration` ✓ (87); `pnpm build` ✓; browser: balloon 06:30, 3 adults → 7.500 TL,
+  booking WKQE-FB6D confirmed, listed.
+- Note: a stray `/migration.sql` in the sandbox root (an empty-variable `cat >>`) could not be removed by the agent (safety check);
+  it is outside the repo and harmless.
+
+## Previous summary (SPR-005-T003)
 - Migration `…_activity_prices`: `activity_price` (category code or null per resource, optional season dates, amount in kuruş),
   CHECKs, partial unique default, GiST no-overlap per category.
 - `catalog/domain/pricing.ts` (table validation, `resolvePrice`, `missingDefaults`) + unit tests; `catalog/application/prices.ts`
@@ -122,8 +141,8 @@ amounts but without dates. Sprint 5 complete after #17.
   opening hours; balloon session with categories + session capacity; active guard; booking rules saved.
 
 ## Next Action
-1. PR #17: CI green and no P1/security finding → merge. Sprint 5 complete.
-2. Sprint 6 (booking engine): ask the owner the open booking questions first (hold time for pending bookings, guest data).
+1. This PR: CI green and no P1/security finding → merge.
+2. Sprint 7: agency booking (agency browses providers/activities/availability, PENDING with 24 h hold, provider approves/rejects).
 
 ---
 

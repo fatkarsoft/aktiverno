@@ -71,8 +71,9 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `GET /activities/{id}/availability/sessions?from&to`, `GET /activities/{id}/availability/rental?start&end` | Remaining people/resources per session; rental range check with reasons (`OUTSIDE_OPENING_HOURS`, `START_NOT_ON_STEP`, `DURATION_TOO_SHORT/LONG`, `CUTOFF_PASSED`, `BEYOND_HORIZON`, `NOT_ACTIVE`, `FULL`) (S5) | O (P in S7) | `activity:read` |
 | `GET/PUT /activities/{id}/prices` | Base price table in TRY minor units: `{categoryCode|null, validFrom|null, validTo|null, amountMinor}` rows (default + seasons); 422 row pointers (S5) | O | GET `activity:read`; PUT `pricing:manage` |
 | `GET /availability?activityId&from&to` | Remaining capacity per session | O/P | `availability:read` |
-| `GET /bookings`, `GET /bookings/{id}` | List/detail (scoped to caller as operator or partner) | O/P | `booking:read` |
-| `POST /bookings` | Create | O/P | `booking:create` |
+| `GET /bookings?from&to[&status][&activityId]`, `GET /bookings/{id}` | List/detail of the provider's bookings (S6; agencies in S7) | O | `booking:read` |
+| `POST /bookings`, `POST /bookings/quote` | Create a confirmed booking (provider staff; optional `Idempotency-Key`; manual `totalMinor` needs `booking:update`); quote without booking. 409 `CAPACITY_EXCEEDED`, `CUTOFF_PASSED`, `SESSION_NOT_BOOKABLE`, `CONFLICT` (`PRICE_MISSING`, `ACTIVITY_NOT_ACTIVE`) | O | `booking:create` |
+| `POST /bookings/{id}/cancel` | Cancel `{reason}`; releases seats and allocations (S6) | O | `booking:cancel` |
 | `PATCH /bookings/{id}` | Modify session/participants/guest data | O/P | `booking:update` |
 | `POST /bookings/{id}:confirm|cancel|complete|no-show` | State transitions | O (cancel: O/P) | per transition |
 | `PUT /bookings/{id}/unit-assignments` | Assign specific units | O | `resource:assign` |

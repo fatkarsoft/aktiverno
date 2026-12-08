@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatLira, parseLira } from './prices-form';
+import { formatLira, parseLira } from '@/features/shared/money';
 
 describe('lira amounts', () => {
   it('parses Turkish and plain notations into kuruş', () => {
