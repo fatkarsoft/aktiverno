@@ -549,7 +549,8 @@
       "saved": "Fiyatlar kaydedildi.",
       "missing": "Bazı fiyatlar eksik: acenteler fiyatı olmayan katılımcı türü veya araç için randevu alamayacak.",
       "invalidAmount": "Tutarları 1250 veya 1.250,50 biçiminde girin.",
-      "noCategories": "Önce katılımcı türlerini ekleyin; fiyatlar türlere göre girilir."
+      "noCategories": "Önce katılımcı türlerini ekleyin; fiyatlar türlere göre girilir.",
+      "seasonDatesMissing": "Fiyat girilen her dönem için başlangıç ve bitiş tarihini seçin."
     }
   },
   "admin": {
