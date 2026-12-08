@@ -5,7 +5,7 @@ export type Problem = { status: number; code?: string; errors?: { pointer: strin
 
 export async function apiRequest<T>(
   path: string,
-  init: { method: 'POST' | 'PATCH' | 'GET' | 'DELETE'; body?: unknown; headers?: Record<string, string> },
+  init: { method: 'POST' | 'PUT' | 'PATCH' | 'GET' | 'DELETE'; body?: unknown; headers?: Record<string, string> },
 ): Promise<{ ok: true; data: T } | { ok: false; problem: Problem }> {
   const response = await fetch(path, {
     method: init.method,

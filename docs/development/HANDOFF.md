@@ -4,7 +4,7 @@
 Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4
 
 ## Current Branch
-`feature/SPR-004-resources` (based on `main` `7ae8979`, PR #8 merged) — PR 1 of Sprint 4 (resources).
+`feature/SPR-004-activities` (based on `main` `f3b7634`, PR #9 merged) — PR 2 of Sprint 4 (activities).
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -16,7 +16,7 @@ Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4
 Sprint 3 closed (PRs #7, #8).
 
 ## Current Task
-SPR-004-T001 (resources) → IN_REVIEW. Owner decisions recorded: ADR-0011 (SESSION/RENTAL modes, PARTICIPANT/RESOURCE unit),
+SPR-004-T001 DONE (PR #9). SPR-004-T002 (activities) → IN_REVIEW. Earlier note: SPR-004-T001 (resources). Owner decisions recorded: ADR-0011 (SESSION/RENTAL modes, PARTICIPANT/RESOURCE unit),
 Q-05 (configurable cut-offs), Q-06 (policies recorded only), Q-08 (no branches).
 
 ## Summary of Changes
@@ -33,9 +33,21 @@ Q-05 (configurable cut-offs), Q-06 (policies recorded only), Q-08 (no branches).
 - Browser run: create organization → create "ATV (tek kişilik)" × 12 → add 3-unit maintenance window (shown in Istanbul time) →
   10-unit overlap refused → shrinking to 2 refused → unit-tracked "Atlar" with two horses → unit window → retiring that horse refused.
 
+## PR 2 (activities) — summary
+- Migration `…_catalog`: `activity` (ADR-0011 fields), `participant_category`, `catalog_settings`, `activity_resource_requirement` (reservations).
+- `catalog` module: readiness rules (`domain/activity.ts`), activities/categories/settings use cases; `lockActivity` + `setActivityStatusInTx`
+  for `reservations`, which owns requirements and composes activity detail/status (readiness re-checked under the activity lock; an
+  ACTIVE activity can never be made unsellable; pools used by ACTIVE activities cannot be archived).
+- UI: Aktiviteler list/create (mode + unit), editor (details, timing, opening hours, capacity, policies, categories, resources, readiness
+  + status), Settings → Rezervasyon kuralları.
+- PR #9 P2 follow-ups: explicit DST policy in `wallTimeToUtc`, OpenAPI `{id}` parameters, tracked quantity display, retired unit in form,
+  delete re-check under lock. Removed an accidentally committed `dump.rdb` (sandbox Redis snapshot, test data only) and ignored `*.rdb`.
+- Commands: `pnpm check` ✓ (143 unit); `pnpm test:integration` ✓; `pnpm build` ✓; browser run: rental by ATV count put on sale after pool +
+  opening hours; balloon session with categories + session capacity; active guard; booking rules saved.
+
 ## Next Action
-1. This PR: CI green and no P1/security finding → merge.
-2. SPR-004-T002: activities (ADR-0011 fields), participant categories, resource requirements, organization default cut-offs.
+1. This PR: CI green and no P1/security finding → merge. Sprint 4 then complete.
+2. Sprint 5: schedules + sessions (SESSION mode), rental availability (RENTAL mode), base price lists.
 
 ---
 

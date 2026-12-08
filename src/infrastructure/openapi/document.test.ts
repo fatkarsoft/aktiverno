@@ -37,8 +37,20 @@ describe('OpenAPI document', () => {
     for (const ref of refs) expect(doc.components.schemas).toHaveProperty(ref!);
   });
 
+  it('declares the path parameter of every templated path', () => {
+    for (const [path, item] of Object.entries(doc.paths)) {
+      if (path.includes('{id}'))
+        expect(item, path).toHaveProperty('parameters', [expect.objectContaining({ name: 'id', in: 'path' })]);
+    }
+  });
+
   it('gives every operation a unique operationId', () => {
-    const ids = Object.values(doc.paths).flatMap((item) => Object.values(item).map((op) => op.operationId));
+    const methods = new Set(['get', 'post', 'put', 'patch', 'delete']);
+    const ids = Object.values(doc.paths).flatMap((item) =>
+      Object.entries(item)
+        .filter(([key]) => methods.has(key))
+        .map(([, op]) => (op as { operationId: string }).operationId),
+    );
     expect(new Set(ids).size).toBe(ids.length);
   });
 });

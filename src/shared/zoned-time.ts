@@ -21,7 +21,11 @@ function offsetMs(instant: number, timeZone: string): number {
   return asUtc - Math.floor(instant / 1000) * 1000;
 }
 
-/** Parse `YYYY-MM-DDTHH:mm` as a wall time in `timeZone`; null if malformed or not a real calendar date. */
+/**
+ * Parse `YYYY-MM-DDTHH:mm` as a wall time in `timeZone`; null if malformed or not a real calendar date.
+ * DST policy (explicit): a wall time that occurs twice (clocks go back) resolves to the **earlier** instant; a wall time
+ * that does not exist (clocks go forward) is moved **forward** by the gap (02:30 in a 02:00→03:00 gap becomes 03:30).
+ */
 export function wallTimeToUtc(wall: string, timeZone: string): Date | null {
   const match = WALL.exec(wall);
   if (!match) return null;
@@ -30,10 +34,16 @@ export function wallTimeToUtc(wall: string, timeZone: string): Date | null {
   const check = new Date(naive);
   if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d || h > 23 || mi > 59)
     return null;
-  // Two passes converge for every real zone (offset changes at most once around the instant).
-  let instant = naive - offsetMs(naive, timeZone);
-  instant = naive - offsetMs(instant, timeZone);
-  return new Date(instant);
+  // Offsets in effect shortly before and after; a transition changes the offset at most once within a day.
+  const before = offsetMs(naive - 24 * 3600_000, timeZone);
+  const after = offsetMs(naive + 24 * 3600_000, timeZone);
+  const candidates = [...new Set([before, after])]
+    .map((offset) => naive - offset)
+    .filter((instant) => utcToWallTime(new Date(instant), timeZone) === wall)
+    .sort((a, b) => a - b);
+  if (candidates[0] !== undefined) return new Date(candidates[0]);
+  // Gap: interpret with the offset before the change, which lands after the gap.
+  return new Date(naive - before);
 }
 
 /** Format a UTC instant as `YYYY-MM-DDTHH:mm` wall time in `timeZone` (for date-time inputs). */

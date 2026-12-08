@@ -63,7 +63,9 @@ Capability column: O = operator, P = partner, A = platform admin, U = any authen
 | `PUT /partnerships/{id}/activities` | Allowed activities | O | `partnership:manage` |
 | `GET/POST /activity-types`, `GET/PATCH /activity-types/{id}` | Activity types | O | `activity:manage` |
 | `GET/POST /activities`, `GET/PATCH /activities/{id}`, `POST /activities/{id}:archive` | Activities incl. participant categories | O (P read via partnership) | `activity:*` |
-| `PUT /activities/{id}/resource-requirements` | Requirements | O | `activity:manage` |
+| `PUT /activities/{id}/resource-requirements` | Replace requirements (modes PER_PARTICIPANT/PER_BOOKING/PER_GROUP, or PER_UNIT for activities booked by resource count, ADR-0011) | O | `activity:manage` |
+| `PUT /activities/{id}/participant-categories`, `POST /activities/{id}/status` | Replace categories; status DRAFT/ACTIVE/ARCHIVED (activation requires readiness, 409 `NOT_READY` with `issues`) | O | `activity:manage` |
+| `GET/PUT /booking-settings` | Organization default cut-offs and cancellation policy (Q-05) | O | `activity:manage` (PUT) |
 | `GET/POST /resource-pools`, `GET/PATCH /resource-pools/{id}` | Pools (GET: any operator member; PATCH: name, kind, quantity, archived). Quantity of unit-tracking pools = active units | O | `resource:manage` |
 | `GET/POST /resource-pools/{id}/units`, `PATCH /resource-units/{id}` | Units | O | `resource:manage` |
 | `GET/POST /resource-unavailabilities`, `DELETE /resource-unavailabilities/{id}` | Maintenance/unavailability; `startsAt`/`endsAt` are wall times `YYYY-MM-DDTHH:mm` in the organization time zone; 409 `CAPACITY_CONFLICT` if more than the pool would be unavailable | O | `resource-unavailability:manage` |

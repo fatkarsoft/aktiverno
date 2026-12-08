@@ -17,18 +17,19 @@ enum UnavailabilityReason {
 
 /// Interchangeable resources with a quantity (e.g. "ATV Single" × 20). With `tracksUnits`, quantity = number of ACTIVE units.
 model ResourcePool {
-  id             String                   @id @db.Uuid
-  organizationId String                   @map("organization_id")
+  id             String                        @id @db.Uuid
+  organizationId String                        @map("organization_id")
   name           String
   kind           String
   quantity       Int
-  tracksUnits    Boolean                  @default(false) @map("tracks_units")
-  archivedAt     DateTime?                @map("archived_at") @db.Timestamptz(3)
-  version        Int                      @default(0)
-  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tracksUnits    Boolean                       @default(false) @map("tracks_units")
+  archivedAt     DateTime?                     @map("archived_at") @db.Timestamptz(3)
+  version        Int                           @default(0)
+  createdAt      DateTime                      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(3)
   units          ResourceUnit[]
   unavailability ResourceUnavailability[]
+  requirements   ActivityResourceRequirement[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -71,4 +72,31 @@ model ResourceUnavailability {
   @@index([poolId, startsAt, endsAt])
   @@index([organizationId])
   @@map("resource_unavailability")
+}
+
+enum RequirementMode {
+  PER_PARTICIPANT
+  PER_BOOKING
+  PER_GROUP
+  PER_UNIT
+
+  @@map("requirement_mode")
+}
+
+/// FR-CAT-04: which pools an activity consumes and how. PER_UNIT: activities booked by resource count (ADR-0011) take
+/// `quantity` resources of this pool per booked unit; exactly one PER_UNIT requirement for such activities.
+model ActivityResourceRequirement {
+  id             String          @id @db.Uuid
+  organizationId String          @map("organization_id")
+  activityId     String          @map("activity_id") @db.Uuid
+  poolId         String          @map("pool_id") @db.Uuid
+  pool           ResourcePool    @relation(fields: [poolId], references: [id], onDelete: Restrict)
+  mode           RequirementMode
+  quantity       Int
+  groupSize      Int?            @map("group_size")
+
+  @@unique([activityId, poolId])
+  @@index([organizationId])
+  @@index([poolId])
+  @@map("activity_resource_requirement")
 }

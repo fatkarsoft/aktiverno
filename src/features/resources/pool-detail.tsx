@@ -80,7 +80,9 @@ export function PoolDetail({
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [windowQuantity, setWindowQuantity] = useState('1');
-  const [unitId, setUnitId] = useState('');
+  const [selectedUnitId, setUnitId] = useState('');
+  // A unit retired after being selected is no longer offered: fall back to "no specific unit".
+  const unitId = activeUnits.some((u) => u.id === selectedUnitId) ? selectedUnitId : '';
   const [reason, setReason] = useState<'MAINTENANCE' | 'BREAKDOWN' | 'OTHER'>('MAINTENANCE');
   const [note, setNote] = useState('');
   const addWindow = async (event: FormEvent<HTMLFormElement>) => {
@@ -149,7 +151,8 @@ export function PoolDetail({
             <Input
               label={t('create.quantity')}
               type="number"
-              value={quantity}
+              // tracked pools show the current quantity from the server (it changes with units)
+              value={pool.tracksUnits ? String(pool.quantity) : quantity}
               onChange={setQuantity}
               isDisabled={!can.manage || pool.tracksUnits}
               hint={pool.tracksUnits ? t('detail.quantityFromUnits') : undefined}

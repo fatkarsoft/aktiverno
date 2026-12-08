@@ -115,5 +115,5 @@ configurable in the UI with organization defaults and per-activity overrides (Q-
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| SPR-004-T001 | Resource pools (quantity or tracked units), units, unavailability windows; capacity never exceeded by unavailability; screens | IN_REVIEW | `resources.int.test.ts` ✓ (7 incl. concurrency, tenant isolation); `capacity.test.ts`, `zoned-time.test.ts` ✓; browser run ✓ |
-| SPR-004-T002 | Activities: booking mode (SESSION/RENTAL) + unit (PARTICIPANT/RESOURCE), durations/buffers, rental rules, participant categories, resource requirements, policies; organization default cut-offs; screens | TODO | next PR |
+| SPR-004-T001 | Resource pools (quantity or tracked units), units, unavailability windows; capacity never exceeded by unavailability; screens | DONE | `resources.int.test.ts` ✓ (7 incl. concurrency, tenant isolation); `capacity.test.ts`, `zoned-time.test.ts` ✓; browser run ✓ |
+| SPR-004-T002 | Activities: booking mode (SESSION/RENTAL) + unit (PARTICIPANT/RESOURCE), durations/buffers, rental rules, participant categories, resource requirements, policies; organization default cut-offs; screens | IN_REVIEW | `activities.int.test.ts` ✓ (5); `activity.test.ts` ✓; browser run ✓ |

@@ -73,6 +73,9 @@ const jsonSchema = (schema: z.ZodType, io: 'input' | 'output' = 'output') => {
   return rest;
 };
 
+/** `{id}` path parameter (UUIDs for resources). */
+const idParameter = { name: 'id', in: 'path', required: true, schema: { type: 'string' } } as const;
+
 const jsonBody = (schema: z.ZodType) => ({
   required: true,
   content: { 'application/json': { schema: jsonSchema(schema, 'input') } },
@@ -246,6 +249,7 @@ export function buildOpenApiDocument(serverUrl = '/') {
         },
       },
       '/api/v1/resource-pools/{id}': {
+        parameters: [idParameter],
         get: {
           operationId: 'getResourcePool',
           tags: ['resources'],
@@ -264,6 +268,7 @@ export function buildOpenApiDocument(serverUrl = '/') {
         },
       },
       '/api/v1/resource-pools/{id}/units': {
+        parameters: [idParameter],
         get: {
           operationId: 'listResourceUnits',
           tags: ['resources'],
@@ -282,6 +287,7 @@ export function buildOpenApiDocument(serverUrl = '/') {
         },
       },
       '/api/v1/resource-units/{id}': {
+        parameters: [idParameter],
         patch: {
           operationId: 'updateResourceUnit',
           tags: ['resources'],
@@ -313,6 +319,7 @@ export function buildOpenApiDocument(serverUrl = '/') {
         },
       },
       '/api/v1/resource-unavailabilities/{id}': {
+        parameters: [idParameter],
         delete: {
           operationId: 'deleteResourceUnavailability',
           tags: ['resources'],
