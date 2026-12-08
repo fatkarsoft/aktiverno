@@ -39,8 +39,9 @@ SPR-007 → IN_REVIEW: agency booking. Owner decision 2026-12-09: no partnership
   (provider) and cancel source; provider start page shows pending requests; agency start page links to providers.
 - `pnpm db:seed` also creates sample activities (balloon with daily 06:00/07:00 times, ATV rental) through the normal use cases.
 - PR #21 review: P1 fixed — migration `…_prefix_staff_idempotency_keys` prefixes every existing staff key exactly once with
-  `own:` (two steps via a per-row temporary value, so legacy `abc` and `own:abc` cannot collide); verified by replaying the SQL
-  migrations on a scratch database with both keys → `own:abc`, `own:own:abc`. The worker drains overdue holds in batches of 100
+  `own:` (unique index dropped and rebuilt around one UPDATE inside a locked transaction, so overlapping legacy keys cannot
+  collide); verified by replaying the SQL migrations on a scratch database with keys `abc`, `own:abc` and a crafted
+  temporary-looking key → all prefixed once, index rebuilt; `prisma migrate deploy` on a fresh database ✓. The worker drains overdue holds in batches of 100
   (max 50 per minute). P2s fixed: the pending filter spans the whole
   horizon (matches the start page count), the expiry job locks sessions in id order, exact cancellation cut-off on offer cards.
 - Commands: `pnpm check` ✓ (151 unit); `pnpm test:integration` ✓ (96, 14 files; new `agency-bookings.int.test.ts` 7 tests);
