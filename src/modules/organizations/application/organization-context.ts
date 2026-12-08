@@ -14,6 +14,8 @@ export type Membership = {
   roles: Role[];
   capabilities: Capability[];
   status: 'ACTIVE' | 'SUSPENDED';
+  /** IANA time zone for wall-clock input and display (AGENTS.md §5). */
+  timeZone: string;
 };
 
 /** Authenticated context bound to a validated active organization (SECURITY.md §2, checks 1–4). */
@@ -36,6 +38,7 @@ export async function listMemberships(userId: string): Promise<Membership[]> {
     roles: parseRoles(role),
     capabilities: (organization.profile?.capabilities ?? []).filter(isCapability),
     status: organization.profile?.status ?? 'SUSPENDED',
+    timeZone: organization.profile?.timeZone ?? 'UTC',
   }));
 }
 
@@ -83,4 +86,13 @@ export async function authorize(ctx: AuthenticatedContext, permission?: Permissi
     throw new AppError('FORBIDDEN', 'You do not have permission to do this.', { extensions: { permission } });
   }
   return orgCtx;
+}
+
+/** Capability gate (BR-ROL-02) for use cases that only exist for operators or partners, including reads. */
+export function requireCapability(ctx: OrganizationContext, capability: Capability): void {
+  if (!ctx.organization.capabilities.includes(capability)) {
+    throw new AppError('FORBIDDEN', `This requires the ${capability} capability.`, {
+      extensions: { reason: 'CAPABILITY_REQUIRED', capability },
+    });
+  }
 }

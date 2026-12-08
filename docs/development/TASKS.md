@@ -100,6 +100,20 @@ Owner decisions (2026-12-08): organizations choose OPERATOR/PARTNER themselves (
 | SPR-003-T004 | Tenant isolation tests (foreign org cannot be activated/read/changed, even with a tampered session row) | DONE | ✓ |
 | SPR-003-T005 | Audit log for organization create/update (diff, no secrets) | DONE | ✓ |
 | SPR-003-T006 | UI: onboarding (create organization), organization switcher, organization settings (read-only without permission) | DONE | browser run ✓ |
-| SPR-003-T007 | Members and invitations (invite by email with role, accept, change role, remove; last owner protected) + team page | IN_REVIEW | `members.int.test.ts` ✓ (incl. concurrent owner demotion); `membership-rules.test.ts` ✓; browser run ✓ |
-| SPR-003-T008 | Transactional outbox + worker skeleton (invitation emails) | IN_REVIEW | outbox dispatch/retry tests ✓; worker bundle runs (`pnpm worker`, CI image check) |
+| SPR-003-T007 | Members and invitations (invite by email with role, accept, change role, remove; last owner protected) + team page | DONE | `members.int.test.ts` ✓ (incl. concurrent owner demotion); `membership-rules.test.ts` ✓; browser run ✓ |
+| SPR-003-T008 | Transactional outbox + worker skeleton (invitation emails) | DONE | outbox dispatch/retry tests ✓; worker bundle runs (`pnpm worker`, CI image check) |
 
+Sprint 3 closed 2026-12-08 (PRs #7, #8).
+
+---
+
+## Sprint 4 — Operator setup: resources + catalog (started 2026-12-08)
+
+Owner decisions (2026-12-08): two booking modes per activity — sessions and customer-chosen time-range rentals; booking unit per
+activity — participants or resources (ADR-0011); no branches in MVP (Q-08); cancellation policy recorded only (Q-06); cut-offs
+configurable in the UI with organization defaults and per-activity overrides (Q-05).
+
+| ID | Description | Status | Verification |
+|---|---|---|---|
+| SPR-004-T001 | Resource pools (quantity or tracked units), units, unavailability windows; capacity never exceeded by unavailability; screens | IN_REVIEW | `resources.int.test.ts` ✓ (7 incl. concurrency, tenant isolation); `capacity.test.ts`, `zoned-time.test.ts` ✓; browser run ✓ |
+| SPR-004-T002 | Activities: booking mode (SESSION/RENTAL) + unit (PARTICIPANT/RESOURCE), durations/buffers, rental rules, participant categories, resource requirements, policies; organization default cut-offs; screens | TODO | next PR |

@@ -64,9 +64,9 @@ Capability column: O = operator, P = partner, A = platform admin, U = any authen
 | `GET/POST /activity-types`, `GET/PATCH /activity-types/{id}` | Activity types | O | `activity:manage` |
 | `GET/POST /activities`, `GET/PATCH /activities/{id}`, `POST /activities/{id}:archive` | Activities incl. participant categories | O (P read via partnership) | `activity:*` |
 | `PUT /activities/{id}/resource-requirements` | Requirements | O | `activity:manage` |
-| `GET/POST /resource-pools`, `GET/PATCH /resource-pools/{id}` | Pools | O | `resource:manage` |
+| `GET/POST /resource-pools`, `GET/PATCH /resource-pools/{id}` | Pools (GET: any operator member; PATCH: name, kind, quantity, archived). Quantity of unit-tracking pools = active units | O | `resource:manage` |
 | `GET/POST /resource-pools/{id}/units`, `PATCH /resource-units/{id}` | Units | O | `resource:manage` |
-| `GET/POST /resource-unavailabilities`, `DELETE /resource-unavailabilities/{id}` | Maintenance/unavailability | O | `resource-unavailability:manage` |
+| `GET/POST /resource-unavailabilities`, `DELETE /resource-unavailabilities/{id}` | Maintenance/unavailability; `startsAt`/`endsAt` are wall times `YYYY-MM-DDTHH:mm` in the organization time zone; 409 `CAPACITY_CONFLICT` if more than the pool would be unavailable | O | `resource-unavailability:manage` |
 | `GET/POST /schedules`, `GET/PATCH /schedules/{id}` | Recurring schedules | O | `schedule:manage` |
 | `GET /sessions`, `POST /sessions`, `POST /sessions/{id}:close|reopen|cancel` | Sessions | O | `schedule:manage` |
 | `GET /availability?activityId&from&to` | Remaining capacity per session | O/P | `availability:read` |

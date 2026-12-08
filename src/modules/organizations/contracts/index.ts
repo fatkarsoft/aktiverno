@@ -4,6 +4,7 @@ export { CURRENCIES, type Currency } from '../domain/organization';
 export {
   authorize,
   listMemberships,
+  requireCapability,
   resolveOrganizationContext,
   type Membership,
   type OrganizationContext,

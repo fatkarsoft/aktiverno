@@ -1,0 +1,74 @@
+// reservations module — resources (DATABASE_DESIGN.md §3, BR-CAP-*). Sessions, bookings and allocations follow in S5/S6.
+
+enum ResourceUnitStatus {
+  ACTIVE
+  RETIRED
+
+  @@map("resource_unit_status")
+}
+
+enum UnavailabilityReason {
+  MAINTENANCE
+  BREAKDOWN
+  OTHER
+
+  @@map("unavailability_reason")
+}
+
+/// Interchangeable resources with a quantity (e.g. "ATV Single" × 20). With `tracksUnits`, quantity = number of ACTIVE units.
+model ResourcePool {
+  id             String                   @id @db.Uuid
+  organizationId String                   @map("organization_id")
+  name           String
+  kind           String
+  quantity       Int
+  tracksUnits    Boolean                  @default(false) @map("tracks_units")
+  archivedAt     DateTime?                @map("archived_at") @db.Timestamptz(3)
+  version        Int                      @default(0)
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  units          ResourceUnit[]
+  unavailability ResourceUnavailability[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+  @@map("resource_pool")
+}
+
+model ResourceUnit {
+  id             String                   @id @db.Uuid
+  organizationId String                   @map("organization_id")
+  poolId         String                   @map("pool_id") @db.Uuid
+  pool           ResourcePool             @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  code           String
+  name           String?
+  status         ResourceUnitStatus       @default(ACTIVE)
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  unavailability ResourceUnavailability[]
+
+  @@unique([poolId, code])
+  @@index([organizationId])
+  @@map("resource_unit")
+}
+
+/// A period in which `quantity` resources of a pool (or one specific unit) cannot be used (FR-RES-03).
+model ResourceUnavailability {
+  id             String               @id @db.Uuid
+  organizationId String               @map("organization_id")
+  poolId         String               @map("pool_id") @db.Uuid
+  pool           ResourcePool         @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  unitId         String?              @map("unit_id") @db.Uuid
+  unit           ResourceUnit?        @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  quantity       Int
+  startsAt       DateTime             @map("starts_at") @db.Timestamptz(3)
+  endsAt         DateTime             @map("ends_at") @db.Timestamptz(3)
+  reason         UnavailabilityReason
+  note           String?
+  createdBy      String               @map("created_by")
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([poolId, startsAt, endsAt])
+  @@index([organizationId])
+  @@map("resource_unavailability")
+}

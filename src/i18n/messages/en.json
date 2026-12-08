@@ -207,5 +207,79 @@
       "organization": "Organization",
       "team": "Team"
     }
+  },
+  "resources": {
+    "nav": "Resources",
+    "title": "Resources",
+    "subtitle": "Your vehicles, equipment and other capacity units. Activities use capacity from these pools.",
+    "empty": "No resource pools yet.",
+    "emptyHint": "For example, add an \"ATV (single)\" pool with a quantity of 12.",
+    "create": {
+      "title": "New resource pool",
+      "name": "Pool name",
+      "namePlaceholder": "e.g. ATV (single)",
+      "kind": "Type",
+      "kindPlaceholder": "e.g. ATV, Horse, Boat",
+      "quantity": "Quantity",
+      "tracksUnits": "Track individually",
+      "tracksUnitsHint": "Register each vehicle by plate/name; the quantity is the number of active units.",
+      "submit": "Create pool"
+    },
+    "columns": {
+      "quantity": "Quantity",
+      "units": "Tracked",
+      "unavailable": "Planned outages"
+    },
+    "tracked": "{count} units",
+    "untracked": "By quantity",
+    "archived": "Archived",
+    "detail": {
+      "back": "Resources",
+      "save": "Save",
+      "saved": "Saved.",
+      "archive": "Archive",
+      "unarchive": "Unarchive",
+      "quantityFromUnits": "The quantity is the number of active units."
+    },
+    "units": {
+      "title": "Units",
+      "code": "Code / plate / name",
+      "name": "Description (optional)",
+      "add": "Add unit",
+      "retire": "Retire",
+      "reactivate": "Reactivate",
+      "retired": "Retired",
+      "empty": "No units yet."
+    },
+    "unavailability": {
+      "title": "Unavailable periods",
+      "subtitle": "Resources that cannot be used because of maintenance, breakdown or other reasons. Times are in {timeZone}.",
+      "add": "Add period",
+      "start": "Start",
+      "end": "End",
+      "quantity": "Quantity",
+      "unit": "Unit",
+      "anyUnit": "No specific unit",
+      "reason": "Reason",
+      "note": "Note (optional)",
+      "reasons": {
+        "MAINTENANCE": "Maintenance",
+        "BREAKDOWN": "Breakdown",
+        "OTHER": "Other"
+      },
+      "empty": "No planned outages.",
+      "delete": "Delete"
+    },
+    "errors": {
+      "DUPLICATE_NAME": "A pool with this name already exists.",
+      "DUPLICATE_CODE": "A unit with this code already exists.",
+      "CAPACITY_CONFLICT": "This change exceeds capacity: no more resources can be unavailable at once than the pool has.",
+      "UNIT_ALREADY_UNAVAILABLE": "This unit is already unavailable in that period.",
+      "UNIT_HAS_UNAVAILABILITY": "Delete the unit's planned outages first.",
+      "QUANTITY_FROM_UNITS": "This pool's quantity comes from its units.",
+      "validation": "Please check the highlighted fields.",
+      "forbidden": "You don't have permission to do this.",
+      "generic": "Something went wrong. Please try again."
+    }
   }
 }

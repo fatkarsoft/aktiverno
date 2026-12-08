@@ -119,13 +119,13 @@ stateDiagram-v2
 | ID | Question | Proposed default |
 |---|---|---|
 | Q-01 | Do partner bookings need operator approval (PENDING) or are they instantly confirmed? Do pending bookings hold capacity and for how long? | Configurable per activity; default auto-confirm; pending holds capacity for 24 h. |
-| Q-02 | Is capacity always "seat-based" per session, or do operators also sell resources by duration (e.g. rent ATV for 3 h, any start time)? | MVP: fixed sessions only. |
+| Q-02 | Is capacity always "seat-based" per session, or do operators also sell resources by duration (e.g. rent ATV for 3 h, any start time)? | **DECIDED 2026-12-08:** both — per activity `SESSION` (operator-defined slots) or `RENTAL` (customer-chosen start/end); booking unit per activity: participants or resources (ADR-0011). |
 | Q-03 | Do operators allocate fixed allotments/quotas per partner (common with agencies)? | Not in MVP; shared pool for all partners. |
 | Q-04 | How do partner prices work: net contract price per partner, discount %, or commission-based? Who sees which price? | Partner-specific price lists (net prices); partner sees only its own. |
-| Q-05 | Default cut-off times for partner booking / modification / cancellation? | Booking cut-off 1 h before start; cancellation cut-off 24 h, configurable per activity. |
-| Q-06 | Cancellation fees / no-show charges: just recorded, or enforced? | Record policy and fee amount only. |
+| Q-05 | Default cut-off times for partner booking / modification / cancellation? | **DECIDED 2026-12-08:** configurable in the UI by the owner/authorized users: organization defaults (initially booking cut-off 60 min, cancellation cut-off 24 h), overridable per activity. |
+| Q-06 | Cancellation fees / no-show charges: just recorded, or enforced? | **DECIDED 2026-12-08:** record policy text and fee only; not enforced or charged. |
 | Q-07 | Are custom roles per organization required in MVP? | **DECIDED 2026-12-08:** No; predefined roles only. |
-| Q-08 | Are branches (multiple locations per operator) required in MVP? | Not in MVP; data model leaves room (`branch_id` nullable later). |
+| Q-08 | Are branches (multiple locations per operator) required in MVP? | **DECIDED 2026-12-08:** not in MVP; single location per operator. |
 | Q-09 | On capacity reduction or session cancellation with existing bookings: reject, or force with notification? | Reject by default; explicit bulk-cancel flow for session cancellation. |
 | Q-10 | When a partnership is suspended/terminated, what happens to existing future bookings? | Remain valid; operator decides. |
 | Q-11 | Can any organization self-enable OPERATOR/PARTNER, or does a platform admin approve? | **DECIDED 2026-12-08:** Self-service, admin can suspend. |

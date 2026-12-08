@@ -6,6 +6,13 @@ import {
   setActiveOrganizationSchema,
   updateOrganizationSchema,
 } from '@/modules/organizations';
+import {
+  createPoolSchema,
+  createUnavailabilitySchema,
+  createUnitSchema,
+  updatePoolSchema,
+  updateUnitSchema,
+} from '@/modules/reservations';
 import { problemSchema } from '@/shared/problem-details';
 
 /**
@@ -29,6 +36,7 @@ const membershipSchema = z.object({
   roles: z.array(z.enum(ROLES)),
   capabilities: z.array(z.enum(CAPABILITIES)),
   status: z.enum(['ACTIVE', 'SUSPENDED']),
+  timeZone: z.string(),
 });
 
 const currentUserSchema = z.object({
@@ -213,6 +221,103 @@ export function buildOpenApiDocument(serverUrl = '/') {
             '403': problemResponse('Missing permission, suspended organization or cross-origin request.'),
             '422': problemResponse('Invalid body (VALIDATION_FAILED).'),
           },
+        },
+      },
+      '/api/v1/resource-pools': {
+        get: {
+          operationId: 'listResourcePools',
+          tags: ['resources'],
+          summary: 'Resource pools (operator; ?archived=true)',
+          responses: {
+            '200': { description: 'Pools.' },
+            '403': problemResponse('Not an operator (CAPABILITY_REQUIRED).'),
+          },
+        },
+        post: {
+          operationId: 'createResourcePool',
+          tags: ['resources'],
+          summary: 'Create a pool (resource:manage)',
+          requestBody: jsonBody(createPoolSchema),
+          responses: {
+            '201': { description: 'Created.' },
+            '409': problemResponse('DUPLICATE_NAME'),
+            '422': problemResponse('VALIDATION_FAILED'),
+          },
+        },
+      },
+      '/api/v1/resource-pools/{id}': {
+        get: {
+          operationId: 'getResourcePool',
+          tags: ['resources'],
+          summary: 'Pool with units and upcoming unavailability',
+          responses: { '200': { description: 'Pool.' }, '404': problemResponse('NOT_FOUND') },
+        },
+        patch: {
+          operationId: 'updateResourcePool',
+          tags: ['resources'],
+          summary: 'Rename, change quantity, archive (resource:manage)',
+          requestBody: jsonBody(updatePoolSchema),
+          responses: {
+            '200': { description: 'Updated pool.' },
+            '409': problemResponse('CAPACITY_CONFLICT, QUANTITY_FROM_UNITS, DUPLICATE_NAME'),
+          },
+        },
+      },
+      '/api/v1/resource-pools/{id}/units': {
+        get: {
+          operationId: 'listResourceUnits',
+          tags: ['resources'],
+          summary: 'Units of a pool',
+          responses: { '200': { description: 'Units.' } },
+        },
+        post: {
+          operationId: 'createResourceUnit',
+          tags: ['resources'],
+          summary: 'Add a unit (pool tracks units; quantity +1)',
+          requestBody: jsonBody(createUnitSchema),
+          responses: {
+            '201': { description: 'Created.' },
+            '409': problemResponse('UNITS_NOT_TRACKED, DUPLICATE_CODE'),
+          },
+        },
+      },
+      '/api/v1/resource-units/{id}': {
+        patch: {
+          operationId: 'updateResourceUnit',
+          tags: ['resources'],
+          summary: 'Rename, retire or reactivate a unit',
+          requestBody: jsonBody(updateUnitSchema),
+          responses: {
+            '200': { description: 'Updated.' },
+            '409': problemResponse('CAPACITY_CONFLICT, UNIT_HAS_UNAVAILABILITY'),
+          },
+        },
+      },
+      '/api/v1/resource-unavailabilities': {
+        get: {
+          operationId: 'listResourceUnavailability',
+          tags: ['resources'],
+          summary: 'Current and upcoming unavailability (?poolId, ?past=true)',
+          responses: { '200': { description: 'Windows.' } },
+        },
+        post: {
+          operationId: 'createResourceUnavailability',
+          tags: ['resources'],
+          summary: 'Mark resources unavailable; wall times in the organization time zone',
+          requestBody: jsonBody(createUnavailabilitySchema),
+          responses: {
+            '201': { description: 'Created.' },
+            '409': problemResponse('CAPACITY_CONFLICT, UNIT_ALREADY_UNAVAILABLE'),
+            '422': problemResponse('VALIDATION_FAILED'),
+          },
+        },
+      },
+      '/api/v1/resource-unavailabilities/{id}': {
+        delete: {
+          operationId: 'deleteResourceUnavailability',
+          tags: ['resources'],
+          summary: 'Remove an unavailable period',
+          responses: { '204': { description: 'Deleted.' }, '404': problemResponse('NOT_FOUND') },
         },
       },
       '/api/v1/openapi.json': {
