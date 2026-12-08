@@ -70,10 +70,52 @@ GitHub Actions: CI on every PR (see TESTING_STRATEGY §6). CD: build image → p
 
 | Service | Role | Environments | Notes |
 |---|---|---|---|
-| Pubb (pubb.io) | Realtime refetch notifications (ADR-0010) | one Pubb app per env | Env: `PUBB_APP_ID`, `PUBB_APP_SECRET` (secret), `NEXT_PUBLIC_PUBB_APP_KEY`, `PUBB_WS_HOST`, `PUBB_API_HOST`. Outbound HTTPS from worker and browser WebSocket to `ws.pubb.io` must be allowed (CSP `connect-src`). |
-| Inkspect | AI pull request review (dev tooling) | one instance | Compose stack on the owner's PC (Docker Desktop); tunnel (Cloudflare Tunnel proposed) → `localhost:3002` gives the public HTTPS origin and webhook URL; reviews run only while PC + tunnel are up; credentials stay on that PC, never in this repo. |
+| Pubb (pubb.io) | Realtime refetch notifications (ADR-0010) | one Pubb app per env | Env: `PUBB_APP_ID`, `PUBB_APP_SECRET` (secret), `NEXT_PUBLIC_PUBB_APP_KEY`, `NEXT_PUBLIC_PUBB_WS_HOST`, `PUBB_API_HOST`. Outbound HTTPS from worker and browser WebSocket to `ws.pubb.io` must be allowed (CSP `connect-src`). |
+| Inkspect | AI pull request review (dev tooling) | one instance | Compose stack on the owner's PC (Docker Desktop); ngrok tunnel → `localhost:3002` gives the public HTTPS origin and webhook URL; reviews run only while PC + tunnel are up; credentials stay on that PC, never in this repo. See §8. |
 
-## 8. Open Deployment Questions
+## 8. Inkspect Setup (developer tooling, installed 2026-12-08)
+
+Inkspect is not part of the Aktiverno runtime. It reviews pull requests on `fatkarsoft/aktiverno`. Source: https://github.com/inkspect-code-review/inkspect
+(`docs/installation.md`, `docs/agent-install.md`). No Inkspect secrets are stored in this repository.
+
+| Item | Value |
+|---|---|
+| Location | Owner's Windows PC, `C:\Github Projects\inkspect` (distribution commit `c3e59f4`), Docker Desktop with Linux containers |
+| Public origin | ngrok free static domain → `http://localhost:3002` (only this port is exposed) |
+| Sign-in | GitHub, via the same GitHub App used for repository access (`GITHUB_APP_CLIENT_*` left empty) |
+| GitHub App | `aktiverno-inkspect`, installed only on `fatkarsoft/aktiverno` |
+| GitHub App permissions | Checks RW, Contents RW (granted 2026-12-08 for AI fixes; Auto fix stays off), Metadata R, Pull requests RW, Account email R; events: check run, issue comment, pull request, PR review comment |
+| Other reviewers on the repo | Inkspect Cloud app (`inkspectsi[bot]`) and Codex (`chatgpt-codex-connector[bot]`) also review PRs (installed by the owner) |
+| GitHub App URLs | Redirect URIs `<origin>/api/github/callback` and `<origin>/api/auth/callback/github`; Setup URL `<origin>/api/github/setup` (redirect on update); webhook `<origin>/api/webhooks/github` with `config/github-webhook-secret` |
+| AI provider | `INKSPECT_AI_PROVIDER=inkspect` (Inkspect Cloud API key; usage billed to Cloud AI credits; no AWS) |
+| Realtime | Separate Pubb app for Inkspect (not the Aktiverno apps) |
+
+Operations:
+
+```powershell
+# start (Docker Desktop running), then start the tunnel in a second window
+cd "C:\Github Projects\inkspect"
+docker compose up -d --wait
+ngrok http 3002 --url=https://<static-domain>
+# status / logs
+docker compose ps
+docker compose logs --tail=100 configure migrate api web engine activate
+# stop (keeps data) — never use `down --volumes`
+docker compose down
+```
+
+Known issues:
+- Docker Compose 2.29.2 failed with `failed to get build context api_runtime: ... service:api`; updating Docker Desktop fixed it.
+- 2026-12-08: local indexing failed with engine code `retrieval.invalid` (visible only in `/state/index-*/usage.jsonl` inside the `engine`
+  container; services log nothing). Cause: the pinned engine accepts plain-http Qdrant only on a loopback host, but Inkspect's `compose.yaml`
+  sets `INKSPECT_QDRANT_URL=http://qdrant:6333`. Workaround: untracked `compose.override.yaml` in the Inkspect checkout that runs `qdrant`
+  with `network_mode: service:api` and sets the engine's `INKSPECT_QDRANT_URL=http://127.0.0.1:6333`. After that the repository indexed
+  (91 chunks at `851ed17`). Remove the override once fixed upstream.
+- PowerShell 5.1 strips double quotes inside arguments passed to `docker compose exec ... sh -c '...'`; pipe a script file instead:
+  `Get-Content script.sh -Raw | docker compose exec -T engine sh`.
+- If the ngrok domain changes, update `BETTER_AUTH_URL` in Inkspect's `.env` and every URL of the GitHub App, then `docker compose up -d`.
+
+## 9. Open Deployment Questions
 
 - VPS provider and region (KVKK, latency for Turkey/EU) — TD-014.
 - Reverse proxy: Caddy (automatic TLS, simple) vs Nginx (listed in prompt) — TD-020.

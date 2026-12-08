@@ -4,7 +4,7 @@
 Claude Code (Claude Opus 5.5) — 2026-12-07
 
 ## Current Branch
-`main` — repository cloned from `https://github.com/fatkarsoft/aktiverno.git`; remote was empty; **no commits yet**.
+`feature/SPR-001-inkspect-setup` (PR to `main`). `main` = `851ed17` (Phase 0 docs, pushed 2026-12-08 with owner approval).
 
 ## Last Completed Task
 SPR-000-T001 / T002 (repo inspection, agent instruction files). T003–T010 delivered and waiting for owner review (IN_REVIEW).
@@ -39,6 +39,11 @@ App installed on `fatkarsoft/aktiverno` only and the repo appears in Inkspect (r
 the GitHub repo is still empty. Remaining: push Phase 0, open a test PR, confirm an Inkspect review. Note: one GitHub client secret was exposed
 in a chat screenshot and is still in use; owner was advised to rotate it.
 
+Update 2026-12-08 09:35: local indexing fixed (Qdrant loopback workaround, see DEPLOYMENT.md §8 known issues); repository indexed.
+Pushed a docs commit to PR #1: local Inkspect check `Inkspect` (app `aktiverno-inkspect`) completed **success** — "No blocking issues found" on `7e3282e`
+(https://github.com/fatkarsoft/aktiverno/pull/1). SPR-001-T011 DONE. Inkspect Cloud (`inkspectsi[bot]`) and Codex also review PRs.
+Next: owner decides whether to merge PR #1 and whether to keep all three reviewers; then answers open questions and approves Sprint 1.
+
 ## Modified Files
 All new (untracked):
 `AGENTS.md`, `CLAUDE.md`, `README.md`, `.gitignore`, `.gitattributes`, `.env.example`,
@@ -66,7 +71,8 @@ N/A — no tests.
 - File deletion inside the connected folder is disabled for the Claude desktop bridge by default; Git commits from Claude may need deletion permission (git removes lock files).
 
 ## Uncommitted Changes
-All Phase 0 files above are untracked. No commit has been made (requires owner authorization).
+None after the PR commit. Phase 0 committed to `main` (`851ed17`); Inkspect setup notes committed on `feature/SPR-001-inkspect-setup`.
+Commits are authored as `fatkarsoft <fatkarsoft@users.noreply.github.com>`. Pushes go through the cloud agent session (the owner's PC shell has no GitHub credentials): commit locally → git bundle → push.
 
 ## Pending Decisions
 See PROJECT_STATE.md → Pending decisions (Q-01…Q-18, TD-004/009/012/014/020/030/031/032, ADR approvals).

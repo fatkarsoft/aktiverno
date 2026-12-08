@@ -1,16 +1,16 @@
 # Project State
 
-_Last updated: 2026-12-07 by Claude Code (Opus 5.5)_
+_Last updated: 2026-12-08 by Claude Code (Opus 5.5)_
 
 | Item | Value |
 |---|---|
 | Current phase | Phase 0 — Product analysis & architecture foundation |
 | Current sprint | S0 |
-| Current task | SPR-000-T011 — owner review of Phase 0 (waiting) |
-| Branch | `main` (no commits yet) |
+| Current task | SPR-000-T011 — owner review of Phase 0 (waiting); PR #1 (Inkspect setup docs) open |
+| Branch | `main` at `851ed17`; open: `feature/SPR-001-inkspect-setup` (Inkspect test PR) |
 
 ## Implemented features
-None. No application code exists.
+No application code. Tooling: Inkspect AI PR review running locally and verified on PR #1 (SPR-001-T011).
 
 ## Incomplete / next
 - Owner approval of Phase 0 documents, ADR-0001…0009 and roadmap.
