@@ -148,14 +148,32 @@ describe('activities', () => {
       body: { openingHours: [{ weekday: 1, open: '18:00', close: '09:00' }] },
     });
     expect(badHours.status).toBe(422);
-    const hours = Array.from({ length: 7 }, (_, i) => ({ weekday: i + 1, open: '09:00', close: '18:00' }));
+    const overlapping = await call(patchActivity, op.jar, {
+      id: body.id,
+      method: 'PATCH',
+      body: {
+        openingHours: [
+          { weekday: 1, open: '09:00', close: '12:00' },
+          { weekday: 1, open: '11:00', close: '18:00' },
+        ],
+      },
+    });
+    expect(overlapping.status).toBe(422);
+    // several ranges per weekday (e.g. a lunch break on Mondays)
+    const hours = [
+      { weekday: 1, open: '09:00', close: '12:00' },
+      { weekday: 1, open: '14:00', close: '18:00' },
+      ...Array.from({ length: 6 }, (_, i) => ({ weekday: i + 2, open: '09:00', close: '18:00' })),
+    ];
     const updated = await call(patchActivity, op.jar, {
       id: body.id,
       method: 'PATCH',
       body: { openingHours: hours, maxParticipantsPerResource: 2, bufferMinutes: 15 },
     });
     expect(updated.status).toBe(200);
-    expect((await updated.json()).readiness).toEqual([]);
+    const detail = await updated.json();
+    expect(detail.readiness).toEqual([]);
+    expect(detail.activity.openingHours).toEqual(hours);
     expect((await status(op.jar, body.id, 'ACTIVE')).status).toBe(200);
 
     expect((await call(putCategories, op.jar, { id: body.id, method: 'PUT', body: { categories: [] } })).status).toBe(
@@ -176,6 +194,32 @@ describe('activities', () => {
     const refused = await status(op.jar, body.id, 'ACTIVE');
     expect(refused.status).toBe(409);
     expect(await refused.json()).toMatchObject({ reason: 'NOT_READY', issues: ['CAPACITY_LIMIT_MISSING'] });
+
+    // saving requirements that still name the archived pool is refused, not silently dropped
+    const resaved = await call(putRequirements, op.jar, {
+      id: body.id,
+      method: 'PUT',
+      body: { requirements: [{ poolId: atv, mode: 'PER_PARTICIPANT', quantity: 1 }] },
+    });
+    expect(resaved.status).toBe(409);
+    expect(await resaved.json()).toMatchObject({ reason: 'POOL_ARCHIVED', poolIds: [atv] });
+    expect(await db().activityResourceRequirement.count({ where: { activityId: body.id } })).toBe(1);
+  });
+
+  it('keeps the participant minimum at or below the maximum across partial updates', async () => {
+    const op = await operator();
+    const { body } = await create(op.jar, { bookingMode: 'SESSION', bookingUnit: 'PARTICIPANT' });
+    const patch = (fields: Record<string, unknown>) =>
+      call(patchActivity, op.jar, { id: body.id, method: 'PATCH', body: fields });
+    expect((await patch({ minParticipants: 2, maxParticipantsPerBooking: 6 })).status).toBe(200);
+    const tooHigh = await patch({ minParticipants: 7 });
+    expect(tooHigh.status).toBe(422);
+    expect(await tooHigh.json()).toMatchObject({
+      reason: 'MIN_ABOVE_MAX',
+      errors: [{ pointer: '/minParticipants', code: 'MIN_ABOVE_MAX' }],
+    });
+    expect((await patch({ maxParticipantsPerBooking: 1 })).status).toBe(422);
+    expect((await patch({ maxParticipantsPerBooking: null, minParticipants: 7 })).status).toBe(200);
   });
 
   it('never ends with an ACTIVE activity on an archived pool (concurrent activation and archival)', async () => {

@@ -54,6 +54,10 @@ describe('resources', () => {
     const denied = await call(listPools, partner.jar);
     expect(denied.status).toBe(403);
     expect(await denied.json()).toMatchObject({ reason: 'KIND_REQUIRED' });
+    // writes too: the kind is checked before the (kind-filtered) permission, so the reason is consistent
+    const write = await pool(partner.jar, { name: 'X', kind: 'Y', quantity: 1 });
+    expect(write.status).toBe(403);
+    expect(write.body).toMatchObject({ reason: 'KIND_REQUIRED' });
 
     const op = await operator();
     const staff = await verifiedUser(outbox);

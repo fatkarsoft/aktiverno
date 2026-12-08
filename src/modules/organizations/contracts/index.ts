@@ -2,6 +2,7 @@
 export * from './permissions';
 export {
   authorize,
+  authorizeForKind,
   listMemberships,
   requireKind,
   resolveOrganizationContext,

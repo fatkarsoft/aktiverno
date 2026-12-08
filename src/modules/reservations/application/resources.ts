@@ -3,7 +3,7 @@ import { Prisma } from '@/generated/prisma/client';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
 import { recordAudit } from '@/modules/audit';
 import type { AuthenticatedContext } from '@/modules/identity';
-import { authorize, requireKind, type OrganizationContext, type Permission } from '@/modules/organizations';
+import { authorizeForKind, type OrganizationContext, type Permission } from '@/modules/organizations';
 import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
 import { TIME_ZONE } from '@/shared/locale';
@@ -71,11 +71,7 @@ export type UnavailabilityView = {
   note: string | null;
 };
 
-async function provider(ctx: AuthenticatedContext, permission?: Permission) {
-  const orgCtx = await authorize(ctx, permission);
-  requireKind(orgCtx, 'PROVIDER');
-  return orgCtx;
-}
+const provider = (ctx: AuthenticatedContext, permission?: Permission) => authorizeForKind(ctx, 'PROVIDER', permission);
 
 const audit = (
   tx: TransactionClient,

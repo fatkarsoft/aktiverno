@@ -4,7 +4,7 @@
 Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4b (model correction)
 
 ## Current Branch
-`feature/SPR-004B-platform-onboarding` (based on `main` `6e65212`, PR #11 merged) — PR 2 of the model correction.
+`feature/SPR-004B-followups` (based on `main` `f722a6a`, PR #12 merged).
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -13,10 +13,23 @@ Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4b (model correction)
 - The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it was preserved (stash/pop) when updating.
 
 ## Last Completed Task
-SPR-004B-T001 (PR #11): provider/agency kinds, Turkish-only.
+SPR-004B-T002 (PR #12): platform-managed accounts, admin panel, set-password links.
 
 ## Current Task
-SPR-004B-T002 → IN_REVIEW: platform-managed onboarding (ADR-0012 §5).
+SPR-004B-T003 → IN_REVIEW: review follow-ups.
+
+## Summary of Changes (SPR-004B-T003)
+- `authorizeForKind(ctx, kind, permission?)` in the organizations contract: kind before permission (consistent `KIND_REQUIRED`);
+  used by catalog activities, resources and activity setup.
+- Platform-admin list/detail reads audited (`platform.organizations_listed`, `organization.viewed`); admin audits use actor
+  type `PLATFORM_ADMIN`.
+- `participantLimitsValid` (domain) checked on the merged activity → 422 `MIN_ABOVE_MAX`.
+- Requirements naming an archived pool → 409 `POOL_ARCHIVED` (with `poolIds`); editor labels archived pools.
+- Opening-hours editor: several ranges per weekday (add/remove), sorted.
+- `ProviderOnlyNotice` for agencies on activities/resources/booking-rules pages (no bare 404).
+- next-themes script: client copy marked `application/json` (React 19 warning gone).
+- Commands: `pnpm check` ✓ (130 unit); `pnpm test:integration` ✓ (64); `pnpm build` ✓; browser run (two Monday ranges saved and
+  reloaded, min>max message, agency notice, no console warnings).
 
 ## Summary of Changes (SPR-004B-T002)
 - Better Auth `disableSignUp`; `/sign-up`, `/onboarding`, invitations (API, pages, email, outbox handler) removed.
@@ -73,8 +86,7 @@ SPR-004B-T002 → IN_REVIEW: platform-managed onboarding (ADR-0012 §5).
 
 ## Next Action
 1. This PR: CI green and no P1/security finding → merge.
-2. SPR-004B-T003 (P2 follow-ups), then Sprint 5 (schedules, sessions, rental availability, base prices).
-3. Owner, locally after merge: `pnpm install`, `pnpm db:generate`, `pnpm admin:create --email … --name "…"`, open the printed link.
+2. Sprint 5: ask the owner the open questions (session generation horizon, seasonal/day-based prices, …) before building.
 
 ---
 

@@ -190,6 +190,11 @@
     "noOrganization": {
       "title": "Hesabınız bir organizasyona bağlı değil",
       "body": "{email} hesabı şu anda hiçbir organizasyonun veya acentenin üyesi değil. Erişim için organizasyon yöneticinize ya da Aktiverno yönetimine başvurun."
+    },
+    "providerOnly": {
+      "title": "Bu bölüm organizasyonlar içindir",
+      "body": "Aktivite, kaynak ve rezervasyon kuralları, hizmeti veren organizasyonlar tarafından yönetilir. Acenteler randevu alma ekranlarını kullanır (yakında).",
+      "home": "Ana sayfaya dön"
     }
   },
   "resources": {
@@ -340,7 +345,9 @@
       "policy": "İptal politikası",
       "fee": "İptal ücreti (%) — sadece bilgi",
       "save": "Kaydet",
-      "saved": "Kaydedildi."
+      "saved": "Kaydedildi.",
+      "addRange": "Aralık ekle",
+      "removeRange": "Aralığı kaldır"
     },
     "categories": {
       "title": "Katılımcı türleri",
@@ -371,7 +378,8 @@
       "add": "Kaynak ekle",
       "remove": "Kaldır",
       "save": "Kaynakları kaydet",
-      "noPools": "Önce Kaynaklar sayfasından bir havuz oluşturun."
+      "noPools": "Önce Kaynaklar sayfasından bir havuz oluşturun.",
+      "archivedPool": "arşivlendi, kaldırın"
     },
     "readiness": {
       "title": "Satışa açmak için eksikler",
@@ -417,6 +425,8 @@
       "STRUCTURE_LOCKED": "Satış modu ve birim yalnızca taslak aktivitede değiştirilebilir.",
       "CATEGORIES_NOT_USED": "Bu aktivite araç adediyle satılıyor; katılımcı türü kullanmaz.",
       "POOL_IN_USE": "Bu havuz satıştaki bir aktivitede kullanılıyor.",
+      "POOL_ARCHIVED": "Arşivlenmiş bir kaynak havuzu kullanılamaz. O satırı kaldırın veya başka bir havuz seçin.",
+      "MIN_ABOVE_MAX": "En az kişi sayısı, rezervasyon başına en çok kişi sayısından büyük olamaz.",
       "validation": "Lütfen alanları kontrol edin.",
       "forbidden": "Bu işlem için yetkiniz yok.",
       "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
