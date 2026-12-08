@@ -434,3 +434,11 @@ See PROJECT_STATE.md → Pending decisions (Q-01…Q-18, TD-004/009/012/014/020/
 
 ### Next Action
 Owner: review docs and answer open questions. Agent (after approval): update docs with answers → commit Phase 0 (`docs: add phase 0 architecture and agent documentation [SPR-000-T012]`) → push if approved → start SPR-001-T001.
+
+## Dev seed (test accounts)
+
+`pnpm db:seed` (development only, refuses `NODE_ENV=production`, not in the Docker image) creates/resets local test
+accounts whose password equals their email: `admin@aktiverno.test` (platform admin), `organizasyon@aktiverno.test`
+(owner, Kapadokya Balon (Test)), `personel@aktiverno.test` (reservationStaff, same provider), `atv@aktiverno.test`
+(owner, Ege ATV Safari (Test)), `acente@aktiverno.test` (owner, Gökhan Turizm (Test), agency). Idempotent.
+Verified: ran twice against local PostgreSQL; `verifyPassword` succeeds for every account.

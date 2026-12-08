@@ -120,6 +120,7 @@ pnpm db:migrate            # create/apply migrations in development (prisma migr
 pnpm dev                   # dev server on http://localhost:3000
 pnpm worker                # background worker (outbox events); run beside pnpm dev
 pnpm admin:create --email <e> --name "<n>"  # create a platform admin; prints a set-password link (ADR-0012)
+pnpm db:seed               # local test accounts (*@aktiverno.test, password = email); development only
 pnpm typecheck             # tsc --noEmit
 pnpm lint                  # ESLint (incl. raw-SQL safety rule)
 pnpm format:check          # Prettier
