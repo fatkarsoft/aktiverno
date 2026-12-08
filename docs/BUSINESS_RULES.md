@@ -1,0 +1,138 @@
+# Business Rules
+
+Rules are **[PROPOSED]** until the product owner approves them. Items needing an owner decision reference open questions (§9).
+Never implement around an open question by inventing a rule; implement the proposed default only after approval, behind configuration where noted.
+
+## 1. Tenancy
+
+- BR-TEN-01 Every business record belongs to exactly one owning organization (`organization_id`).
+- BR-TEN-02 A booking is visible to the operator organization and, if present, the partner organization that created it. No other organization sees it.
+- BR-TEN-03 Guest personal data on a booking is visible only to those two organizations (and platform admins under audited support access).
+- BR-TEN-04 The active organization comes from the server-side session; any `organizationId` in a request body/path is validated against it.
+
+## 2. Roles and Permissions (initial set)
+
+| Permission group | Owner | Manager | Reservation Staff | Sales Staff | Operations Staff |
+|---|---|---|---|---|---|
+| organization:update, billing:read | ✓ | – | – | – | – |
+| member:invite/update/remove | ✓ | ✓ | – | – | – |
+| partnership:manage | ✓ | ✓ | – | – | – |
+| activity/resource/schedule/pricing:manage | ✓ | ✓ | – | – | – |
+| availability:read | ✓ | ✓ | ✓ | ✓ | ✓ |
+| booking:create/update/cancel | ✓ | ✓ | ✓ | ✓ | – |
+| booking:read | ✓ | ✓ | ✓ | ✓ | ✓ |
+| booking:complete/no-show, resource:assign, resource-unavailability:manage | ✓ | ✓ | ✓ | – | ✓ |
+| report:read | ✓ | ✓ | – | own only | – |
+| audit:read | ✓ | ✓ | – | – | – |
+
+- BR-ROL-01 Roles are permission bundles; code checks permissions, never role names.
+- BR-ROL-02 Permissions only apply where the organization has the relevant capability (e.g. `activity:manage` requires `OPERATOR`).
+- BR-ROL-03 An organization always has at least one active Owner.
+- BR-ROL-04 "Sales Staff — own only": sees reports for bookings they created. [ASSUMPTION]
+- Platform Super Admin is a user-level flag, outside organization roles.
+
+## 3. Partnerships
+
+- BR-PRT-01 A partner can view availability and book only for operators with an `ACTIVE` partnership and only for activities the partnership allows.
+- BR-PRT-02 Partnership states: `INVITED → ACTIVE`, `INVITED → DECLINED`, `INVITED → EXPIRED`, `ACTIVE ↔ SUSPENDED`, `ACTIVE|SUSPENDED → TERMINATED` (terminal).
+- BR-PRT-03 Suspension/termination blocks new bookings and modifications by that partner. Existing future bookings remain valid; operator decides whether to cancel them. [PENDING Q-10]
+- BR-PRT-04 One partnership per (operator, partner) pair; re-partnering after termination creates a new record.
+- BR-PRT-05 An organization cannot partner with itself (own bookings are "direct bookings").
+
+## 4. Capacity Model
+
+Definitions:
+- **Resource pool**: quantity `Q` of interchangeable resources (e.g. 20 ATVs). Optionally made of identifiable **units**.
+- **Session**: a bookable occurrence of an activity with `start`, `end = start + duration`.
+- **Occupancy window** of a session: `[start − preparationTime, end + bufferTime)`. Resources are occupied during this whole window.
+- **Requirement**: how many pool resources a booking consumes, e.g. `per_participant × 1`, `per_booking × 1`, `ceil(participants / 2)`.
+- **Capacity weight** of a participant category (e.g. Adult 1, Child 1, Infant 0).
+
+Rules:
+- BR-CAP-01 For every pool and every instant `t`: `Σ allocations overlapping t ≤ Q − unavailable(t)`. This is the core invariant.
+- BR-CAP-02 Because pools are shared across activities and windows can overlap, availability is checked against all overlapping allocations of the pool, not only allocations of the same session.
+- BR-CAP-03 A session may also have its own participant cap (guide/vehicle limit); both the session cap and all pool constraints must hold.
+- BR-CAP-04 Capacity checks and allocation happen in one PostgreSQL transaction with pool-level locking (ADR-0004). Redis or realtime state is never consulted to accept a booking.
+- BR-CAP-05 Unit-level assignment (specific ATV) is optional and must not exceed pool allocation; a unit cannot be assigned to two overlapping bookings (DB exclusion constraint).
+- BR-CAP-06 Reducing capacity (pool quantity decrease, unavailability window, session cap decrease) that would violate BR-CAP-01 for existing active allocations is **rejected** with a conflict list. The operator must first move/cancel bookings or use an explicit "force" that marks affected bookings as `NEEDS_ATTENTION` (flag, not a state). [PENDING Q-09 — default: reject]
+- BR-CAP-07 Partner allotments (reserved sub-capacity) are not in the proposed MVP. [PENDING Q-03]
+
+## 5. Booking State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING: create (requiresConfirmation = true)
+    [*] --> CONFIRMED: create (auto-confirm)
+    PENDING --> CONFIRMED: operator confirms
+    PENDING --> CANCELLED: operator rejects / partner cancels / hold expires
+    CONFIRMED --> CANCELLED: cancel (policy)
+    CONFIRMED --> COMPLETED: after session start
+    CONFIRMED --> NO_SHOW: after session start
+    COMPLETED --> [*]
+    NO_SHOW --> [*]
+    CANCELLED --> [*]
+```
+
+- BR-BKG-01 Statuses: `PENDING`, `CONFIRMED`, `CANCELLED`, `COMPLETED`, `NO_SHOW`. `CANCELLED`, `COMPLETED`, `NO_SHOW` are terminal.
+- BR-BKG-02 Whether a booking starts `PENDING` or `CONFIRMED` is configured per activity (default: auto-confirm). [PENDING Q-01]
+- BR-BKG-03 `PENDING` bookings **hold capacity**. If not confirmed within the hold period (default 24 h, or before cut-off, whichever is earlier) they become `CANCELLED` with reason `EXPIRED`. [PENDING Q-01]
+- BR-BKG-04 Only `PENDING` and `CONFIRMED` bookings hold capacity ("active allocations").
+- BR-BKG-05 `COMPLETED`/`NO_SHOW` only on or after the session start; by operator roles with `booking:complete`.
+- BR-BKG-06 Modification is allowed only for `PENDING`/`CONFIRMED` bookings before the cut-off. A modification is one transaction: release old allocation, allocate new; if the new allocation fails, nothing changes.
+- BR-BKG-07 Cancellation releases capacity immediately. Cancellation fees/penalties are recorded as data only (no payment processing in MVP). [PENDING Q-06]
+- BR-BKG-08 Partners may cancel/modify their own bookings until the partner cut-off; after that only the operator may. [PENDING Q-05]
+- BR-BKG-09 Every state change is recorded in booking history with actor and reason.
+- BR-BKG-10 Each create/modify/cancel request carries an `Idempotency-Key`; repeating the same key with the same payload returns the original result; same key with different payload → `422`.
+- BR-BKG-11 Bookings on a cancelled session: session cancellation requires the operator to choose to cancel all its active bookings (with reason) in the same operation. [PENDING Q-09]
+- BR-BKG-12 Optimistic concurrency on booking updates via a `version` field (`If-Match`/ETag) to avoid lost updates between two staff members.
+
+## 6. Pricing
+
+- BR-PRC-01 Prices are integers in minor units with an ISO 4217 currency.
+- BR-PRC-02 A booking stores a price snapshot; later price changes do not affect existing bookings.
+- BR-PRC-03 Price resolution order: partner-specific price list → activity base price list. [PENDING Q-04]
+- BR-PRC-04 Multi-currency: price list currency fixed per list; no FX conversion in MVP. [ASSUMPTION]
+
+## 7. Time
+
+- BR-TIM-01 Store all instants in UTC (`timestamptz`). Sessions are defined in the operator's IANA time zone; recurrence is expanded in that zone (DST-safe for international operators).
+- BR-TIM-02 Cut-off and hold expirations are evaluated on the server clock.
+
+## 8. Edge Cases to Cover (tests required)
+
+1. Two partners book the last 3 seats simultaneously → exactly one succeeds.
+2. 1h and 2h horse rides sharing one pool with overlapping windows.
+3. Buffer time makes back-to-back sessions conflict for the same resources.
+4. Maintenance window added on a pool with existing bookings (BR-CAP-06).
+5. Modify booking from session A to full session B → booking unchanged on A.
+6. Modify increasing participants on the same session when only part of the increase fits → rejected, unchanged.
+7. Retried request with same idempotency key after network timeout → no duplicate.
+8. Partnership suspended while partner has the booking form open → booking rejected server-side.
+9. Partner tries to read another partner's booking by ID → 404 (not 403, to avoid enumeration).
+10. Operator changes activity duration after bookings exist → existing sessions keep their snapshot times. [ASSUMPTION]
+11. Infant with capacity weight 0 and `per_participant` requirement → consumes no resource. [ASSUMPTION]
+12. Pending hold expiry running concurrently with confirmation → exactly one wins.
+13. Session in a DST transition day for a non-Turkey operator.
+
+## 9. Open Business Questions
+
+| ID | Question | Proposed default |
+|---|---|---|
+| Q-01 | Do partner bookings need operator approval (PENDING) or are they instantly confirmed? Do pending bookings hold capacity and for how long? | Configurable per activity; default auto-confirm; pending holds capacity for 24 h. |
+| Q-02 | Is capacity always "seat-based" per session, or do operators also sell resources by duration (e.g. rent ATV for 3 h, any start time)? | MVP: fixed sessions only. |
+| Q-03 | Do operators allocate fixed allotments/quotas per partner (common with agencies)? | Not in MVP; shared pool for all partners. |
+| Q-04 | How do partner prices work: net contract price per partner, discount %, or commission-based? Who sees which price? | Partner-specific price lists (net prices); partner sees only its own. |
+| Q-05 | Default cut-off times for partner booking / modification / cancellation? | Booking cut-off 1 h before start; cancellation cut-off 24 h, configurable per activity. |
+| Q-06 | Cancellation fees / no-show charges: just recorded, or enforced? | Record policy and fee amount only. |
+| Q-07 | Are custom roles per organization required in MVP? | No; predefined roles only. |
+| Q-08 | Are branches (multiple locations per operator) required in MVP? | Not in MVP; data model leaves room (`branch_id` nullable later). |
+| Q-09 | On capacity reduction or session cancellation with existing bookings: reject, or force with notification? | Reject by default; explicit bulk-cancel flow for session cancellation. |
+| Q-10 | When a partnership is suspended/terminated, what happens to existing future bookings? | Remain valid; operator decides. |
+| Q-11 | Can any organization self-enable OPERATOR/PARTNER, or does a platform admin approve? | Self-service, admin can suspend. |
+| Q-12 | Subscription plans: names, limits (users, activities, bookings), trial, billing provider? | Manual plan assignment by admin in MVP; no billing integration. |
+| Q-13 | May platform admins view tenant booking/guest data for support? | Only via audited "support access" with reason. |
+| Q-14 | How far in advance can sessions be booked (booking horizon)? | 365 days; sessions materialized 180 days ahead. |
+| Q-15 | What guest data must be collected (name, phone, nationality, passport, hotel room, age, weight for balloons)? | Lead guest name + phone required; rest optional/configurable per activity. |
+| Q-16 | Do partners pay operators through the platform? Any need for current-account (cari) tracking in MVP? | No payments; receivable report only. |
+| Q-17 | Pickup/transfer (hotel pickup times, vehicles) — part of MVP? | Pickup info as text field only. |
+| Q-18 | Which currencies must be supported at launch? | TRY, EUR, USD. |

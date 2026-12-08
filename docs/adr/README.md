@@ -1,0 +1,18 @@
+# Architecture Decision Records
+
+Format: `ADR-NNNN-short-title.md` with sections Status, Context, Decision, Alternatives, Consequences.
+Statuses: `Proposed` → `Accepted` | `Rejected`; an accepted ADR is changed only by a new ADR that marks it `Superseded by ADR-XXXX`.
+Never edit the decision of an accepted ADR silently.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](ADR-0001-modular-monolith-nextjs.md) | Single Next.js modular monolith | Proposed |
+| [0002](ADR-0002-module-boundaries.md) | Module boundaries; reservations as one consistency boundary | Proposed |
+| [0003](ADR-0003-shared-database-row-tenancy.md) | Shared database with row-level tenancy | Proposed |
+| [0004](ADR-0004-overbooking-prevention.md) | Overbooking prevention with pool row locks | Proposed |
+| [0005](ADR-0005-transactional-outbox.md) | Transactional outbox for integration events | Proposed |
+| [0006](ADR-0006-background-worker.md) | Background worker without a queue broker in MVP | Proposed |
+| [0007](ADR-0007-docker-compose-vps.md) | Docker Compose on a single Linux VPS | Proposed |
+| [0008](ADR-0008-better-auth-organizations.md) | Better Auth organization plugin + code-defined permissions | Proposed |
+| [0009](ADR-0009-git-branching.md) | Git branching: main + short-lived branches | Proposed |
+| [0010](ADR-0010-realtime-pubb.md) | Realtime notifications with Pubb | Proposed |

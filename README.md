@@ -1,0 +1,31 @@
+# Aktiverno
+
+> Powering every experience.
+
+Aktiverno is a multi-tenant B2B SaaS platform for tourism activity reservations, resource capacity management
+and operational management. It connects activity operators (ATV, horse riding, jeep safari, boat tours, hot air balloons,
+rafting and any configurable activity) with authorized sales partners such as travel agencies and hotels.
+
+## Status
+
+**Phase 0 — Product analysis and architecture foundation.** No application code yet.
+See [`docs/development/PROJECT_STATE.md`](docs/development/PROJECT_STATE.md).
+
+## Documentation
+
+| Area | Document |
+|---|---|
+| AI agent rules | [AGENTS.md](AGENTS.md) |
+| Product | [PRODUCT_REQUIREMENTS](docs/PRODUCT_REQUIREMENTS.md) · [FUNCTIONAL_REQUIREMENTS](docs/FUNCTIONAL_REQUIREMENTS.md) · [BUSINESS_RULES](docs/BUSINESS_RULES.md) |
+| Architecture | [ARCHITECTURE](docs/ARCHITECTURE.md) · [DATABASE_DESIGN](docs/DATABASE_DESIGN.md) · [API_CONTRACT](docs/API_CONTRACT.md) · [ADRs](docs/adr/README.md) |
+| Quality | [SECURITY](docs/SECURITY.md) · [TESTING_STRATEGY](docs/TESTING_STRATEGY.md) · [UI_GUIDELINES](docs/UI_GUIDELINES.md) · [DEPLOYMENT](docs/DEPLOYMENT.md) |
+| Delivery | [ROADMAP](docs/development/ROADMAP.md) · [TASKS](docs/development/TASKS.md) · [HANDOFF](docs/development/HANDOFF.md) · [TECHNOLOGY_DECISIONS](docs/development/TECHNOLOGY_DECISIONS.md) · [CHANGELOG](docs/development/CHANGELOG.md) |
+
+## Technology (approved)
+
+Next.js · TypeScript (proposed) · Better Auth · PostgreSQL · Prisma · Redis · Untitled UI React (free, MIT) · Tailwind CSS · Docker · REST/OpenAPI · Pubb (realtime).
+AI pull request review: Inkspect (self-hosted).
+
+## Getting started
+
+Development commands will be added in Sprint 1 (see `AGENTS.md` §13).

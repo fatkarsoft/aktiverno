@@ -1,0 +1,56 @@
+# UI Guidelines
+
+Status: **[PROPOSED]**. Visual identity (colors, logo, typography) is a proposal until the owner approves it.
+
+## 1. Design System
+
+- **Untitled UI React — open-source (free) components only**, MIT-licensed. Components are copied into the repo (`src/ui/`) via the
+  Untitled UI CLI, not installed as a package. Untitled UI PRO is not used or required.
+- Built on React Aria (accessibility) and Tailwind CSS v4 (semantic tokens such as `text-primary`, `bg-secondary`).
+- Do not mix other primary design systems (no MUI, shadcn, Chakra, Ant). Additional free libraries only when Untitled UI free cannot
+  cover a need (e.g. calendar/scheduler view — TD-015), recorded in TECHNOLOGY_DECISIONS.md.
+- Verify the license file of the Untitled UI version used in Sprint 1 and keep a copy in `src/ui/LICENSE`.
+
+## 2. Brand (proposal)
+
+| Item | Proposal | Status |
+|---|---|---|
+| Name / slogan | Aktiverno — "Powering every experience." | APPROVED |
+| Primary color | `#6941C6` (Untitled UI brand-600 purple) | PROPOSED |
+| Font | Inter (Untitled UI default), self-hosted via `next/font` | PROPOSED |
+| Logo | Not available | PENDING |
+
+Tokens are centralized in the Tailwind theme (`src/ui/theme.css`); components never use raw hex values.
+
+## 3. Principles
+
+- Mobile-first, responsive (operations staff use phones in the field; partners use desktop).
+- Role- and capability-aware navigation: menu items appear according to the active organization's capabilities and the user's permissions.
+- Organization switcher always visible in the app shell.
+- Every data view has **loading** (skeleton), **empty** (explanation + primary action) and **error** (message + retry) states.
+- Forms: inline validation, server errors mapped to fields via problem `errors[].pointer`, disabled submit while pending, idempotent submission.
+- Light and dark mode (system default, user override).
+- Turkish and English; never hardcode user-facing strings; format dates/times in the organization time zone with locale formatting.
+- Accessibility: WCAG 2.1 AA, keyboard navigation, focus states, sufficient contrast in both themes.
+- Show capacity as numbers and color + text (not color alone).
+
+## 4. Screen Inventory (MVP)
+
+| Screen | Audience | Notes |
+|---|---|---|
+| Sign in / sign up / verify email / reset password | All | |
+| Organization selection / create organization | All | after login if >1 membership |
+| Operator dashboard | Operator | today's sessions, occupancy, pending bookings, alerts |
+| Partner dashboard | Partner | upcoming bookings, quick booking |
+| Availability & booking creation | Operator, Partner | date picker → sessions with remaining seats → participants → guest → confirm |
+| Booking calendar | Operator, Partner | day/week view by activity; library TD-015 |
+| Booking list + detail + modify + cancel | Operator, Partner | filters: date, status, activity, partner |
+| Activities (list, editor incl. participant categories, requirements, policies) | Operator | |
+| Resources (pools, units, unavailability) | Operator | |
+| Schedules & sessions | Operator | recurring rules, exceptions, close/cancel sessions |
+| Pricing (price lists) | Operator | |
+| Partners / Operators (partnerships) | Both | invite, accept, allowed activities, price list |
+| Team (members, invitations, roles) | Both | |
+| Reports | Both | tables + simple charts, CSV export |
+| Settings (organization profile, locale, time zone, currency) | Both | |
+| Admin: organizations, users, subscriptions, audit log | Platform admin | |

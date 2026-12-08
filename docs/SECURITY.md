@@ -1,0 +1,88 @@
+# Security
+
+Status: **[PROPOSED]**. Baseline: OWASP ASVS 4.x Level 2 as a guideline, OWASP Top 10 and OWASP API Security Top 10.
+
+## 1. Authentication (Better Auth)
+
+- Email + password with email verification required before creating/joining an organization.
+- Password hashing: Better Auth default (scrypt); minimum length 10, breached-password check considered later.
+- Sessions: HTTP-only, `Secure`, `SameSite=Lax` cookies; session expiry and rotation per Better Auth config; "sign out all sessions".
+- Brute-force protection: Better Auth rate limiting + Redis-backed limiter on `/api/auth/*` (per IP and per email).
+- Email enumeration: sign-in/reset responses do not reveal whether an account exists.
+- 2FA (TOTP) — FUTURE, recommended for platform admins first.
+- Mobile (FUTURE, TD-006): Better Auth bearer/JWT plugin or Expo plugin; tokens stored in secure OS storage; short-lived access + refresh rotation.
+
+## 2. Authorization
+
+Order of checks for every protected use case (implemented once in an `authorize()` helper of the `organizations` contract):
+
+1. Authenticated identity (session valid, user not banned).
+2. Active organization present and membership `ACTIVE`; organization not `SUSPENDED`.
+3. Required capability (`OPERATOR`/`PARTNER`).
+4. Required permission (`resource:action`) from the member's role(s).
+5. Resource ownership: target belongs to the active organization **or** is visible through a relationship (partner's own booking).
+6. Active partnership for cross-organization actions (partner reading availability / booking).
+
+- Never trust client-supplied organization IDs, roles or permissions.
+- Platform admin actions are separate endpoints, require the user-level admin flag and are always audited.
+- Enumeration safety: invisible resources return 404.
+
+## 3. Tenant Isolation (multi-tenancy risks)
+
+| Risk | Mitigation |
+|---|---|
+| Missing `organization_id` filter in a query (IDOR) | Repository functions require `RequestContext`; Prisma extension asserts tenant filter in tests; tenant-isolation API test suite for every endpoint. |
+| Partner sees other partners' bookings or prices | Partner queries filter by `partner_organization_id = ctx.organizationId`; price lists resolved server-side; tests. |
+| Partner sees guest data of operator's direct bookings | Availability endpoints return counts only, never booking details. |
+| Cache key collision across tenants | All tenant keys include `organizationId`; no shared caching of user-specific responses. |
+| Realtime channel leakage | Tenant events only on Pubb `private-org-{id}` channels (public `notifications` carries platform announcements only, published by platform admins); `/api/realtime/auth` signs only after verifying session + membership of that org; payloads carry IDs only (no guest data, prices or capacity); `PUBB_APP_SECRET` server-only. |
+| Third-party processing (Pubb, Inkspect model provider) | Pubb receives only IDs/event names; Inkspect sends source code (not customer data) to the configured model provider — confirm provider/region (TD-031). |
+| Background job acting on wrong tenant | Jobs carry `organizationId` from the outbox row, re-read state with tenant filter. |
+| Admin overreach | Audited support access (Q-13). |
+| Logs leaking data | Structured logger with redaction (phone, email, names, tokens, cookies). |
+
+## 4. Input, Output and Web Security
+
+- Validation of all input with schemas; reject unknown fields; size limits on bodies and strings.
+- SQL injection: Prisma queries; raw SQL only via `Prisma.sql` parameter binding. `$queryRawUnsafe`/`$executeRawUnsafe` forbidden (lint rule).
+- XSS: React escaping; no `dangerouslySetInnerHTML` with user content; strict Content-Security-Policy (nonces for Next.js scripts).
+- CSRF: Better Auth origin checks for auth routes; cookie `SameSite=Lax`; state-changing `/api/v1` requests from browsers must pass an Origin/`Sec-Fetch-Site` check; Server Actions rely on Next.js built-in origin check.
+- Security headers: HSTS, CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`.
+- CORS: same-origin only in MVP.
+- File uploads: none in MVP (logos later with type/size checks and object storage).
+- Rate limiting (Redis): auth endpoints strict; booking writes per user/org; general API per IP. If Redis is down: auth endpoints fail closed with an in-memory fallback limiter, other endpoints fail open with logging.
+
+## 5. Secrets and Configuration
+
+- Secrets only via environment variables / Docker secrets; `.env` files never committed; `.env.example` documents variables without values.
+- Separate secrets per environment; `BETTER_AUTH_SECRET` ≥ 32 bytes random.
+- Database role for the app has no superuser rights; separate migration role (TD-013).
+- Dependency scanning: GitHub Dependabot + `pnpm audit` in CI; lockfile committed; pin Docker base images by digest in production.
+
+## 6. Audit Logging
+
+Audited: sign-in failures (aggregated), membership/role changes, partnership changes, capacity/resource changes, booking create/modify/cancel/state changes,
+price changes, platform admin actions, support access. Fields: see DATABASE_DESIGN.md `audit_log`. Retention: 2 years [PENDING legal confirmation].
+
+## 7. Privacy — KVKK and GDPR
+
+Personal data processed: employee users (name, email, phone), guests (name, phone, optionally email, nationality, age, passport for some activities, hotel/room).
+
+| Topic | Proposal | Status |
+|---|---|---|
+| Roles | Operator and partner organizations are data controllers for guest data; Aktiverno acts as data processor. | PENDING legal review |
+| Data minimization | Only lead guest name + phone required; other fields configurable per activity and optional. | PROPOSED |
+| Special categories | Health data (e.g. weight, medical conditions for balloon/rafting) **not collected** in MVP. | PROPOSED |
+| Retention | Guest personal data anonymized N months after the activity date (N configurable, default 24). | PENDING Q / legal |
+| Data subject rights | Export and anonymization of a guest's data on operator request; user account deletion. | PROPOSED |
+| Hosting / transfer | KVKK cross-border transfer rules: production data hosting location must be decided (Turkey vs EU). | PENDING TD-014 |
+| VERBİS | Aktiverno's own registration obligation to be assessed by legal counsel. | PENDING |
+| Agreements | DPA (veri işleme sözleşmesi) between Aktiverno and customer organizations; privacy notice (aydınlatma metni); cookie consent (only essential cookies in MVP). | PENDING |
+| Breach notification | Incident procedure: KVKK board notification within 72 hours. | PROPOSED |
+
+## 8. Open Security Questions
+
+- Hosting location and provider (KVKK transfer) — TD-014.
+- Legal retention periods for booking/financial records (Turkish Commercial Code / tax law may require years of retention for financial data).
+- Whether platform admins may impersonate users for support (recommended: no impersonation, read-only audited access).
+- Penetration test before production launch (recommended).
