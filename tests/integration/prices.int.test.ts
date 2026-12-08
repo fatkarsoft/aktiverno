@@ -107,6 +107,14 @@ describe('prices', () => {
     expect(
       (await put(op.jar, id, [{ categoryCode: 'ADULT', validFrom: null, validTo: null, amountMinor: -1 }])).status,
     ).toBe(422);
+    for (const bad of ['2027-02-30', '2027-13-01', '2027-2-01']) {
+      const impossible = await put(op.jar, id, [
+        { categoryCode: 'ADULT', validFrom: null, validTo: null, amountMinor: 1 },
+        { categoryCode: 'ADULT', validFrom: '2027-02-01', validTo: bad, amountMinor: 2 },
+      ]);
+      expect(impossible.status).toBe(422);
+      expect((await impossible.json()).errors[0].pointer).toBe('/prices/1/validTo');
+    }
     expect(await db().activityPrice.count({ where: { activityId: id } })).toBe(0);
   });
 

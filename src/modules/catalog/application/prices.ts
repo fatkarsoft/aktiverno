@@ -14,7 +14,12 @@ import { missingDefaults, priceIssues, resolvePrice, type PriceRow } from '../do
  * now (owner decision 2026-12-08). Replaced as a whole, under the activity row lock, and audited.
  */
 
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** A real calendar day `YYYY-MM-DD` (2027-02-30 is rejected, not rolled over to March). */
+const date = z.string().refine((value) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}, 'Expected a calendar date YYYY-MM-DD');
 export const pricesSchema = z
   .object({
     prices: z

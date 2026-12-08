@@ -46,7 +46,7 @@ export function PricesForm({
   const t = useTranslations('activities.prices');
   const action = useActivityAction();
   const [saved, setSaved] = useState(false);
-  const [invalid, setInvalid] = useState(false);
+  const [invalid, setInvalid] = useState<'amount' | 'dates' | null>(null);
   // Columns: one per participant category, or a single per-resource price ('' key ↔ null code).
   const columns =
     activity.bookingUnit === 'RESOURCE'
@@ -80,7 +80,7 @@ export function PricesForm({
   });
   const touched = () => {
     setSaved(false);
-    setInvalid(false);
+    setInvalid(null);
     action.clearError();
   };
 
@@ -94,12 +94,17 @@ export function PricesForm({
       return true;
     };
     let ok = columns.every((c) => push(c.key, defaults[c.key] ?? '', null, null));
-    for (const period of periods)
+    for (const period of periods.filter((p) => columns.some((c) => (p.amounts[c.key] ?? '').trim() !== '')))
       ok =
         columns.every((c) =>
           push(c.key, period.amounts[c.key] ?? '', period.validFrom || null, period.validTo || null),
         ) && ok;
-    if (!ok) return setInvalid(true);
+    if (!ok) return setInvalid('amount');
+    // A season with amounts needs both dates; otherwise it would be saved as a year-round default.
+    const undated = periods.some(
+      (p) => (!p.validFrom || !p.validTo) && columns.some((c) => (p.amounts[c.key] ?? '').trim() !== ''),
+    );
+    if (undated) return setInvalid('dates');
     setSaved(false);
     if (await action.run(() => apiRequest(`${url}/prices`, { method: 'PUT', body: { prices: rows }, headers })))
       setSaved(true);
@@ -196,7 +201,7 @@ export function PricesForm({
           );
         })}
       </div>
-      {invalid && <FormAlert>{t('invalidAmount')}</FormAlert>}
+      {invalid && <FormAlert>{t(invalid === 'amount' ? 'invalidAmount' : 'seasonDatesMissing')}</FormAlert>}
       {action.error && <FormAlert>{action.error}</FormAlert>}
       {saved && <FormAlert tone="info">{t('saved')}</FormAlert>}
       {canManage && (
