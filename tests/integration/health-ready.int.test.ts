@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { resetServerEnvForTests } from '@/config/env';
 import { db, inTransaction } from '@/infrastructure/database/client';
+import { stubServerEnv } from './auth-helpers';
 
 /** Readiness endpoint and Prisma client against the real test database (SPR-001-T004/T006). */
 describe('GET /api/health/ready', () => {
   beforeAll(() => {
-    vi.stubEnv('DATABASE_URL', inject('databaseUrl'));
+    stubServerEnv(inject('databaseUrl'));
     vi.stubEnv('REDIS_URL', '');
     resetServerEnvForTests();
   });

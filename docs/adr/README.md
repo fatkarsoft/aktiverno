@@ -13,6 +13,6 @@ Never edit the decision of an accepted ADR silently.
 | [0005](ADR-0005-transactional-outbox.md) | Transactional outbox for integration events | Proposed |
 | [0006](ADR-0006-background-worker.md) | Background worker without a queue broker in MVP | Proposed |
 | [0007](ADR-0007-docker-compose-vps.md) | Docker Compose on a single Linux VPS | Proposed |
-| [0008](ADR-0008-better-auth-organizations.md) | Better Auth organization plugin + code-defined permissions | Proposed |
+| [0008](ADR-0008-better-auth-organizations.md) | Better Auth organization plugin + code-defined permissions | Proposed (spike validated) |
 | [0009](ADR-0009-git-branching.md) | Git branching: main + short-lived branches | Proposed |
 | [0010](ADR-0010-realtime-pubb.md) | Realtime notifications with Pubb | Proposed |

@@ -4,13 +4,13 @@ _Last updated: 2026-12-08 (Sprint 1) by Claude Code (Opus 5.5)_
 
 | Item | Value |
 |---|---|
-| Current phase | Sprint 1 — Engineering foundation |
-| Current sprint | S1 |
-| Current task | Sprint 1 closed (PR #3). Next: Sprint 2 (identity) |
-| Branch | `main` at `101d247` (PR #2 merged) |
+| Current phase | Sprint 2 — Identity |
+| Current sprint | S2 |
+| Current task | SPR-002 PR A (auth backend) in review; next T004 (rate limiting), then UI (T005/T006) |
+| Branch | `feature/SPR-002-auth` |
 
 ## Implemented features
-Engineering foundation only (no business features): Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
+Identity backend (Better Auth email/password, verification, reset, `/api/v1/me`). Engineering foundation: Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
 
 ## Incomplete / next
 - Sprint 2 (identity) not started — requires approval.
