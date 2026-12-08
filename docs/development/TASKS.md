@@ -80,7 +80,7 @@ T003–T010 move to DONE when the owner approves Phase 0 (T011).
 - Acceptance: document validates against OpenAPI 3.1 schema in a test.
 
 ### SPR-001-T011 — Inkspect AI pull request review
-- P1 · Depends: TD-031 owner inputs, first push approval · IN_PROGRESS (installed and connected 2026-12-08; test PR review pending)
+- P1 · Depends: TD-031 owner inputs, first push approval · DONE (2026-12-08; local review succeeded on PR #1 at `7e3282e`)
 - Description: Run Inkspect locally with Docker Desktop following its installation guide, exposed via a tunnel for the public HTTPS origin and GitHub webhook (TD-031); create and install the GitHub App on
   `fatkarsoft/aktiverno`; configure webhook, models and budget; add repository review guidance (point it at `AGENTS.md` rules: tenant isolation,
   raw SQL safety, capacity locking, module boundaries) if Inkspect supports repository-level instructions.
