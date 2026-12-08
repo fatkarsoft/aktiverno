@@ -11,7 +11,8 @@ import { db } from '@/infrastructure/database/client';
 import { passwordResetEmail, verificationEmail } from '@/infrastructure/email/auth-emails';
 import { mailer, type EmailMessage, type Mailer } from '@/infrastructure/email/mailer';
 import { logger } from '@/infrastructure/logging/logger';
-import { resolveLocale } from '@/shared/request-context';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/shared/password-policy';
+import { localeFromHeaders, resolveLocale } from '@/shared/request-context';
 import { uuidv7 } from '@/shared/ids';
 
 /**
@@ -23,8 +24,7 @@ import { uuidv7 } from '@/shared/ids';
  * - Rate limits per client IP and per email address (SPR-002-T004), stored in Redis with an in-process fallback.
  * Organizations, roles and permissions are added in Sprint 3.
  */
-export const PASSWORD_MIN_LENGTH = 10;
-export const PASSWORD_MAX_LENGTH = 128;
+export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/shared/password-policy';
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 /** Per-IP limits by auth endpoint (window in seconds). Other auth endpoints: 100 requests / 60 s. */
@@ -58,7 +58,7 @@ export type AuthDependencies = {
 };
 
 export function createAuth(deps: AuthDependencies) {
-  const localeOf = (request?: Request) => resolveLocale(request?.headers.get('accept-language'));
+  const localeOf = (request?: Request) => (request ? localeFromHeaders(request.headers) : resolveLocale(null));
   // Not awaited: response time must not reveal whether an account exists, and an SMTP outage must not
   // break sign-up (the user can request a new link). Failures are logged without the recipient address.
   const sendInBackground = (kind: string, message: EmailMessage) => {

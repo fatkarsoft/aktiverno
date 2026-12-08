@@ -16,6 +16,27 @@ export type RequestContext = Readonly<{
   locale: Locale;
 }>;
 
+/** Cookie holding the user's chosen UI language (set by the language switcher; next-intl's default name). */
+export const LOCALE_COOKIE = 'NEXT_LOCALE';
+
+export const isLocale = (value: unknown): value is Locale =>
+  typeof value === 'string' && (SUPPORTED_LOCALES as readonly string[]).includes(value);
+
+/** Read one cookie value from a `Cookie` header. */
+function cookieValue(cookieHeader: string | null | undefined, name: string): string | undefined {
+  for (const part of cookieHeader?.split(';') ?? []) {
+    const [key, ...rest] = part.trim().split('=');
+    if (key === name) return decodeURIComponent(rest.join('='));
+  }
+  return undefined;
+}
+
+/** The request's language: the chosen-language cookie if valid, otherwise `Accept-Language`, otherwise Turkish. */
+export function localeFromHeaders(headers: Headers): Locale {
+  const chosen = cookieValue(headers.get('cookie'), LOCALE_COOKIE);
+  return isLocale(chosen) ? chosen : resolveLocale(headers.get('accept-language'));
+}
+
 /** Pick the first supported language from an `Accept-Language` header. */
 export function resolveLocale(acceptLanguage: string | null | undefined): Locale {
   if (!acceptLanguage) return DEFAULT_LOCALE;

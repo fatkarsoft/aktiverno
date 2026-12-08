@@ -1,0 +1,94 @@
+{
+  "common": {
+    "appName": "Aktiverno",
+    "tagline": "Her deneyimin gücü.",
+    "language": "Dil",
+    "languages": { "tr": "Türkçe", "en": "English" },
+    "theme": { "toggle": "Temayı değiştir", "light": "Açık tema", "dark": "Koyu tema" },
+    "signOut": "Çıkış yap"
+  },
+  "auth": {
+    "email": "E-posta",
+    "emailPlaceholder": "ornek@sirket.com",
+    "password": "Şifre",
+    "passwordPlaceholder": "••••••••••",
+    "passwordHint": "En az {min} karakter.",
+    "signIn": {
+      "title": "Hesabınıza giriş yapın",
+      "subtitle": "Tekrar hoş geldiniz! Lütfen bilgilerinizi girin.",
+      "forgot": "Şifremi unuttum",
+      "submit": "Giriş yap",
+      "noAccount": "Hesabınız yok mu?",
+      "signUpLink": "Kayıt olun"
+    },
+    "signUp": {
+      "title": "Hesap oluşturun",
+      "subtitle": "Aktiverno'yu kullanmaya başlamak için kayıt olun.",
+      "name": "Ad soyad",
+      "namePlaceholder": "Adınız ve soyadınız",
+      "submit": "Hesap oluştur",
+      "haveAccount": "Zaten hesabınız var mı?",
+      "signInLink": "Giriş yapın"
+    },
+    "checkEmail": {
+      "title": "E-postanızı kontrol edin",
+      "body": "{email} adresine bir doğrulama bağlantısı gönderdik. Hesabınızı etkinleştirmek için bağlantıya tıklayın.",
+      "resend": "E-postayı tekrar gönder",
+      "resent": "Doğrulama e-postası tekrar gönderildi.",
+      "back": "Girişe dön"
+    },
+    "notVerified": {
+      "message": "E-posta adresiniz henüz doğrulanmadı. Gelen kutunuzu kontrol edin.",
+      "resend": "Doğrulama e-postasını tekrar gönder"
+    },
+    "forgot": {
+      "title": "Şifrenizi mi unuttunuz?",
+      "subtitle": "Endişelenmeyin, size sıfırlama bağlantısı göndereceğiz.",
+      "submit": "Sıfırlama bağlantısı gönder",
+      "sentTitle": "E-postanızı kontrol edin",
+      "sentBody": "{email} adresi kayıtlıysa şifre sıfırlama bağlantısı gönderdik. Bağlantı 1 saat geçerlidir.",
+      "back": "Girişe dön"
+    },
+    "reset": {
+      "title": "Yeni şifre belirleyin",
+      "subtitle": "Yeni şifreniz öncekilerden farklı olmalıdır.",
+      "newPassword": "Yeni şifre",
+      "confirmPassword": "Yeni şifre (tekrar)",
+      "mismatch": "Şifreler eşleşmiyor.",
+      "submit": "Şifreyi sıfırla",
+      "doneTitle": "Şifreniz sıfırlandı",
+      "doneBody": "Güvenliğiniz için tüm oturumlarınız kapatıldı. Yeni şifrenizle giriş yapabilirsiniz.",
+      "invalidTitle": "Bağlantı geçersiz",
+      "invalidBody": "Bu sıfırlama bağlantısının süresi dolmuş veya daha önce kullanılmış.",
+      "requestNew": "Yeni bağlantı iste",
+      "continue": "Giriş yap"
+    },
+    "verify": {
+      "doneTitle": "E-posta adresiniz doğrulandı",
+      "doneBody": "Hesabınız etkinleştirildi.",
+      "continue": "Devam et",
+      "invalidTitle": "Doğrulama bağlantısı geçersiz",
+      "invalidBody": "Bağlantının süresi dolmuş veya daha önce kullanılmış. Giriş yapmayı deneyin; gerekirse yeni bir doğrulama e-postası isteyebilirsiniz.",
+      "back": "Girişe dön"
+    },
+    "errors": {
+      "invalidCredentials": "E-posta veya şifre hatalı.",
+      "rateLimited": "Çok fazla deneme yapıldı. Lütfen {seconds} saniye sonra tekrar deneyin.",
+      "passwordTooShort": "Şifre en az {min} karakter olmalıdır.",
+      "passwordTooLong": "Şifre en fazla {max} karakter olabilir.",
+      "invalidEmail": "Geçerli bir e-posta adresi girin.",
+      "required": "Bu alan zorunludur.",
+      "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+    }
+  },
+  "app": {
+    "nav": { "home": "Ana sayfa" },
+    "userMenu": "Hesap menüsü",
+    "home": {
+      "title": "Hoş geldiniz, {name}",
+      "subtitle": "Aktiverno çalışma alanınız hazırlanıyor.",
+      "emptyTitle": "Henüz bir organizasyonunuz yok",
+      "emptyBody": "Operatör veya acente organizasyonu oluşturma bir sonraki adımda eklenecek."
+    }
+  }
+}

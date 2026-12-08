@@ -1,6 +1,6 @@
 import { auth } from '@/infrastructure/authentication/auth';
 import { AppError } from '@/shared/errors';
-import { resolveLocale, type RequestContext } from '@/shared/request-context';
+import { localeFromHeaders, type RequestContext } from '@/shared/request-context';
 import { requestIdFrom } from '@/shared/request-id';
 
 /** The signed-in user as exposed to other modules and the API (no credentials, no session token). */
@@ -42,7 +42,7 @@ export async function authenticate(
   return {
     // Prefer the ID already resolved by the route wrapper so the whole request shares one ID.
     requestId: options.requestId ?? requestIdFrom(request.headers),
-    locale: resolveLocale(request.headers.get('accept-language')),
+    locale: localeFromHeaders(request.headers),
     user,
   };
 }

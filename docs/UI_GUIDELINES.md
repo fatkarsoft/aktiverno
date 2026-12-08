@@ -4,12 +4,12 @@ Status: **[PROPOSED]**. Visual identity (colors, logo, typography) is a proposal
 
 ## 1. Design System
 
-- **Untitled UI React — open-source (free) components only**, MIT-licensed. Components are copied into the repo (`src/ui/`) via the
-  Untitled UI CLI, not installed as a package. Untitled UI PRO is not used or required.
+- **Untitled UI React — open-source (free) components only**, MIT-licensed. Components are copied into the repo (`src/ui/components/`) from the
+  Untitled UI repository (pinned commit in TECHNOLOGY_DECISIONS.md), not installed as a package; add more the same way (or via the CLI). Untitled UI PRO is not used or required.
 - Built on React Aria (accessibility) and Tailwind CSS v4 (semantic tokens such as `text-primary`, `bg-secondary`).
 - Do not mix other primary design systems (no MUI, shadcn, Chakra, Ant). Additional free libraries only when Untitled UI free cannot
   cover a need (e.g. calendar/scheduler view — TD-015), recorded in TECHNOLOGY_DECISIONS.md.
-- Verify the license file of the Untitled UI version used in Sprint 1 and keep a copy in `src/ui/LICENSE`.
+- The MIT license of the copied version is kept in `src/ui/LICENSE-untitledui.txt`.
 
 ## 2. Brand (proposal)
 
@@ -17,10 +17,10 @@ Status: **[PROPOSED]**. Visual identity (colors, logo, typography) is a proposal
 |---|---|---|
 | Name / slogan | Aktiverno — "Powering every experience." | APPROVED |
 | Primary color | `#6941C6` (Untitled UI brand-600 purple) | PROPOSED |
-| Font | Inter (Untitled UI default), self-hosted via `next/font` | PROPOSED |
+| Font | Inter (Untitled UI default), self-hosted via `@fontsource-variable/inter` (no request to Google Fonts) | ADOPTED |
 | Logo | Not available | PENDING |
 
-Tokens are centralized in the Tailwind theme (`src/ui/theme.css`); components never use raw hex values.
+Tokens are centralized in the Tailwind theme (`src/ui/styles/theme.css`); components never use raw hex values.
 
 ## 3. Principles
 
@@ -54,3 +54,12 @@ Tokens are centralized in the Tailwind theme (`src/ui/theme.css`); components ne
 | Reports | Both | tables + simple charts, CSV export |
 | Settings (organization profile, locale, time zone, currency) | Both | |
 | Admin: organizations, users, subscriptions, audit log | Platform admin | |
+
+## Implementation notes (Sprint 2)
+
+- Language: no locale in URLs; the switcher sets the `NEXT_LOCALE` cookie (TD-012). All UI text comes from `src/i18n/messages/{tr,en}.json`
+  (same keys and ICU placeholders, enforced by `src/i18n/messages.test.ts`).
+- Theme: light/dark via next-themes on the `<html>` class (`light-mode` / `dark-mode`, Untitled UI's dark variant); default = system.
+- Links and menus use React Aria components; `src/ui/providers.tsx` wires React Aria navigation to the Next.js router.
+- Screen code lives in `src/features/<area>/`; `src/app/**/page.tsx` stays thin.
+
