@@ -25,14 +25,19 @@ export function pingRedis(redisUrl: string, timeoutMs = 1000): Promise<RedisPing
     let buffer = '';
     let settled = false;
     const socket = connect({ host: url.hostname, port: Number(url.port || 6379) });
+    // Wall-clock bound: settles even if the peer stalls or the socket timeout no longer applies.
+    const deadline = setTimeout(() => finish('down'), timeoutMs);
     const finish = (result: RedisPingResult) => {
       if (settled) return;
       settled = true;
+      clearTimeout(deadline);
       socket.destroy();
       resolve(result);
     };
-    socket.setTimeout(timeoutMs, () => finish('down'));
     socket.on('error', () => finish('down'));
+    // A peer that closes the connection without replying PONG is down (no 'error' event is emitted).
+    socket.on('end', () => finish('down'));
+    socket.on('close', () => finish('down'));
     socket.on('connect', () => socket.write(commands.join('')));
     socket.on('data', (chunk) => {
       buffer += chunk.toString('utf8');

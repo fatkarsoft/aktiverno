@@ -4,7 +4,8 @@ import { z } from 'zod';
 export const MAX_PAGE_LIMIT = 100;
 export const DEFAULT_PAGE_LIMIT = 50;
 
-export const pageQuerySchema = z.object({
+// Unknown query keys are rejected (docs/API_CONTRACT.md §1), so `?limti=10` is an error, not the default limit.
+export const pageQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(MAX_PAGE_LIMIT).default(DEFAULT_PAGE_LIMIT),
   cursor: z.string().min(1).max(512).optional(),
 });

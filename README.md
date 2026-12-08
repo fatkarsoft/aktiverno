@@ -32,7 +32,7 @@ Requires Node.js 22.12+ (or 24 LTS), Docker Desktop and pnpm via Corepack.
 
 ```sh
 corepack enable
-cp .env.example .env.local        # PowerShell: Copy-Item .env.example .env.local
+cp .env.example .env              # PowerShell: Copy-Item .env.example .env — then set POSTGRES_PASSWORD and the URLs
 docker compose up -d              # PostgreSQL, Redis, Mailpit on 127.0.0.1
 pnpm install
 pnpm db:generate

@@ -48,6 +48,12 @@ describe('fromZodError', () => {
     expect(error.errors[0]).toMatchObject({ pointer: '/participants/0/quantity', code: 'TOO_SMALL' });
   });
 
+  it('uses the empty pointer for errors about the whole request', () => {
+    const result = z.object({ name: z.string() }).safeParse(null);
+    if (result.success) throw new Error('expected failure');
+    expect(fromZodError(result.error).errors[0]?.pointer).toBe('');
+  });
+
   it('escapes JSON Pointer special characters', () => {
     const result = z.object({ 'a/b~c': z.string() }).safeParse({});
     if (result.success) throw new Error('expected failure');
@@ -56,11 +62,22 @@ describe('fromZodError', () => {
 });
 
 describe('problemResponse', () => {
-  it('uses the problem content type and status', async () => {
-    const response = problemResponse(toProblem(new AppError('RATE_LIMITED', 'Slow down.')), { 'retry-after': '5' });
+  const problem = toProblem(new AppError('RATE_LIMITED', 'Slow down.'));
+
+  it.each([
+    ['a record', { 'retry-after': '5' }],
+    ['a Headers instance', new Headers({ 'retry-after': '5' })],
+    ['an array of pairs', [['retry-after', '5']] as [string, string][]],
+  ])('keeps headers passed as %s and sets the problem content type', async (_kind, headers) => {
+    const response = problemResponse(problem, headers);
     expect(response.status).toBe(429);
     expect(response.headers.get('content-type')).toBe(PROBLEM_CONTENT_TYPE);
     expect(response.headers.get('retry-after')).toBe('5');
     expect(await response.json()).toMatchObject({ code: 'RATE_LIMITED' });
+  });
+
+  it('always uses the problem content type', () => {
+    const response = problemResponse(problem, { 'content-type': 'text/html' });
+    expect(response.headers.get('content-type')).toBe(PROBLEM_CONTENT_TYPE);
   });
 });

@@ -64,7 +64,8 @@ export function toProblem(error: unknown, context: { instance?: string; requestI
 /** Map a Zod validation failure to field errors with JSON Pointers. */
 export function fromZodError(error: z.ZodError, message = 'The request is invalid.'): AppError {
   const errors: FieldError[] = error.issues.map((issue) => ({
-    pointer: '/' + issue.path.map((part) => String(part).replaceAll('~', '~0').replaceAll('/', '~1')).join('/'),
+    // RFC 6901: the empty string points at the whole document (e.g. `null` sent for an object).
+    pointer: issue.path.map((part) => '/' + String(part).replaceAll('~', '~0').replaceAll('/', '~1')).join(''),
     code: issue.code.toUpperCase(),
     message: issue.message,
   }));
@@ -72,9 +73,9 @@ export function fromZodError(error: z.ZodError, message = 'The request is invali
 }
 
 /** Build a Web `Response` for a problem (used by Route Handlers). */
-export function problemResponse(problem: Problem, headers: HeadersInit = {}): Response {
-  return new Response(JSON.stringify(problem), {
-    status: problem.status,
-    headers: { 'content-type': PROBLEM_CONTENT_TYPE, ...headers },
-  });
+export function problemResponse(problem: Problem, init: HeadersInit = {}): Response {
+  // Normalize every HeadersInit form (record, Headers instance, [name, value] pairs).
+  const headers = new Headers(init);
+  headers.set('content-type', PROBLEM_CONTENT_TYPE);
+  return new Response(JSON.stringify(problem), { status: problem.status, headers });
 }

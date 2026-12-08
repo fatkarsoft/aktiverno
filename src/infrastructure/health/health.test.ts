@@ -18,6 +18,14 @@ describe('checkReadiness', () => {
     expect(readinessHttpStatus(report)).toBe(200);
   });
 
+  it('bounds probes that never settle', async () => {
+    const never = () => new Promise<never>(() => {});
+    const started = Date.now();
+    const report = await checkReadiness({ database: never, redis: never }, 50);
+    expect(report).toEqual({ status: 'not_ready', checks: { database: 'down', redis: 'down' } });
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it('is not ready (503) when the database probe fails or throws', async () => {
     const report = await checkReadiness({
       database: async () => {

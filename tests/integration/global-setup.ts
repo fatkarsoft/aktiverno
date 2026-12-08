@@ -7,11 +7,10 @@ import type { TestProject } from 'vitest/node';
 /**
  * Integration tests run against a real PostgreSQL server (docs/TESTING_STRATEGY.md §2).
  *
- * TEST_DATABASE_URL points at a dedicated test database (default: the local Docker Compose server,
- * database `aktiverno_test`). Its name must end in `_test`; it is dropped and recreated for every run,
- * then all migrations in prisma/migrations are applied in order. The URL is passed to tests via `inject`.
+ * TEST_DATABASE_URL (from `.env` or the CI environment) points at a dedicated test database.
+ * Its name must end in `_test`; it is dropped and recreated for every run, then all migrations in
+ * prisma/migrations are applied in order. The URL is passed to tests via `inject`.
  */
-const DEFAULT_URL = 'postgresql://aktiverno:aktiverno@127.0.0.1:5432/aktiverno_test';
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -24,7 +23,8 @@ export default async function setup(project: TestProject) {
   for (const file of ['.env.local', '.env']) {
     if (existsSync(file)) process.loadEnvFile(file);
   }
-  const databaseUrl = process.env.TEST_DATABASE_URL ?? DEFAULT_URL;
+  const databaseUrl = process.env.TEST_DATABASE_URL;
+  if (!databaseUrl) throw new Error('TEST_DATABASE_URL is not set (see .env.example).');
   const url = new URL(databaseUrl);
   const database = decodeURIComponent(url.pathname.slice(1));
   if (!/^[a-z0-9_]+_test$/.test(database)) {

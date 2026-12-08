@@ -42,6 +42,24 @@ describe('pingRedis', () => {
     expect(await pingRedis(`redis://127.0.0.1:${port}`, 300)).toBe('down');
   });
 
+  it('reports down promptly when the peer closes without replying', async () => {
+    const server = createServer((socket) => socket.on('data', () => socket.end()));
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const started = Date.now();
+    expect(await pingRedis(`redis://127.0.0.1:${(server.address() as AddressInfo).port}`, 5000)).toBe('down');
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it('reports down within the deadline when the peer never replies', async () => {
+    const server = createServer(() => {});
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const started = Date.now();
+    expect(await pingRedis(`redis://127.0.0.1:${(server.address() as AddressInfo).port}`, 200)).toBe('down');
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it('reports TLS URLs as unsupported', async () => {
     expect(await pingRedis('rediss://example.com:6380')).toBe('unsupported');
   });

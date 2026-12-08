@@ -21,15 +21,16 @@ jobs:
         image: postgres:17-alpine
         env:
           POSTGRES_USER: aktiverno
-          POSTGRES_PASSWORD: aktiverno
+          # Ephemeral per-run password for the throwaway CI database (no committed credential).
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
           POSTGRES_DB: aktiverno
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U aktiverno -d aktiverno"
           --health-interval 5s --health-timeout 3s --health-retries 20
     env:
-      DATABASE_URL: postgresql://aktiverno:aktiverno@127.0.0.1:5432/aktiverno
-      TEST_DATABASE_URL: postgresql://aktiverno:aktiverno@127.0.0.1:5432/aktiverno_test
+      DATABASE_URL: postgresql://aktiverno:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/aktiverno
+      TEST_DATABASE_URL: postgresql://aktiverno:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/aktiverno_test
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v7

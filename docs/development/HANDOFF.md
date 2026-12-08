@@ -35,7 +35,7 @@ Migration `20261208000000_baseline`: `CREATE EXTENSION IF NOT EXISTS btree_gist`
 ## Commands Executed (agent sandbox: Node 22.23, pnpm 10.28, PostgreSQL 16.16 via apt; no Docker)
 - `pnpm install` (lockfile created), `pnpm db:generate` ✓, `pnpm db:deploy` ✓
 - `pnpm typecheck` ✓, `pnpm lint` ✓, `pnpm format:check` ✓, `pnpm depcruise` ✓ (26 modules, no violations)
-- `pnpm test` → 12 files, 45 tests ✓
+- `pnpm test` → 13 files, 54 tests ✓ (after review fixes)
 - `TEST_DATABASE_URL=…/aktiverno_test pnpm test:integration` → 2 files, 5 tests ✓
 - `pnpm build` ✓; standalone `node server.js` smoke test: `/api/health/live` 200, `/api/health/ready` 200 (`database: up`), `/api/v1/openapi.json` 200; SIGTERM stops the server.
 
@@ -43,11 +43,11 @@ Migration `20261208000000_baseline`: `CREATE EXTENSION IF NOT EXISTS btree_gist`
 Build ✓ in sandbox. Docker image **not built** (no Docker). CI not run yet.
 
 ## Test Results
-Unit 45/45 ✓, integration 5/5 ✓ (PostgreSQL 16; CI uses 17).
+Unit 54/54 ✓, integration 5/5 ✓ (PostgreSQL 16 in sandbox). PR #2 CI run on `5374df1`: `verify` ✓ (Node 24, PostgreSQL 17).
 
 ## Known Issues
 - `binaries.prisma.sh` had to be allowed in the agent's network settings for Prisma engines (done by owner 2026-12-08).
-- `prisma.config.ts` uses `env('DATABASE_URL')`, so `prisma generate` needs `DATABASE_URL` set (from `.env.local`, CI env or the Dockerfile dummy).
+- `prisma.config.ts` uses `env('DATABASE_URL')`, so `prisma generate` needs `DATABASE_URL` set (from `.env`, CI env or the Dockerfile dummy).
 - ESLint 10: `eslint-plugin-react` / `jsx-a11y` declare peer `eslint ≤ 9`; lint runs cleanly. Revisit when plugins update.
 - Prisma npm `latest` tag is an 8.0 RC; keep pinned to 7.10.1.
 - Worker entrypoint deferred to Sprint 3 (outbox).
@@ -58,10 +58,21 @@ None in the sandbox branch after the Sprint 1 commit. The owner's PC checkout (`
 ## Pending Decisions
 ADR-0001…0010 still `Proposed`; Q-01…Q-18; TD-009 (email provider), TD-012 (i18n library), TD-014 (hosting), TD-020 (proxy), TD-032 (Pubb data location).
 
+## Review Round 1 (PR #2, commit `5374df1`)
+CI ✓; local Inkspect: changes requested; Inkspect Cloud: changes requested; Codex: 1 finding. Fixed in the follow-up commit:
+- P0 committed PostgreSQL password → Compose reads `POSTGRES_PASSWORD` from the git-ignored `.env`; `.env.example` has placeholders only;
+  CI uses a per-run password; integration tests require `TEST_DATABASE_URL`. Sandbox DB password rotated (old one verified rejected).
+  Local dev now uses `.env` (not `.env.local`) because Compose interpolation reads `.env`.
+- Problem response headers normalized via `new Headers()` (record, Headers, tuple array) + tests.
+- Root-level validation errors use the empty JSON Pointer.
+- Pagination query schema is strict (unknown keys rejected).
+- Readiness probes are bounded (3 s default); Redis probe settles on `end`/`close` + wall-clock deadline; pg pool `connectionTimeoutMillis` 5 s;
+  test proves an unresponsive "PostgreSQL" yields `not_ready` quickly and leaves no open sockets.
+
 ## Next Action
-1. Owner approves push → push branch, open PR "feat: engineering foundation [SPR-001]".
+1. Owner approves pushing the review-fix commit to `feature/SPR-001-foundation`; reply "fixed" on review threads.
 2. Fix CI/Inkspect findings; owner merges.
-3. Owner pulls on Windows and verifies: `corepack enable`, copy `.env.example` → `.env.local`, `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:migrate`, `pnpm dev`, `pnpm test:integration`, optionally `docker build .`.
+3. Owner pulls on Windows and verifies: `corepack enable`, copy `.env.example` → `.env` and set `POSTGRES_PASSWORD` + URLs, `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:migrate`, `pnpm dev`, `pnpm test:integration`, optionally `docker build .`.
 4. Start Sprint 2 (SPR-002-T001 Better Auth spike) after approval.
 
 ---

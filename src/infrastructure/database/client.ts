@@ -8,8 +8,13 @@ import { serverEnv } from '@/config/env';
  */
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
+/** Pool connection attempts fail (and release their socket) after this many ms instead of hanging. */
+export const CONNECTION_TIMEOUT_MS = 5000;
+
 export function createPrismaClient(connectionString: string = serverEnv().DATABASE_URL): PrismaClient {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString, connectionTimeoutMillis: CONNECTION_TIMEOUT_MS }),
+  });
 }
 
 export function db(): PrismaClient {

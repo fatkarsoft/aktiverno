@@ -14,18 +14,29 @@ export type ReadinessProbes = {
   redis?: () => Promise<'up' | 'down' | 'unsupported'>;
 };
 
-async function safely<T>(probe: () => Promise<T>, fallback: T): Promise<T> {
+/** Default upper bound for each probe; readiness must answer even if a dependency stalls. */
+export const PROBE_TIMEOUT_MS = 3000;
+
+/** Run a probe with a deadline; failures and timeouts yield the fallback. */
+async function safely<T>(probe: () => Promise<T>, fallback: T, timeoutMs: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), timeoutMs);
+  });
   try {
-    return await probe();
-  } catch {
-    return fallback;
+    return await Promise.race([probe().catch(() => fallback), timeout]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-export async function checkReadiness(probes: ReadinessProbes): Promise<ReadinessReport> {
+export async function checkReadiness(
+  probes: ReadinessProbes,
+  timeoutMs: number = PROBE_TIMEOUT_MS,
+): Promise<ReadinessReport> {
   const [databaseUp, redis] = await Promise.all([
-    safely(probes.database, false),
-    probes.redis ? safely(probes.redis, 'down' as const) : Promise.resolve('not_configured' as const),
+    safely(probes.database, false, timeoutMs),
+    probes.redis ? safely(probes.redis, 'down' as const, timeoutMs) : Promise.resolve('not_configured' as const),
   ]);
   const database: ComponentStatus = databaseUp ? 'up' : 'down';
   const status = database === 'down' ? 'not_ready' : redis === 'down' ? 'degraded' : 'ready';

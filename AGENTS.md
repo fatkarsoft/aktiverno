@@ -110,7 +110,7 @@ Local commits are allowed only when the owner has authorized them for the sessio
 
 ## 13. Commands
 
-Requirements: Node.js 22.12+ or 24 LTS, pnpm via Corepack (`corepack enable`), Docker Desktop. Copy `.env.example` to `.env.local`.
+Requirements: Node.js 22.12+ or 24 LTS, pnpm via Corepack (`corepack enable`), Docker Desktop. Copy `.env.example` to `.env` (git-ignored) and set `POSTGRES_PASSWORD` and the database URLs.
 
 ```text
 docker compose up -d       # local PostgreSQL 17, Redis 8, Mailpit (127.0.0.1 only)

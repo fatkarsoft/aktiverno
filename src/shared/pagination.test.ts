@@ -7,6 +7,11 @@ describe('pagination', () => {
     expect(pageQuerySchema.parse({ limit: '10' }).limit).toBe(10);
     expect(pageQuerySchema.safeParse({ limit: MAX_PAGE_LIMIT + 1 }).success).toBe(false);
     expect(pageQuerySchema.safeParse({ limit: 0 }).success).toBe(false);
+    expect(pageQuerySchema.parse({ limit: '5', cursor: 'abc' })).toEqual({ limit: 5, cursor: 'abc' });
+  });
+
+  it('rejects unknown query keys', () => {
+    expect(pageQuerySchema.safeParse({ limti: '10' }).success).toBe(false);
   });
 
   it('builds a page from limit + 1 rows', () => {
