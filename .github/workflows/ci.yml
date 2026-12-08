@@ -82,8 +82,15 @@ jobs:
         run: |
           for i in $(seq 1 40); do [ "$(docker inspect -f '{{.State.Health.Status}}' app)" = healthy ] && break; sleep 2; done
           docker inspect -f '{{.State.Health.Status}}' app | grep -qx healthy
+          test "$(docker inspect -f '{{.State.Running}}' app)" = true
           start=$(date +%s); docker stop -t 15 app; elapsed=$(( $(date +%s) - start ))
-          echo "stopped in ${elapsed}s"; test "$elapsed" -lt 15
+          code=$(docker inspect -f '{{.State.ExitCode}}' app); oom=$(docker inspect -f '{{.State.OOMKilled}}' app)
+          echo "stopped in ${elapsed}s, exit code ${code}, OOMKilled ${oom}"
+          # Next.js runs its SIGTERM cleanup handler and then exits with 143 (128 + SIGTERM) by design
+          # (next/dist/server/lib/start-server.js). Any other code means a crash or a forced kill.
+          test "$elapsed" -lt 15
+          test "$code" = 143
+          test "$oom" = false
       - name: Logs on failure
         if: failure()
         run: |
