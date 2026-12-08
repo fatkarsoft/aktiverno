@@ -13,7 +13,7 @@ SPR-001-T011 (Inkspect, merged in PR #1). Sprint 1 tasks T001–T010 implemented
 None in progress. Waiting for the owner's local Docker verification (SPR-001-T003, T008) and approval of Sprint 2.
 
 ## Task Status
-Sprint 1: T001, T002, T004–T007, T009–T011 DONE; T003 (Compose) and T008 (Docker image) IN_REVIEW until verified on the owner's machine.
+Sprint 1: all tasks T001–T011 DONE (T003/T008 verified by CI job `docker` in PR #3).
 
 ## Summary of Changes
 Next.js 16.5 + React 19.3 app skeleton (TypeScript 6.0 strict, pnpm 10.28), ESLint 10/Prettier/dependency-cruiser rules,
@@ -88,7 +88,7 @@ CI ✓, both Inkspect checks ✓ (success) with 5 new P2 comments; Codex no new 
 - Docker verification (T003/T008) runs in CI job `docker` instead of on the owner's PC.
 
 ## Next Action
-1. Closing PR (`docs/SPR-001-close`): CI `verify` + `docker` green → mark T003/T008 DONE → merge.
+1. Merge PR #3 (CI `verify` + `docker` green, both Inkspect reviews clean).
 3. Sprint 2 after approval: SPR-002-T001 Better Auth spike (validate ADR-0008), then T002–T008.
 
 ---

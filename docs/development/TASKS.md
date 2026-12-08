@@ -28,18 +28,18 @@ T003–T010 move to DONE when the owner approves Phase 0 (T011).
 
 ## Sprint 1 — Engineering Foundation (merged 2026-12-08, PR #2 → `main` `101d247`)
 
-`DONE` = acceptance criteria verified and merged. `IN_REVIEW` = merged, waiting for the CI `docker` job (added in the Sprint 1 closing PR).
+`DONE` = acceptance criteria verified and merged. All Sprint 1 tasks verified (Docker setup by CI job `docker`, PR #3: services healthy, image ready with database + redis up, healthy, SIGTERM exit 143, not OOM-killed).
 
 | ID | Description | Status | Verification (agent cloud sandbox, 2026-12-08) |
 |---|---|---|---|
 | SPR-001-T001 | Next.js 16.5 app, TS 6 strict, pnpm, `output: "standalone"` | DONE | `pnpm typecheck` ✓, `pnpm build` ✓ |
 | SPR-001-T002 | ESLint 10 + Next config, Prettier, dependency-cruiser boundary rules, raw-SQL lint rule | DONE | lint/format/depcruise ✓; deliberate violations (4 boundary rules + `$queryRawUnsafe`) failed as expected, fixtures removed |
-| SPR-001-T003 | `docker-compose.yml`: PostgreSQL 17, Redis 8, Mailpit, 127.0.0.1 ports, healthchecks; `.env.example` | IN_REVIEW | Verified by CI job `docker` (compose up --wait, app ready with database + redis up) |
+| SPR-001-T003 | `docker-compose.yml`: PostgreSQL 17, Redis 8, Mailpit, 127.0.0.1 ports, healthchecks; `.env.example` | DONE | Verified by CI job `docker` (compose up --wait, app ready with database + redis up) |
 | SPR-001-T004 | Prisma 7.10 config (multi-file schema, no dotenv), `pg` adapter client, transaction helper, baseline migration (`btree_gist`) | DONE | `prisma generate` ✓, `prisma migrate deploy` ✓ (PostgreSQL 16 in sandbox) |
 | SPR-001-T005 | Shared kernel: AppError, RFC 9457 mapper, Money, UUIDv7, RequestContext/locale, request ID, pagination, env validation | DONE | unit tests ✓ |
 | SPR-001-T006 | Pino logger with redaction; `/api/health/live`, `/api/health/ready` | DONE | unit + integration tests ✓; standalone server smoke test ✓ (200s, SIGTERM stop) |
 | SPR-001-T007 | Vitest projects `unit` / `integration`; integration resets `*_test` DB and applies migrations | DONE | `pnpm test` 61 ✓, `pnpm test:integration` 9 ✓; CI on PR #2 ✓ |
-| SPR-001-T008 | Multi-stage Dockerfile (node:24-alpine, non-root, healthcheck), `.dockerignore` | IN_REVIEW | Verified by CI job `docker` (build, non-root, ready, healthy, graceful stop) |
+| SPR-001-T008 | Multi-stage Dockerfile (node:24-alpine, non-root, healthcheck), `.dockerignore` | DONE | Verified by CI job `docker` (build, non-root, ready, healthy, graceful stop) |
 | SPR-001-T009 | GitHub Actions CI (PostgreSQL 17 service): install → generate → typecheck → lint → format → depcruise → unit → migrate deploy → integration → build | DONE | First run on PR #2 (`5374df1`) ✓ |
 | SPR-001-T010 | OpenAPI 3.1 document from Zod at `/api/v1/openapi.json` | DONE | unit + route tests ✓ (structural checks; no external validator) |
 
