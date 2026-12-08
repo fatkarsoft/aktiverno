@@ -153,7 +153,8 @@ export function NewBookingForm({
   const quote = quoteFor && quoteFor.key === quoteKey ? quoteFor.quote : null;
   const quoteError = quoteFor && quoteFor.key === quoteKey ? quoteFor.error : null;
   useEffect(() => {
-    if (!quoteKey) return;
+    // Editing guest details only: nothing to re-plan or re-price.
+    if (!quoteKey || !slotChanged) return;
     const timer = setTimeout(() => {
       const body = JSON.parse(quoteKey) as Record<string, unknown>;
       if (edit) delete body.activityId;
@@ -193,7 +194,8 @@ export function NewBookingForm({
             expectedVersion: edit.version,
             ...guestFields,
             ...(slotChanged ? slotFields : {}),
-            ...(canOverride ? { totalMinor: total } : {}),
+            // A manual total is sent only when edited: after a change of time/amounts the price is recalculated.
+            ...(canOverride && manualTotal !== (edit.manualTotal ?? '') ? { totalMinor: total } : {}),
           },
         });
         if (!result.ok) return setError(messageFor(result.problem));
@@ -342,7 +344,7 @@ export function NewBookingForm({
             </div>
           </div>
         )}
-        {canOverride && quote && (
+        {canOverride && (quote || !slotChanged) && (
           <div className="grid gap-4 sm:grid-cols-3">
             <Input
               label={t('manualTotal')}
@@ -406,7 +408,7 @@ export function NewBookingForm({
         <Button color="secondary" size="lg" href={backHref}>
           {t('cancel')}
         </Button>
-        <Button type="submit" size="lg" isLoading={busy} isDisabled={!quote} showTextWhileLoading>
+        <Button type="submit" size="lg" isLoading={busy} isDisabled={slotChanged && !quote} showTextWhileLoading>
           {edit
             ? edit.needsApproval && slotChanged
               ? t('submitChangeRequest')

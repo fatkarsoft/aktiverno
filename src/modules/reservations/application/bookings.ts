@@ -638,6 +638,7 @@ export async function cancelBooking(
         );
       }
     }
+    await lockBookingSessions(tx, booking);
     await discardPendingChange(tx, booking.id, 'WITHDRAWN', 'BOOKING_CANCELLED', now);
     await release(tx, booking, now);
     const source = byAgency ? 'AGENCY_CANCELLED' : 'PROVIDER_CANCELLED';
@@ -932,6 +933,25 @@ export async function audit(
 }
 
 /* ---------- change requests (S8): shared helpers ---------- */
+
+/** Lock sessions in id order before touching seats: transactions that touch two sessions never wait in a cycle. */
+export async function lockSessions(tx: TransactionClient, ids: (string | null | undefined)[]) {
+  const sorted = [...new Set(ids.filter((id): id is string => !!id))].sort();
+  if (sorted.length > 0) {
+    await tx.$queryRaw(
+      Prisma.sql`SELECT id FROM activity_session WHERE id = ANY(${sorted}::uuid[]) ORDER BY id FOR UPDATE`,
+    );
+  }
+}
+
+/** Lock the booking's session and its pending change's session (if any) in id order. Booking row is locked. */
+export async function lockBookingSessions(tx: TransactionClient, booking: LockedBooking) {
+  const change = await tx.bookingChange.findFirst({
+    where: { bookingId: booking.id, status: 'PENDING' },
+    select: { sessionId: true },
+  });
+  await lockSessions(tx, [booking.sessionId, change?.sessionId]);
+}
 
 type ChangeRow = Prisma.BookingChangeGetPayload<object>;
 export type ChangeLine = QuoteLine & { capacityWeight: number };

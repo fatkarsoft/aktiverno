@@ -18,6 +18,8 @@ import {
   createBookingSchema,
   discardPendingChange,
   lockBooking,
+  lockBookingSessions,
+  lockSessions,
   notInState,
   plan,
   quoteOf,
@@ -87,16 +89,6 @@ const assertOpen = (booking: LockedBooking, now: Date) => {
   }
 };
 
-/** Lock sessions in id order (old and new) before touching seats: concurrent modifications never wait in a cycle. */
-async function lockSessions(tx: TransactionClient, ids: (string | null | undefined)[]) {
-  const sorted = [...new Set(ids.filter((id): id is string => !!id))].sort();
-  if (sorted.length > 0) {
-    await tx.$queryRaw(
-      Prisma.sql`SELECT id FROM activity_session WHERE id = ANY(${sorted}::uuid[]) ORDER BY id FOR UPDATE`,
-    );
-  }
-}
-
 /** Write a planned slot onto the booking (its previous places are already released). */
 async function applySlot(
   tx: TransactionClient,
@@ -155,7 +147,9 @@ async function applySlot(
   });
 }
 
-const guestData = (input: ModifyInput, byAgency: boolean) => ({
+const guestData = (input: ModifyInput, byAgency: boolean, booking: LockedBooking) => ({
+  // People count of bookings by resource count (informational); bookings by people derive it from their lines.
+  ...(input.participants !== undefined && booking.units > 0 ? { participants: input.participants } : {}),
   ...(input.leadGuestName !== undefined ? { leadGuestName: input.leadGuestName } : {}),
   ...(input.leadGuestPhone !== undefined ? { leadGuestPhone: input.leadGuestPhone } : {}),
   ...(input.pickupInfo !== undefined ? { pickupInfo: input.pickupInfo ?? null } : {}),
@@ -259,7 +253,13 @@ export async function modifyBooking(
     precondition(booking, input.expectedVersion);
     const now = new Date();
     assertOpen(booking, now);
-    const guest = guestData(input, byAgency);
+    if (input.participants !== undefined && booking.units === 0 && !changesSlot(input)) {
+      throw new AppError('VALIDATION_FAILED', 'The number of people follows the participant lines.', {
+        errors: [{ pointer: '/participants', code: 'PARTICIPANTS_FROM_LINES' }],
+        extensions: { reason: 'PARTICIPANTS_FROM_LINES' },
+      });
+    }
+    const guest = guestData(input, byAgency, booking);
     const fields = Object.keys(guest);
     if (!changesSlot(input)) {
       const totalChanged = input.totalMinor !== undefined;
@@ -308,8 +308,12 @@ export async function modifyBooking(
     }
     // Change request (agency, confirmed booking): hold the difference until the provider decides.
     const changeId = uuidv7();
+    // The request lapses at the latest when the current booking starts: a started booking cannot be moved (BR-BKG-06).
     const holdExpiresAt = new Date(
-      holdExpiry(now.getTime(), p.startsAt.getTime(), activity.effectiveBookingCutoffMinutes),
+      Math.min(
+        holdExpiry(now.getTime(), p.startsAt.getTime(), activity.effectiveBookingCutoffMinutes),
+        booking.startsAt.getTime(),
+      ),
     );
     const lines: ChangeLine[] = p.lines.map((l) => ({
       categoryCode: l.categoryCode,
@@ -407,6 +411,7 @@ export async function approveBookingChange(ctx: AuthenticatedContext, bookingId:
     const now = new Date();
     const change = await tx.bookingChange.findFirst({ where: { bookingId, status: 'PENDING' } });
     if (!change || booking.status !== 'CONFIRMED') throw noPendingChange();
+    assertOpen(booking, now);
     if (change.holdExpiresAt <= now) {
       throw bookingError('INVALID_STATE_TRANSITION', 'The change request has expired.', 'HOLD_EXPIRED');
     }
@@ -450,6 +455,7 @@ export async function rejectBookingChange(
   const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:cancel');
   await inTransaction(async (tx) => {
     const booking = await lockBooking(tx, orgCtx, bookingId);
+    await lockBookingSessions(tx, booking);
     const change = await discardPendingChange(tx, bookingId, 'REJECTED', reason, new Date());
     if (!change) throw noPendingChange();
     await tx.booking.update({ where: { id: bookingId }, data: { version: { increment: 1 } } });
@@ -463,6 +469,7 @@ export async function withdrawBookingChange(ctx: AuthenticatedContext, bookingId
   const orgCtx = await authorizeForKind(ctx, 'AGENCY', 'booking:update');
   await inTransaction(async (tx) => {
     const booking = await lockBooking(tx, orgCtx, bookingId);
+    await lockBookingSessions(tx, booking);
     const change = await discardPendingChange(tx, bookingId, 'WITHDRAWN', null, new Date());
     if (!change) throw noPendingChange();
     await tx.booking.update({ where: { id: bookingId }, data: { version: { increment: 1 } } });
@@ -485,7 +492,10 @@ export async function markBookingOutcome(
     if (booking.startsAt > now) {
       throw bookingError('INVALID_STATE_TRANSITION', 'This booking has not started yet.', 'NOT_STARTED');
     }
+    await lockBookingSessions(tx, booking);
     await discardPendingChange(tx, bookingId, 'WITHDRAWN', 'BOOKING_CLOSED', now);
+    // Nobody came: the resources are free for the rest of the slot. A completed booking keeps them until its end.
+    if (outcome === 'NO_SHOW') await release(tx, booking, now);
     await tx.booking.update({ where: { id: bookingId }, data: { status: outcome, version: { increment: 1 } } });
     await audit(tx, orgCtx, booking, outcome === 'COMPLETED' ? 'booking.completed' : 'booking.no_show', bookingId, {
       from: 'CONFIRMED',

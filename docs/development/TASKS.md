@@ -177,5 +177,5 @@ specific unit assignment is not needed for now.
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| SPR-008-T001 | Modify (staff: release + re-plan in one transaction; agency: pending applied, confirmed → change request holding only the difference), change approve/reject/withdraw/expiry, complete/no-show, history, `expectedVersion`, quote for changes, `needsDecision` filter | IN_REVIEW | `booking-lifecycle.int.test.ts` ✓ (7, incl. concurrent moves into one session); full suite ✓ (103) |
+| SPR-008-T001 | Modify (staff: release + re-plan in one transaction; agency: pending applied, confirmed → change request holding only the difference), change approve/reject/withdraw/expiry, complete/no-show, history, `expectedVersion`, quote for changes, `needsDecision` filter | IN_REVIEW | `booking-lifecycle.int.test.ts` ✓ (7, incl. concurrent moves into one session); full suite ✓ (104) |
 | SPR-008-T002 | Edit page (same form), change request panel with decisions, complete/no-show buttons, history list, "Onay bekleyen" from today incl. change requests (P2 from PR #21) | IN_REVIEW | browser run ✓ |

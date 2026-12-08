@@ -295,6 +295,31 @@ describe('booking lifecycle', () => {
     expect((await call(getHistory, other.jar, { id: b.id })).status).toBe(404);
   });
 
+  it('follow-ups: change hold ends at the booking start, no approval after the start, no-show frees places', async () => {
+    const op = await org('PROVIDER');
+    const agency = await org('AGENCY');
+    const a = await balloon(op.jar);
+    const b = await agencyBook(agency.jar, op.organizationId, {
+      activityId: a.activityId,
+      sessionId: a.nine,
+      lines: adults(2),
+    });
+    await ok(await call(postConfirm, op.jar, { id: b.id, body: {} }));
+    expect(await reasonOf(await patch(op.jar, b.id, { participants: 5 }))).toBe('PARTICIPANTS_FROM_LINES');
+
+    await ok(await patch(agency.jar, b.id, { sessionId: a.ten, lines: adults(2) }));
+    const row = await db().booking.findUniqueOrThrow({ where: { id: b.id } });
+    const change = await db().bookingChange.findFirstOrThrow({ where: { bookingId: b.id, status: 'PENDING' } });
+    expect(change.holdExpiresAt.getTime()).toBeLessThanOrEqual(row.startsAt.getTime());
+
+    // The booking starts while the request is open: it can no longer be moved; outcomes release a no-show's places.
+    await db().booking.update({ where: { id: b.id }, data: { startsAt: new Date(Date.now() - 60_000) } });
+    expect(await reasonOf(await call(postApproveChange, op.jar, { id: b.id, body: {} }))).toBe('BOOKING_STARTED');
+    await ok(await call(postNoShow, op.jar, { id: b.id, body: {} }));
+    expect([await seats(a.nine), await seats(a.ten)]).toEqual([0, 0]);
+    expect(await heldUnits(a.poolId)).toBe(0);
+  });
+
   it('never oversells when several bookings move into the same session at once', async () => {
     const op = await org('PROVIDER');
     const a = await balloon(op.jar, { cap: 4 });
