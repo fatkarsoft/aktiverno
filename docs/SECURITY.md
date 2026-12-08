@@ -38,6 +38,8 @@ Status: **[PROPOSED]**. Baseline: OWASP ASVS 4.x Level 2 as a guideline, OWASP T
 - Email enumeration: sign-up of an existing email returns the same success response and sends no new email; password-reset
   responses are identical for known and unknown emails; emails are sent in the background so timing does not leak existence (tested).
 - CSRF: Better Auth validates `Origin` against `BETTER_AUTH_URL` for cookie-authenticated POSTs; forced on even when `NODE_ENV=test`.
+  `/api/v1` writes (POST/PUT/PATCH/DELETE) apply the same rule in `authenticate()` (`Origin` must equal the app origin, or
+  `Sec-Fetch-Site: same-origin` when Origin is absent); session cookies are also `SameSite=Lax`.
   Redirect/callback URLs outside the app are rejected (tested).
 - Implemented in Sprint 2 (`src/infrastructure/authentication/auth.ts`): verification required before sign-in, reset links valid 1 h and
   single-use, password reset revokes all sessions, `isPlatformAdmin` cannot be set through auth endpoints.

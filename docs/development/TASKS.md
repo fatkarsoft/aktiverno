@@ -79,7 +79,27 @@ Deferred: worker entrypoint placeholder (T008) → Sprint 3 together with the ou
 | SPR-002-T002 | Email/password sign-up, sign-in, sign-out, secure session cookies | DONE | `tests/integration/auth.int.test.ts` ✓ |
 | SPR-002-T003 | Email verification and password reset via SMTP (Mailpit in dev), tr/en emails, background sending | DONE | integration + unit tests ✓ |
 | SPR-002-T004 | Auth rate limiting: per IP + per hashed email, Redis (atomic) with in-process fallback | DONE | `tests/integration/rate-limit.int.test.ts` ✓ (real Redis; concurrency; Redis down) |
-| SPR-002-T005 | i18n + app shell with Untitled UI, light/dark mode | IN_REVIEW | next-intl (TD-012), cookie locale; catalog parity test ✓; browser run ✓ |
-| SPR-002-T006 | Auth screens (tr/en) | IN_REVIEW | error mapping + safe redirect unit tests ✓; browser run of all flows ✓ |
+| SPR-002-T005 | i18n + app shell with Untitled UI, light/dark mode | DONE | next-intl (TD-012), cookie locale; catalog parity test ✓; browser run ✓ |
+| SPR-002-T006 | Auth screens (tr/en) | DONE | error mapping + safe redirect unit tests ✓; browser run of all flows ✓ |
 | SPR-002-T007 | Identity module, `authenticate()` request context, `GET /api/v1/me`, route error wrapper | DONE | integration tests ✓ |
 | SPR-002-T008 | Tests: auth API, enumeration safety, CSRF/open redirect, SMTP outage, admin flag, rate limits | DONE | ✓ |
+
+Sprint 2 closed 2026-12-08 (PRs #4, #5, #6).
+
+---
+
+## Sprint 3 — Organizations, permissions, tenancy (started 2026-12-08)
+
+Owner decisions (2026-12-08): organizations choose OPERATOR/PARTNER themselves (Q-11); predefined roles only (Q-07); no subscriptions yet (Q-12).
+
+| ID | Description | Status | Verification |
+|---|---|---|---|
+| SPR-003-T001 | Schema: Better Auth organization plugin tables, `organization_profile` (capabilities CHECK), `audit_log`; plugin enabled, its HTTP endpoints closed | IN_REVIEW | migration `…_organizations` ✓; integration test: plugin endpoints 404 |
+| SPR-003-T002 | Code-defined permissions + predefined roles (BUSINESS_RULES §2), capability rule (BR-ROL-02), `authorize()` | IN_REVIEW | `permissions.test.ts` ✓ |
+| SPR-003-T003 | API: `POST/GET /organizations`, `GET/PATCH /organization`, `POST /me/active-organization`, `/me` with memberships/permissions; same-origin check for `/api/v1` writes | IN_REVIEW | `organizations.int.test.ts` ✓ (8 tests) |
+| SPR-003-T004 | Tenant isolation tests (foreign org cannot be activated/read/changed, even with a tampered session row) | IN_REVIEW | ✓ |
+| SPR-003-T005 | Audit log for organization create/update (diff, no secrets) | IN_REVIEW | ✓ |
+| SPR-003-T006 | UI: onboarding (create organization), organization switcher, organization settings (read-only without permission) | IN_REVIEW | browser run ✓ |
+| SPR-003-T007 | Members and invitations (invite by email with role, accept, change role, remove; last owner protected) + team page | TODO | next PR |
+| SPR-003-T008 | Transactional outbox + worker skeleton (invitation emails) | TODO | next PR |
+

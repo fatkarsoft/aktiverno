@@ -1,3 +1,4 @@
+import { serverEnv } from '@/config/env';
 import { auth } from '@/infrastructure/authentication/auth';
 import { AppError } from '@/shared/errors';
 import { localeFromHeaders, type RequestContext } from '@/shared/request-context';
@@ -12,14 +13,37 @@ export type CurrentUser = {
   isPlatformAdmin: boolean;
 };
 
-/** Request context of an authenticated request. Organization fields are added in Sprint 3. */
-export type AuthenticatedContext = RequestContext & { user: CurrentUser };
+/**
+ * Request context of an authenticated request. `activeOrganizationId` is only the session's stored choice; the
+ * organizations module validates membership before using it (`resolveOrganizationContext`).
+ */
+export type AuthenticatedContext = RequestContext & {
+  user: CurrentUser;
+  sessionActiveOrganizationId: string | null;
+  headers: Headers;
+};
 
 /** Resolve the session from request headers (cookie or, later, bearer token). Null when anonymous. */
 export async function getCurrentUser(headers: Headers): Promise<CurrentUser | null> {
+  return (await getCurrentSession(headers))?.user ?? null;
+}
+
+/** The signed-in user plus the session's stored active organization (unvalidated). */
+export async function getCurrentSession(
+  headers: Headers,
+): Promise<{ user: CurrentUser; activeOrganizationId: string | null } | null> {
   const session = await auth().api.getSession({ headers });
   if (!session) return null;
-  const { user } = session;
+  return { user: toCurrentUser(session.user), activeOrganizationId: session.session.activeOrganizationId ?? null };
+}
+
+function toCurrentUser(user: {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  isPlatformAdmin?: boolean | null;
+}): CurrentUser {
   return {
     id: user.id,
     name: user.name,
@@ -37,12 +61,30 @@ export async function authenticate(
   request: Request,
   options: { requestId?: string } = {},
 ): Promise<AuthenticatedContext> {
-  const user = await getCurrentUser(request.headers);
-  if (!user) throw new AppError('UNAUTHENTICATED', 'Sign in to continue.');
+  assertSameOriginForUnsafeMethod(request);
+  const session = await getCurrentSession(request.headers);
+  if (!session) throw new AppError('UNAUTHENTICATED', 'Sign in to continue.');
   return {
     // Prefer the ID already resolved by the route wrapper so the whole request shares one ID.
     requestId: options.requestId ?? requestIdFrom(request.headers),
     locale: localeFromHeaders(request.headers),
-    user,
+    user: session.user,
+    sessionActiveOrganizationId: session.activeOrganizationId,
+    headers: request.headers,
   };
+}
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * CSRF defence for cookie-authenticated `/api/v1` writes (SECURITY.md §1), in addition to SameSite=Lax cookies:
+ * a state-changing request must come from the app's own origin (`Origin` header, or `Sec-Fetch-Site: same-origin`
+ * when a browser omits Origin). Mirrors Better Auth's origin check for `/api/auth`.
+ */
+function assertSameOriginForUnsafeMethod(request: Request) {
+  if (SAFE_METHODS.has(request.method.toUpperCase())) return;
+  const origin = request.headers.get('origin');
+  const appOrigin = new URL(serverEnv().BETTER_AUTH_URL).origin;
+  if (origin ? origin === appOrigin : request.headers.get('sec-fetch-site') === 'same-origin') return;
+  throw new AppError('FORBIDDEN', 'Cross-origin request rejected.', { extensions: { reason: 'INVALID_ORIGIN' } });
 }

@@ -3,6 +3,8 @@ import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { nextCookies } from 'better-auth/next-js';
+import { organization } from 'better-auth/plugins';
+import { createAccessControl } from 'better-auth/plugins/access';
 import type { PrismaClient } from '@/generated/prisma/client';
 import { serverEnv } from '@/config/env';
 import { createRateLimitStore, type RateLimitRule, type RateLimitStore } from '@/infrastructure/cache/rate-limit-store';
@@ -11,6 +13,13 @@ import { db } from '@/infrastructure/database/client';
 import { passwordResetEmail, verificationEmail } from '@/infrastructure/email/auth-emails';
 import { mailer, type EmailMessage, type Mailer } from '@/infrastructure/email/mailer';
 import { logger } from '@/infrastructure/logging/logger';
+import {
+  ROLES,
+  rolePermissions,
+  statements,
+  type Permission,
+  type Role,
+} from '@/modules/organizations/contracts/permissions';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/shared/password-policy';
 import { localeFromHeaders, resolveLocale } from '@/shared/request-context';
 import { uuidv7 } from '@/shared/ids';
@@ -22,10 +31,29 @@ import { uuidv7 } from '@/shared/ids';
  * - Password reset links expire after 1 hour and revoke all existing sessions.
  * - IDs are UUIDv7 (TD-011). Telemetry is disabled. Origin/CSRF checks are always on.
  * - Rate limits per client IP and per email address (SPR-002-T004), stored in Redis with an in-process fallback.
- * Organizations, roles and permissions are added in Sprint 3.
+ * - Organization plugin (ADR-0008): organizations, members, invitations and the session's active organization, with the
+ *   predefined roles registered from the organizations module. Its HTTP endpoints are closed: organization changes go
+ *   through `/api/v1` use cases (validation, profile, audit); the server calls the plugin API directly.
  */
 export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/shared/password-policy';
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
+
+/** Better Auth access control built from the code-defined permissions (single definition, ADR-0008). */
+const accessControl = createAccessControl(statements);
+const toStatements = (permissions: readonly Permission[]) => {
+  const grouped: Record<string, string[]> = {};
+  for (const permission of permissions) {
+    const [resource = '', action = ''] = permission.split(':');
+    (grouped[resource] ??= []).push(action);
+  }
+  return grouped as Parameters<typeof accessControl.newRole>[0];
+};
+const accessRoles = Object.fromEntries(
+  ROLES.map((role) => [role, accessControl.newRole(toStatements(rolePermissions[role]))]),
+) as Record<Role, ReturnType<typeof accessControl.newRole>>;
+
+/** Plugin endpoints reachable over HTTP. Everything else under /organization is served by /api/v1 use cases. */
+const OPEN_ORGANIZATION_PATHS = new Set<string>();
 
 /** Per-IP limits by auth endpoint (window in seconds). Other auth endpoints: 100 requests / 60 s. */
 export const IP_RATE_LIMITS: Record<string, RateLimitRule> = {
@@ -123,6 +151,10 @@ export function createAuth(deps: AuthDependencies) {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // Server-side `auth.api.*` calls have no request; only HTTP access to plugin endpoints is closed.
+        if (ctx.path.startsWith('/organization') && ctx.request && !OPEN_ORGANIZATION_PATHS.has(ctx.path)) {
+          throw new APIError('NOT_FOUND');
+        }
         const rule = EMAIL_RATE_LIMITS[ctx.path];
         const email: unknown = ctx.body?.email;
         if (!rule || typeof email !== 'string' || !email) return;
@@ -137,7 +169,16 @@ export function createAuth(deps: AuthDependencies) {
       }),
     },
     // Must stay last: lets Server Actions set auth cookies.
-    plugins: [nextCookies()],
+    plugins: [
+      organization({
+        ac: accessControl,
+        roles: accessRoles,
+        creatorRole: 'owner',
+        allowUserToCreateOrganization: false, // created by the organizations module (profile + audit in one transaction)
+        invitationExpiresIn: 60 * 60 * 24 * 7, // FR-ORG-04: 7 days
+      }),
+      nextCookies(),
+    ],
   });
 }
 

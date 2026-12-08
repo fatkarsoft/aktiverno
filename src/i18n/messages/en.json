@@ -13,7 +13,8 @@
       "dark": "Dark theme"
     },
     "signOut": "Sign out",
-    "signOutFailed": "Could not sign out. Please try again."
+    "signOutFailed": "Could not sign out. Please try again.",
+    "togglePassword": "Show or hide password"
   },
   "auth": {
     "email": "Email",
@@ -91,14 +92,68 @@
   },
   "app": {
     "nav": {
-      "home": "Home"
+      "home": "Home",
+      "settings": "Settings"
     },
     "userMenu": "Account menu",
     "home": {
       "title": "Welcome, {name}",
-      "subtitle": "Your Aktiverno workspace is being prepared.",
-      "emptyTitle": "You don't have an organization yet",
-      "emptyBody": "Creating an operator or agency organization comes in the next step."
+      "subtitle": "Your {organization} workspace.",
+      "emptyTitle": "Setup in progress",
+      "emptyBody": "Activities, resources and partnerships come in the next steps."
+    }
+  },
+  "org": {
+    "switcher": "Switch organization",
+    "create": "New organization",
+    "capabilities": {
+      "OPERATOR": "Operator",
+      "PARTNER": "Agency / Partner"
+    },
+    "roles": {
+      "owner": "Owner",
+      "manager": "Manager",
+      "reservationStaff": "Reservation staff",
+      "salesStaff": "Sales staff",
+      "operationsStaff": "Operations staff"
+    },
+    "form": {
+      "name": "Organization name",
+      "namePlaceholder": "e.g. Cappadocia Balloon Tours",
+      "nameHint": "Shown to your team and partners.",
+      "legalName": "Legal name",
+      "legalNamePlaceholder": "e.g. Cappadocia Balloon Tourism Inc.",
+      "capabilities": "Organization type",
+      "capabilitiesHint": "Choose one or both.",
+      "operatorHint": "I run activities and sell capacity (ATV, balloon, boat…).",
+      "partnerHint": "I sell operators' activities to my customers (agency, hotel…).",
+      "country": "Country code",
+      "timeZone": "Time zone",
+      "currency": "Default currency",
+      "locale": "Default language",
+      "taxNumber": "Tax number (optional)",
+      "contactEmail": "Contact email (optional)",
+      "contactPhone": "Contact phone (optional)",
+      "capabilitiesRequired": "Choose at least one type."
+    },
+    "onboarding": {
+      "title": "Create your organization",
+      "subtitle": "Set up your company to start using Aktiverno. You can change these details later.",
+      "submit": "Create organization",
+      "cancel": "Cancel"
+    },
+    "settings": {
+      "title": "Organization settings",
+      "subtitle": "Company details and defaults.",
+      "save": "Save changes",
+      "saved": "Changes saved.",
+      "readOnly": "Only the organization owner can change these details.",
+      "yourRole": "Your role"
+    },
+    "errors": {
+      "validation": "Please correct the highlighted fields.",
+      "forbidden": "You don't have permission to do this.",
+      "generic": "Something went wrong. Please try again."
     }
   }
 }

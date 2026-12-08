@@ -3,31 +3,35 @@
 // users by id only and never duplicate name/email.
 
 model User {
-  id              String    @id
+  id              String       @id
   name            String
-  email           String    @unique
-  emailVerified   Boolean   @default(false) @map("email_verified")
+  email           String       @unique
+  emailVerified   Boolean      @default(false) @map("email_verified")
   image           String?
   /// Platform administrator flag (FR-IAM-06). Not settable through auth endpoints (input: false).
-  isPlatformAdmin Boolean   @default(false) @map("is_platform_admin")
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  isPlatformAdmin Boolean      @default(false) @map("is_platform_admin")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
   sessions        Session[]
   accounts        Account[]
+  memberships     Member[]
+  invitationsSent Invitation[]
 
   @@map("user")
 }
 
 model Session {
-  id        String   @id
-  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
-  token     String   @unique
-  ipAddress String?  @map("ip_address")
-  userAgent String?  @map("user_agent")
-  userId    String   @map("user_id")
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                   String   @id
+  expiresAt            DateTime @map("expires_at") @db.Timestamptz(3)
+  token                String   @unique
+  ipAddress            String?  @map("ip_address")
+  userAgent            String?  @map("user_agent")
+  /// Active organization of this session (Better Auth organization plugin); validated server-side on use.
+  activeOrganizationId String?  @map("active_organization_id")
+  userId               String   @map("user_id")
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([userId])
   @@map("session")

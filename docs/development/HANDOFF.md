@@ -1,25 +1,61 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 2
+Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 3
 
 ## Current Branch
-`feature/SPR-002-ui-auth` (based on `main` `dfdbc5e`, PR #5 merged) — PR C of Sprint 2 (UI shell, i18n, auth screens).
+`feature/SPR-003-organizations` (based on `main` `797b961`, PR #6 merged) — PR 1 of Sprint 3 (organizations core).
 
-## Working Agreement (owner, 2026-12-08 — "Seçenek A", confirmed explicitly)
-The agent does all development and local setup, opens PRs and merges them when CI (`verify`, `docker`) and both Inkspect reviews are clean;
-the owner is asked only for important decisions (technology changes, scope, destructive actions, production). The owner's local `.env`
-(`C:\Github Projects\aktiverno\.env`) was created by the agent and has `TEST_REDIS_URL` since PR #5.
+## Working Agreement (owner, 2026-12-08)
+- "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions
+  (technology, scope, destructive actions, production).
+- **Merge rule (updated 2026-12-08):** merge when CI (`verify`, `docker`) is green and no Inkspect/Codex finding of severity P1 or
+  security remains. P2/P3 findings are answered and collected into the next PR (no multi-round review loops).
+- The owner runs the app locally (`docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:deploy`, `pnpm dev`; Mailpit on :8025).
 
 ## Last Completed Task
-SPR-002-T004 / T008 (PR #5, merged). The owner accepted three open Inkspect findings about **over-counting** in rare Redis fault cases
-as the documented fail-closed trade-off (docs/SECURITY.md §1 "Accounting bias under faults") and said Redis is not needed for now
-(the app runs without `REDIS_URL` using in-process limits).
+Sprint 2 closed (PRs #4–#6). PR #6 follow-up P3 (password visibility label not translated) is fixed in this PR via `src/ui/ui-text.tsx`.
 
 ## Current Task
-SPR-002-T005 (i18n + app shell, light/dark) and T006 (auth screens) → IN_REVIEW in PR C.
+SPR-003-T001…T006 → IN_REVIEW (see TASKS.md). Owner decisions: Q-07 predefined roles only, Q-11 self-service capabilities,
+Q-12 no subscriptions for now.
 
-## PR C — summary
+## Summary of Changes
+- Migration `20261208113355_organizations`: Better Auth `organization`, `member`, `invitation`, `session.active_organization_id`;
+  `organization_profile` (capabilities CHECK: one or both of OPERATOR/PARTNER); `audit_log`.
+- `organizations` module: domain (permissions, roles, capability rule, slug/time zone rules), application (`authorize`,
+  `resolveOrganizationContext`, create/update/switch), contracts (`contracts/permissions.ts` separate to avoid an identity cycle).
+- `audit` module: `recordAudit(tx, entry)` in the caller's transaction.
+- Better Auth organization plugin enabled; its HTTP endpoints return 404 (server calls the plugin API directly).
+- `authenticate()`: same-origin check for unsafe methods; context now carries the session's (unvalidated) active organization.
+- API: `GET/POST /api/v1/organizations`, `GET/PATCH /api/v1/organization`, `POST /api/v1/me/active-organization`, `/me` extended; OpenAPI updated.
+- UI: `/onboarding` (create organization; first run and "New organization"), organization switcher in the header,
+  `/settings/organization` (read-only without `organization:update`).
+
+## Commands Executed (sandbox: Node 22, PostgreSQL 16, Redis)
+- `pnpm check` ✓ (unit 129 tests); `pnpm test:integration` ✓ (6 files / 41 tests incl. `organizations.int.test.ts`); `pnpm build` ✓.
+- Browser run (Playwright + Chrome, `next start`): sign-in without organization → /onboarding; required fields and capability
+  required; create → home with capability badge; second organization via switcher; switch back; settings invalid country →
+  error, then save; staff member sees read-only settings; audit rows `organization.created`, `organization.updated`.
+
+## Known Issues / Notes
+- Members, invitations and the outbox/worker follow in the next PR (T007, T008).
+- `audit_log` is insert-only by convention; DB-level REVOKE waits for separate DB roles (TD-013).
+
+## Pending Decisions
+ADR-0001…0010 still `Proposed`; Q-01…Q-06, Q-08…Q-10, Q-13…Q-18; TD-009, TD-014, TD-020, TD-032.
+
+## Next Action
+1. This PR: CI green and no P1/security finding → merge.
+2. Sprint 3 PR 2: members + invitations (accept flow, roles, last owner), outbox + worker, team page.
+
+---
+
+## History (previous handoffs)
+
+### Sprint 2 PR C (UI)
+
+#### PR C — summary
 - Owner decisions: TD-012 `next-intl` adopted; **no locale in URLs** (cookie `NEXT_LOCALE` → `Accept-Language` → Turkish).
 - Tailwind 4.3.5 + Untitled UI free components copied into `src/ui/` (pinned commit and licenses in TECHNOLOGY_DECISIONS.md);
   self-hosted Inter; light/dark via next-themes (`.dark-mode`); React Aria `RouterProvider` for client navigation.
@@ -30,27 +66,18 @@ SPR-002-T005 (i18n + app shell, light/dark) and T006 (auth screens) → IN_REVIE
   placeholder home (organizations come in Sprint 3).
 - `localeFromHeaders` (shared) used by request context and account emails; password policy moved to `src/shared/password-policy.ts`.
 
-## Commands Executed (sandbox: Node 22, PostgreSQL 16)
+#### Commands Executed (sandbox: Node 22, PostgreSQL 16)
 - `pnpm check` ✓; `pnpm build` ✓; `pnpm test:integration` ✓.
 - Browser run (Playwright + Chrome against `next start`): wrong password message, sign-up → check email, unverified sign-in → resend
   notice, sign-in → home (tr), switch to English, dark mode, user menu sign-out, forgot password, invalid reset token, mismatch then
   valid reset, `?next=//evil.example` → `/`, signed-in `/sign-in` → `/`, mobile layout. Found and fixed: the confirm field stayed
   invalid after a mismatch and blocked resubmission.
 
-## Known Issues
+#### Known Issues
 - Mailpit is not available in the sandbox; email links were exercised via the database (reset token) and integration tests.
 - Only a placeholder logo/brand colour (Untitled UI default purple) until the owner provides a brand.
 
-## Pending Decisions
-ADR-0001…0010 still `Proposed`; Q-01…Q-18; TD-009 (production email provider), TD-014, TD-020, TD-032.
 
-## Next Action
-1. PR C: CI + Inkspect clean → merge.
-2. Sprint 3: organizations (Better Auth organization plugin per ADR-0008, organization profile, permissions, tenant isolation, audit).
-
----
-
-## History (previous handoffs)
 
 ### Sprint 2 PR A/B (auth backend, rate limiting)
 

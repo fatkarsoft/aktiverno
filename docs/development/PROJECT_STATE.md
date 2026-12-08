@@ -4,16 +4,16 @@ _Last updated: 2026-12-08 (Sprint 2) by Claude Code (Opus 5.5)_
 
 | Item | Value |
 |---|---|
-| Current phase | Sprint 2 — Identity |
-| Current sprint | S2 |
-| Current task | SPR-002 PR C (UI shell, i18n, auth screens: T005/T006) in review; PRs #4 and #5 merged |
-| Branch | `feature/SPR-002-ui-auth` |
+| Current phase | Sprint 3 — Organizations |
+| Current sprint | S3 |
+| Current task | SPR-003 PR 1 (organizations core, T001–T006) in review; Sprint 2 closed (PRs #4–#6) |
+| Branch | `feature/SPR-003-organizations` |
 
 ## Implemented features
-Identity: Better Auth email/password, verification, reset, `/api/v1/me`, auth rate limits (Redis optional). Web UI (in review): Untitled UI shell, tr/en (next-intl, cookie locale), light/dark, auth screens. Engineering foundation: Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
+Identity: Better Auth email/password, verification, reset, `/api/v1/me`, auth rate limits (Redis optional). Web UI: Untitled UI shell, tr/en (next-intl, cookie locale), light/dark, auth screens. Organizations (in review): create/switch/settings, code-defined roles and permissions, tenant isolation tests, audit log. Engineering foundation: Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
 
 ## Incomplete / next
-- Sprint 2: merge PR C (T005/T006). Then Sprint 3 (organizations).
+- Sprint 3: merge PR 1; then members + invitations, outbox + worker (T007, T008).
 - Owner approval of ADR-0001…0010 (still `Proposed`); answers to business questions Q-01…Q-18 (`docs/BUSINESS_RULES.md` §9).
 
 ## Current architecture (proposed)

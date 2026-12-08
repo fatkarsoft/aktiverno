@@ -124,12 +124,12 @@ stateDiagram-v2
 | Q-04 | How do partner prices work: net contract price per partner, discount %, or commission-based? Who sees which price? | Partner-specific price lists (net prices); partner sees only its own. |
 | Q-05 | Default cut-off times for partner booking / modification / cancellation? | Booking cut-off 1 h before start; cancellation cut-off 24 h, configurable per activity. |
 | Q-06 | Cancellation fees / no-show charges: just recorded, or enforced? | Record policy and fee amount only. |
-| Q-07 | Are custom roles per organization required in MVP? | No; predefined roles only. |
+| Q-07 | Are custom roles per organization required in MVP? | **DECIDED 2026-12-08:** No; predefined roles only. |
 | Q-08 | Are branches (multiple locations per operator) required in MVP? | Not in MVP; data model leaves room (`branch_id` nullable later). |
 | Q-09 | On capacity reduction or session cancellation with existing bookings: reject, or force with notification? | Reject by default; explicit bulk-cancel flow for session cancellation. |
 | Q-10 | When a partnership is suspended/terminated, what happens to existing future bookings? | Remain valid; operator decides. |
-| Q-11 | Can any organization self-enable OPERATOR/PARTNER, or does a platform admin approve? | Self-service, admin can suspend. |
-| Q-12 | Subscription plans: names, limits (users, activities, bookings), trial, billing provider? | Manual plan assignment by admin in MVP; no billing integration. |
+| Q-11 | Can any organization self-enable OPERATOR/PARTNER, or does a platform admin approve? | **DECIDED 2026-12-08:** Self-service, admin can suspend. |
+| Q-12 | Subscription plans: names, limits (users, activities, bookings), trial, billing provider? | **DECIDED 2026-12-08:** None for now; later manual plan assignment by admin (Sprint 11), no billing integration. |
 | Q-13 | May platform admins view tenant booking/guest data for support? | Only via audited "support access" with reason. |
 | Q-14 | How far in advance can sessions be booked (booking horizon)? | 365 days; sessions materialized 180 days ahead. |
 | Q-15 | What guest data must be collected (name, phone, nationality, passport, hotel room, age, weight for balloons)? | Lead guest name + phone required; rest optional/configurable per activity. |

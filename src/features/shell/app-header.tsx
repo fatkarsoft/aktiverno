@@ -1,6 +1,6 @@
 'use client';
 
-import { Home02, LogOut01 } from '@untitledui/icons';
+import { Home02, LogOut01, Settings01 } from '@untitledui/icons';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -11,6 +11,7 @@ import { AppLogo } from '@/ui/app-logo';
 import { Avatar } from '@/ui/components/base/avatar/avatar';
 import { Dropdown } from '@/ui/components/base/dropdown/dropdown';
 import { LanguageSwitcher } from '@/ui/language-switcher';
+import { OrganizationSwitcher, type SwitcherOrganization } from './organization-switcher';
 import { ThemeToggle } from '@/ui/theme-toggle';
 import { cx } from '@/ui/utils/cx';
 
@@ -25,12 +26,24 @@ const initials = (name: string) =>
     .join('');
 
 /** Top navigation of the signed-in workspace (Untitled UI header navigation pattern). */
-export function AppHeader({ user }: { user: ShellUser }) {
+export function AppHeader({
+  user,
+  organizations,
+  activeOrganizationId,
+}: {
+  user: ShellUser;
+  organizations: SwitcherOrganization[];
+  activeOrganizationId: string;
+}) {
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
-  const nav = [{ href: '/', label: t('app.nav.home'), icon: Home02 }];
+  const nav = [
+    { href: '/', label: t('app.nav.home'), icon: Home02 },
+    { href: '/settings/organization', label: t('app.nav.settings'), icon: Settings01 },
+  ];
 
+  const isCurrent = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
   const [signOutFailed, setSignOutFailed] = useState(false);
   const signOut = async () => {
     setSignOutFailed(false);
@@ -55,15 +68,16 @@ export function AppHeader({ user }: { user: ShellUser }) {
           >
             <AppLogo />
           </AriaLink>
-          <nav className="hidden items-center gap-1 md:flex">
+          <OrganizationSwitcher organizations={organizations} activeId={activeOrganizationId} />
+          <nav className="hidden items-center gap-1 lg:flex">
             {nav.map(({ href, label, icon: Icon }) => (
               <AriaLink
                 key={href}
                 href={href}
-                aria-current={pathname === href ? 'page' : undefined}
+                aria-current={isCurrent(href) ? 'page' : undefined}
                 className={cx(
                   'flex items-center gap-2 rounded-md px-3 py-2 text-md font-semibold text-secondary outline-focus-ring transition hover:bg-primary_hover hover:text-secondary_hover focus-visible:outline-2',
-                  pathname === href && 'bg-active text-secondary_hover',
+                  isCurrent(href) && 'bg-active text-secondary_hover',
                 )}
               >
                 <Icon className="size-5 text-fg-quaternary" aria-hidden="true" />

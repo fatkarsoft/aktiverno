@@ -1,0 +1,27 @@
+// audit module (DATABASE_DESIGN.md §3, SECURITY.md §6). Insert-only from the application; no secrets, minimal personal data.
+
+enum AuditActorType {
+  USER
+  SYSTEM
+  PLATFORM_ADMIN
+
+  @@map("audit_actor_type")
+}
+
+model AuditLog {
+  id             String         @id @db.Uuid
+  occurredAt     DateTime       @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  actorUserId    String?        @map("actor_user_id")
+  actorType      AuditActorType @map("actor_type")
+  organizationId String?        @map("organization_id")
+  action         String
+  targetType     String         @map("target_type")
+  targetId       String         @map("target_id")
+  ip             String?
+  userAgent      String?        @map("user_agent")
+  changes        Json?
+  requestId      String         @map("request_id")
+
+  @@index([organizationId, occurredAt])
+  @@map("audit_log")
+}
