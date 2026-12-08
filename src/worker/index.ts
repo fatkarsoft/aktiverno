@@ -15,14 +15,22 @@ const ROLL_SESSIONS_MS = 60 * 60 * 1000;
 let stopping = false;
 /** Agency booking holds (BR-BKG-03, SPR-007): lapsed holds are cancelled within about a minute. */
 const EXPIRE_HOLDS_MS = 60 * 1000;
+const EXPIRE_HOLDS_BATCH = 100;
+const EXPIRE_HOLDS_MAX_BATCHES = 50;
 let lastSessionRoll = 0;
 let lastHoldExpiry = 0;
 
 async function runScheduledJobs() {
   if (Date.now() - lastHoldExpiry >= EXPIRE_HOLDS_MS) {
     lastHoldExpiry = Date.now();
-    const { expired } = await expireHeldBookings();
-    if (expired > 0) logger.info({ event: 'bookings.holds_expired', expired }, 'pending bookings expired');
+    // Drain the backlog in short transactions (100 per batch); stop at a bound so other jobs still get their turn.
+    let total = 0;
+    for (let batch = 0; batch < EXPIRE_HOLDS_MAX_BATCHES && !stopping; batch++) {
+      const { expired } = await expireHeldBookings(EXPIRE_HOLDS_BATCH);
+      total += expired;
+      if (expired < EXPIRE_HOLDS_BATCH) break;
+    }
+    if (total > 0) logger.info({ event: 'bookings.holds_expired', expired: total }, 'pending bookings expired');
   }
   if (Date.now() - lastSessionRoll < ROLL_SESSIONS_MS) return;
   lastSessionRoll = Date.now();

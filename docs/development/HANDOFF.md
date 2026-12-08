@@ -38,8 +38,10 @@ SPR-007 → IN_REVIEW: agency booking. Owner decision 2026-12-09: no partnership
   form as staff, `apiBase`), bookings list for both kinds with status filter and pages, detail with hold deadline, confirm/reject
   (provider) and cancel source; provider start page shows pending requests; agency start page links to providers.
 - `pnpm db:seed` also creates sample activities (balloon with daily 06:00/07:00 times, ATV rental) through the normal use cases.
-- PR #21 review round 1: P1 fixed — migration `…_prefix_staff_idempotency_keys` prefixes existing staff keys with `own:` so
-  retries across the deployment still replay (verified on a simulated legacy row). P2s fixed: the pending filter spans the whole
+- PR #21 review: P1 fixed — migration `…_prefix_staff_idempotency_keys` prefixes every existing staff key exactly once with
+  `own:` (two steps via a per-row temporary value, so legacy `abc` and `own:abc` cannot collide); verified by replaying the SQL
+  migrations on a scratch database with both keys → `own:abc`, `own:own:abc`. The worker drains overdue holds in batches of 100
+  (max 50 per minute). P2s fixed: the pending filter spans the whole
   horizon (matches the start page count), the expiry job locks sessions in id order, exact cancellation cut-off on offer cards.
 - Commands: `pnpm check` ✓ (151 unit); `pnpm test:integration` ✓ (96, 14 files; new `agency-bookings.int.test.ts` 7 tests);
   `pnpm build` ✓; browser run (Chrome via Playwright): acente@ → Kapadokya Balon (Test) → 06:00, 3 adults → 13.500 TL request
