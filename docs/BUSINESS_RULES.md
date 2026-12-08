@@ -34,7 +34,7 @@ Never implement around an open question by inventing a rule; implement the propo
 ## 3. Tenant Kinds and Agency Access (ADR-0012; replaces partnerships)
 
 - BR-PRT-01 Every tenant is either a `PROVIDER` (Organizasyon: ATV, balloon…) or an `AGENCY` (Acente). The kind is set by the platform administration at creation and cannot be changed by the tenant.
-- BR-PRT-02 Agencies see and book every `ACTIVE` provider; there is no partnership step in the MVP.
+- BR-PRT-02 Agencies see and book every `ACTIVE` provider; there is no partnership step in the MVP (confirmed by the owner 2026-12-09; partnerships may come later on request). Agencies see only activities on sale and only the bookings they made themselves.
 - BR-PRT-03 Agency bookings are always created `PENDING` (capacity held) and confirmed or rejected by the provider. The activity's confirmation mode applies only to the future direct-customer channel.
 - BR-PRT-04 Tenants are created by the platform administration (no public sign-up). A user belongs to one organization for now; memberships stay many-to-many.
 - BR-PRT-05 Locale is fixed: Turkish UI, `Europe/Istanbul`, `TRY`.
@@ -97,12 +97,12 @@ stateDiagram-v2
 - BR-BKG-01 Statuses: `PENDING`, `CONFIRMED`, `CANCELLED`, `COMPLETED`, `NO_SHOW`. `CANCELLED`, `COMPLETED`, `NO_SHOW` are terminal.
 - BR-BKG-02 **DECIDED 2026-12-08:** bookings entered by the provider's staff are `CONFIRMED` at once; agency bookings always start
   `PENDING` and are approved by the provider (S7).
-- BR-BKG-03 `PENDING` bookings **hold capacity**. If not confirmed within the hold period (default 24 h, or before cut-off, whichever is earlier) they become `CANCELLED` with reason `EXPIRED`. [DECIDED 2026-12-08: 24 h hold; job in S7]
+- BR-BKG-03 `PENDING` bookings **hold capacity**. If not confirmed within the hold period (default 24 h, or before cut-off, whichever is earlier) they become `CANCELLED` with reason `EXPIRED`. [DECIDED 2026-12-08: 24 h hold; implemented S7: `hold_expires_at`, worker job every minute, the provider cannot confirm after the deadline (409 `HOLD_EXPIRED`); cancellations record `cancel_source`]
 - BR-BKG-04 Only `PENDING` and `CONFIRMED` bookings hold capacity ("active allocations").
 - BR-BKG-05 `COMPLETED`/`NO_SHOW` only on or after the session start; by operator roles with `booking:complete`.
 - BR-BKG-06 Modification is allowed only for `PENDING`/`CONFIRMED` bookings before the cut-off. A modification is one transaction: release old allocation, allocate new; if the new allocation fails, nothing changes.
 - BR-BKG-07 Cancellation releases capacity immediately. Cancellation fees/penalties are recorded as data only (no payment processing in MVP). [PENDING Q-06]
-- BR-BKG-08 Partners may cancel/modify their own bookings until the partner cut-off; after that only the operator may. [PENDING Q-05]
+- BR-BKG-08 Agencies may cancel their own bookings: a pending request until the start, a confirmed booking until the activity's cancellation cut-off (organization default 24 h); after that only the provider may. Modification follows in S8. [DECIDED with Q-05; implemented S7]
 - BR-BKG-09 Every state change is recorded with actor and reason (audit log, target `booking`; S6).
 - BR-BKG-12 (S6) Guest data: lead guest name and phone required; hotel/pickup, notes and agency reference optional (Q-15 decided).
 - BR-BKG-13 (S6) The total is the price list snapshot of the booked day; staff with `booking:update` may set a manual total, kept

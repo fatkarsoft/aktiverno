@@ -1,7 +1,7 @@
 import { db } from '@/infrastructure/database/client';
 import { logger } from '@/infrastructure/logging/logger';
 import { dispatchOutbox } from '@/infrastructure/outbox/outbox';
-import { rollSessionsForward } from '@/modules/reservations';
+import { expireHeldBookings, rollSessionsForward } from '@/modules/reservations';
 import { outboxHandlers } from './handlers';
 
 /**
@@ -13,9 +13,17 @@ const POLL_MS = Number(process.env.WORKER_POLL_MS ?? 2000);
 /** Scheduled jobs: generate sessions as days pass (SPR-005-T001). Several workers may run it; it is idempotent. */
 const ROLL_SESSIONS_MS = 60 * 60 * 1000;
 let stopping = false;
+/** Agency booking holds (BR-BKG-03, SPR-007): lapsed holds are cancelled within about a minute. */
+const EXPIRE_HOLDS_MS = 60 * 1000;
 let lastSessionRoll = 0;
+let lastHoldExpiry = 0;
 
 async function runScheduledJobs() {
+  if (Date.now() - lastHoldExpiry >= EXPIRE_HOLDS_MS) {
+    lastHoldExpiry = Date.now();
+    const { expired } = await expireHeldBookings();
+    if (expired > 0) logger.info({ event: 'bookings.holds_expired', expired }, 'pending bookings expired');
+  }
   if (Date.now() - lastSessionRoll < ROLL_SESSIONS_MS) return;
   lastSessionRoll = Date.now();
   const result = await rollSessionsForward();

@@ -39,3 +39,28 @@ export function bookingReference(random: (n: number) => Uint8Array): string {
   const chars = [...random(8)].map((b) => ALPHABET[b % ALPHABET.length]).join('');
   return `${chars.slice(0, 4)}-${chars.slice(4)}`;
 }
+
+/** Agency bookings hold capacity while they wait for the provider (BR-BKG-03, owner decision 2026-12-08). */
+export const HOLD_HOURS = 24;
+
+/**
+ * Deadline of a pending booking: 24 h after it was made, or the booking cut-off before the start, whichever is earlier
+ * (BR-BKG-03). Bookings are only accepted before the cut-off, so the deadline is always after `now`.
+ */
+export function holdExpiry(now: number, startsAt: number, cutoffMinutes: number, holdHours = HOLD_HOURS): number {
+  return Math.min(now + holdHours * 3_600_000, startsAt - cutoffMinutes * 60_000);
+}
+
+/**
+ * Whether an agency may still cancel its own booking (BR-BKG-08, Q-05): a pending request until the start, a confirmed
+ * booking until the activity's cancellation cut-off before the start. Later, only the provider may cancel.
+ */
+export function agencyMayCancel(
+  status: 'PENDING' | 'CONFIRMED',
+  now: number,
+  startsAt: number,
+  cancellationCutoffMinutes: number,
+): boolean {
+  if (status === 'PENDING') return now < startsAt;
+  return now <= startsAt - cancellationCutoffMinutes * 60_000;
+}

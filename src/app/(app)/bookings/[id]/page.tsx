@@ -3,7 +3,6 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { BookingDetail } from '@/features/bookings/booking-detail';
-import { ProviderOnlyNotice } from '@/features/organizations/provider-only-notice';
 import { requireWorkspace } from '@/features/organizations/workspace';
 import { getBooking } from '@/modules/reservations';
 import { isAppError } from '@/shared/errors';
@@ -18,7 +17,6 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const t = await getTranslations('bookings');
   const { active } = await requireWorkspace();
-  if (active.organization.kind !== 'PROVIDER') return <ProviderOnlyNotice />;
   if (!isUuid(id)) notFound();
   const booking = await getBooking(active, id).catch((error: unknown) => {
     if (isAppError(error) && error.code === 'NOT_FOUND') return null;
@@ -34,7 +32,9 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
         key={booking.id}
         organizationId={active.organization.organizationId}
         booking={booking}
+        isAgency={active.organization.kind === 'AGENCY'}
         canCancel={active.permissions.includes('booking:cancel')}
+        canConfirm={active.organization.kind === 'PROVIDER' && active.permissions.includes('booking:update')}
       />
     </div>
   );

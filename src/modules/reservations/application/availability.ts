@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { db } from '@/infrastructure/database/client';
-import { getActivity, type ActivityView } from '@/modules/catalog';
+import { getActivity, getSellableActivity, type ActivityView } from '@/modules/catalog';
 import type { AuthenticatedContext } from '@/modules/identity';
-import { authorizeForKind } from '@/modules/organizations';
+import { activeProvider, authorizeForKind } from '@/modules/organizations';
 import { AppError } from '@/shared/errors';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime, wallTimeToUtc } from '@/shared/zoned-time';
@@ -72,9 +72,23 @@ async function resourcePicture(organizationId: string, activityId: string, from:
     }));
 }
 
-const loadActivity = async (ctx: AuthenticatedContext, activityId: string) => {
+type Target = { organizationId: string; activity: ActivityView };
+
+/** The provider's own activity (staff). */
+const ownActivity = async (ctx: AuthenticatedContext, activityId: string): Promise<Target> => {
   const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'activity:read');
-  return { orgCtx, activity: await getActivity(orgCtx, activityId) };
+  return { organizationId: orgCtx.organization.organizationId, activity: await getActivity(orgCtx, activityId) };
+};
+
+/** An activity on sale at an active provider, seen by an agency (ADR-0012: every provider, no partnership). */
+export const agencyTarget = async (
+  ctx: AuthenticatedContext,
+  providerId: string,
+  activityId: string,
+): Promise<Target> => {
+  await authorizeForKind(ctx, 'AGENCY', 'availability:read');
+  await activeProvider(providerId);
+  return { organizationId: providerId, activity: await getSellableActivity(providerId, activityId) };
 };
 
 const latestStart = (activity: ActivityView) => Date.now() + activity.effectiveBookingCutoffMinutes * 60_000;
@@ -85,13 +99,30 @@ export async function sessionAvailability(
   activityId: string,
   range: z.infer<typeof sessionRangeSchema>,
 ): Promise<SessionAvailability[]> {
-  const { orgCtx, activity } = await loadActivity(ctx, activityId);
+  return sessionsOf(await ownActivity(ctx, activityId), range);
+}
+
+/** `sessionAvailability` for an agency browsing a provider (S7). Closed and cancelled times are not shown. */
+export async function agencySessionAvailability(
+  ctx: AuthenticatedContext,
+  providerId: string,
+  activityId: string,
+  range: z.infer<typeof sessionRangeSchema>,
+): Promise<SessionAvailability[]> {
+  const sessions = await sessionsOf(await agencyTarget(ctx, providerId, activityId), range);
+  return sessions.filter((s) => s.status === 'OPEN');
+}
+
+async function sessionsOf(
+  { organizationId, activity }: Target,
+  range: z.infer<typeof sessionRangeSchema>,
+): Promise<SessionAvailability[]> {
+  const activityId = activity.id;
   if (activity.bookingMode !== 'SESSION') {
     throw new AppError('CONFLICT', 'This activity is rented by time range.', {
       extensions: { reason: 'NOT_SESSION_MODE' },
     });
   }
-  const organizationId = orgCtx.organization.organizationId;
   const from = wallTimeToUtc(`${range.from}T00:00`, TIME_ZONE)!;
   const to = wallTimeToUtc(`${addDays(range.to, 1)}T00:00`, TIME_ZONE)!;
   const sessions = await db().activitySession.findMany({
@@ -147,7 +178,23 @@ export async function rentalAvailability(
   activityId: string,
   query: z.infer<typeof rentalQuerySchema>,
 ): Promise<RentalAvailability> {
-  const { orgCtx, activity } = await loadActivity(ctx, activityId);
+  return rentalOf(await ownActivity(ctx, activityId), query);
+}
+
+/** `rentalAvailability` for an agency browsing a provider (S7). */
+export async function agencyRentalAvailability(
+  ctx: AuthenticatedContext,
+  providerId: string,
+  activityId: string,
+  query: z.infer<typeof rentalQuerySchema>,
+): Promise<RentalAvailability> {
+  return rentalOf(await agencyTarget(ctx, providerId, activityId), query);
+}
+
+async function rentalOf(
+  { organizationId, activity }: Target,
+  query: z.infer<typeof rentalQuerySchema>,
+): Promise<RentalAvailability> {
   if (activity.bookingMode !== 'RENTAL') {
     throw new AppError('CONFLICT', 'This activity is sold in sessions.', { extensions: { reason: 'NOT_RENTAL_MODE' } });
   }
@@ -176,7 +223,7 @@ export async function rentalAvailability(
     reasons.push('BEYOND_HORIZON');
   }
   const range = occupancy(startsAt.getTime(), endsAt.getTime(), activity.preparationMinutes, activity.bufferMinutes);
-  const freeIn = await resourcePicture(orgCtx.organization.organizationId, activityId, range.start, range.end);
+  const freeIn = await resourcePicture(organizationId, activity.id, range.start, range.end);
   const remaining = sellableFromResources(activity.bookingUnit, freeIn(range));
   if (remaining === 0) reasons.push('FULL');
   return { start: query.start, end: query.end, remaining, bookable: reasons.length === 0, reasons };

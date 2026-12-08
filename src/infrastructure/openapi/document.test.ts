@@ -36,6 +36,15 @@ describe('OpenAPI document', () => {
       '/api/v1/bookings/quote',
       '/api/v1/bookings/{id}',
       '/api/v1/bookings/{id}/cancel',
+      '/api/v1/bookings/{id}/confirm',
+      '/api/v1/bookings/{id}/reject',
+      '/api/v1/providers',
+      '/api/v1/providers/{providerId}/activities',
+      '/api/v1/providers/{providerId}/activities/{id}',
+      '/api/v1/providers/{providerId}/activities/{id}/availability/sessions',
+      '/api/v1/providers/{providerId}/activities/{id}/availability/rental',
+      '/api/v1/providers/{providerId}/bookings/quote',
+      '/api/v1/providers/{providerId}/bookings',
       '/api/v1/openapi.json',
     ]);
   });

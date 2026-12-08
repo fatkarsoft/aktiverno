@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { bookingReference, participantsOf, participantsWithinLimits, seatsOf, unitsNeeded } from './booking';
+import {
+  agencyMayCancel,
+  bookingReference,
+  holdExpiry,
+  participantsOf,
+  participantsWithinLimits,
+  seatsOf,
+  unitsNeeded,
+} from './booking';
 
 describe('booking rules', () => {
   const lines = [
@@ -32,5 +40,19 @@ describe('booking rules', () => {
   it('makes readable references', () => {
     const reference = bookingReference((n) => Uint8Array.from({ length: n }, (_, i) => i * 7));
     expect(reference).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+  });
+});
+
+describe('agency holds and cancellation (S7)', () => {
+  const H = 3_600_000;
+  it('holds for 24 h unless the cut-off comes first', () => {
+    expect(holdExpiry(0, 100 * H, 60)).toBe(24 * H);
+    expect(holdExpiry(0, 10 * H, 60)).toBe(9 * H);
+  });
+  it('lets agencies cancel pending requests until the start and confirmed ones until the cancellation cut-off', () => {
+    expect(agencyMayCancel('PENDING', 9 * H, 10 * H, 24 * 60)).toBe(true);
+    expect(agencyMayCancel('PENDING', 10 * H, 10 * H, 0)).toBe(false);
+    expect(agencyMayCancel('CONFIRMED', 0, 48 * H, 24 * 60)).toBe(true);
+    expect(agencyMayCancel('CONFIRMED', 25 * H, 48 * H, 24 * 60)).toBe(false);
   });
 });

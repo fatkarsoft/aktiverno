@@ -31,24 +31,38 @@ const REASONS = [
   'BEYOND_HORIZON',
 ] as const;
 
-/** New booking by the provider's staff: activity → time → amounts → live price → guest → confirm (SPR-006). */
+/**
+ * New booking: activity → time → amounts → live price → guest → confirm. Provider staff book their own activities
+ * (`apiBase` = /api/v1, confirmed at once, SPR-006); agencies send a request to a provider (`apiBase` =
+ * /api/v1/providers/{id}, pending until the provider confirms, SPR-007).
+ */
 export function NewBookingForm({
   organizationId,
   activities,
   today,
   canOverride,
   canCreate,
+  apiBase = '/api/v1',
+  forAgency = false,
+  backHref = '/bookings',
+  initialActivityId,
 }: {
   organizationId: string;
   activities: ActivityOption[];
   today: string;
   canOverride: boolean;
   canCreate: boolean;
+  apiBase?: string;
+  forAgency?: boolean;
+  backHref?: string;
+  initialActivityId?: string;
 }) {
   const t = useTranslations('bookings.form');
   const router = useRouter();
   const headers = { 'x-organization-id': organizationId };
-  const [activityId, setActivityId] = useState(activities[0]?.id ?? '');
+  const [activityId, setActivityId] = useState(
+    activities.find((a) => a.id === initialActivityId)?.id ?? activities[0]?.id ?? '',
+  );
   const activity = activities.find((a) => a.id === activityId);
   const [date, setDate] = useState(today);
   // Async results are stored with the request they answer; a stale answer is simply not shown.
@@ -60,7 +74,7 @@ export function NewBookingForm({
   const [units, setUnits] = useState('1');
   const [quoteFor, setQuoteFor] = useState<{ key: string; quote: Quote | null; error: string | null } | null>(null);
   const [manualTotal, setManualTotal] = useState('');
-  const [guest, setGuest] = useState({ name: '', phone: '', pickup: '', notes: '' });
+  const [guest, setGuest] = useState({ name: '', phone: '', pickup: '', notes: '', reference: '' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // One key per form: a double click or a retry after a network error never books twice.
@@ -82,10 +96,10 @@ export function NewBookingForm({
     if (!sessionsKey) return;
     const [id] = sessionsKey.split('|');
     void apiRequest<{ data: SessionAvailability[] }>(
-      `/api/v1/activities/${id}/availability/sessions?from=${date}&to=${date}`,
+      `${apiBase}/activities/${id}/availability/sessions?from=${date}&to=${date}`,
       { method: 'GET' },
     ).then((result) => setSessionsFor({ key: sessionsKey, data: result.ok ? result.data.data : [] }));
-  }, [sessionsKey, date]);
+  }, [sessionsKey, date, apiBase]);
 
   const slot = useMemo(() => {
     if (!activity) return null;
@@ -114,7 +128,7 @@ export function NewBookingForm({
   useEffect(() => {
     if (!quoteKey) return;
     const timer = setTimeout(() => {
-      void apiRequest<Quote>('/api/v1/bookings/quote', { method: 'POST', body: JSON.parse(quoteKey), headers }).then(
+      void apiRequest<Quote>(`${apiBase}/bookings/quote`, { method: 'POST', body: JSON.parse(quoteKey), headers }).then(
         (result) =>
           setQuoteFor({
             key: quoteKey,
@@ -135,7 +149,7 @@ export function NewBookingForm({
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch('/api/v1/bookings', {
+      const response = await fetch(`${apiBase}/bookings`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'idempotency-key': idempotencyKey.current, ...headers },
         body: JSON.stringify({
@@ -144,6 +158,7 @@ export function NewBookingForm({
           leadGuestPhone: guest.phone.trim(),
           pickupInfo: guest.pickup.trim() || null,
           notes: guest.notes.trim() || null,
+          ...(forAgency ? { agencyReference: guest.reference.trim() || null } : {}),
           ...(total !== null ? { totalMinor: total } : {}),
         }),
       });
@@ -328,16 +343,25 @@ export function NewBookingForm({
             onChange={(notes) => setGuest((g) => ({ ...g, notes }))}
             maxLength={2000}
           />
+          {forAgency && (
+            <Input
+              label={t('agencyReference')}
+              value={guest.reference}
+              onChange={(reference) => setGuest((g) => ({ ...g, reference }))}
+              maxLength={60}
+            />
+          )}
         </div>
       </section>
 
+      {forAgency && <FormAlert tone="info">{t('requestHint')}</FormAlert>}
       {error && <FormAlert>{error}</FormAlert>}
       <div className="flex justify-end gap-3">
-        <Button color="secondary" size="lg" href="/bookings">
+        <Button color="secondary" size="lg" href={backHref}>
           {t('cancel')}
         </Button>
         <Button type="submit" size="lg" isLoading={busy} isDisabled={!quote} showTextWhileLoading>
-          {t('submit')}
+          {forAgency ? t('submitRequest') : t('submit')}
         </Button>
       </div>
     </form>

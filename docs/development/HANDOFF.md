@@ -1,25 +1,76 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4b (model correction)
+Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 7 (agency booking)
 
 ## Current Branch
-`feature/SPR-006-bookings` (based on `main` `f4f7013`).
+`feature/agency-booking` (based on `main` `1538a5a`).
 
 ## Working Agreement (owner, 2026-12-08)
+- "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
+- Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.
+- Owner runs locally: `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:deploy` (or `pnpm db:migrate`),
+  `pnpm db:seed`, `pnpm dev`, `pnpm worker`. After pulling new migrations: `pnpm db:migrate` + `pnpm db:generate`, then restart dev.
+- The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it is preserved (stash/pop) when updating and
+  never committed.
+
+## Last Completed Task
+Sprint 6 (PR #19) and the dev seed (PR #20: `pnpm db:seed`, test accounts with password = email).
+
+## Current Task
+SPR-007 → IN_REVIEW: agency booking. Owner decision 2026-12-09: no partnerships for now; every agency sees every active provider.
+
+## Summary of Changes (SPR-007)
+- Migration `…_agency_bookings`: `booking.cancel_source` enum + CHECK (set iff CANCELLED), CHECK pending ⇒ hold + agency,
+  indexes `(agency_organization_id, starts_at)` and pending holds.
+- organizations `directory.ts`: `listProviders` (agencies), `activeProvider` (share-locks the profile in a transaction, so a
+  suspension cannot interleave with a booking), `organizationNames`.
+- catalog: `listSellableActivities`, `getSellableActivity` (ACTIVE only), `activityNames`.
+- reservations: `agency-catalog.ts` (reduced `OfferView` with today's prices); availability split into authorization + calculation
+  (`agencySessionAvailability` shows open times only, `agencyRentalAvailability`); bookings: one create path for staff and agencies
+  (agency → PENDING, `hold_expires_at` = min(now + 24 h, start − cut-off), idempotency keys namespaced `agency:{id}:` / `own:`),
+  `quoteAgencyBooking`, `confirmBooking` (409 `HOLD_EXPIRED` after the deadline), `rejectBooking`, kind-aware `cancelBooking`
+  (agency: own bookings; confirmed only until the cancellation cut-off), `expireHeldBookings` (worker, every minute, SKIP LOCKED),
+  audit entries in the provider's and the agency's log, kind-aware reads, cursor pagination (`{ data, nextCursor }`, P2 from S6),
+  `countPendingBookings`.
+- API: `/providers…` (7 routes), `/bookings/{id}/confirm|reject`; OpenAPI updated.
+- UI: agency nav (Randevular, Organizasyonlar), provider directory, provider page with activity cards, booking request form (same
+  form as staff, `apiBase`), bookings list for both kinds with status filter and pages, detail with hold deadline, confirm/reject
+  (provider) and cancel source; provider start page shows pending requests; agency start page links to providers.
+- `pnpm db:seed` also creates sample activities (balloon with daily 06:00/07:00 times, ATV rental) through the normal use cases.
+- Commands: `pnpm check` ✓ (151 unit); `pnpm test:integration` ✓ (95, 14 files; new `agency-bookings.int.test.ts` 6 tests);
+  `pnpm build` ✓; browser run (Chrome via Playwright): acente@ → Kapadokya Balon (Test) → 06:00, 3 adults → 13.500 TL request
+  JLVW-9QT5 PENDING (hold until 00:28 next day) → organizasyon@ start page "1 onay bekleyen talep" → confirm → agency sees Onaylı.
+
+## Next Action
+1. This PR: CI green and no P1/security finding → merge; sync the owner's clone.
+2. Sprint 8: booking lifecycle (modify by staff and agency, complete/no-show, unit assignment), notifications in S9.
+
+---
+
+## History (previous handoffs)
+
+### 2026-12-08 — Sprint 6
+#### Last Agent
+Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4b (model correction)
+
+#### Current Branch
+`feature/SPR-006-bookings` (based on `main` `f4f7013`).
+
+#### Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
 - Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.
 - Owner runs locally: `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:deploy`, `pnpm dev`, `pnpm worker`.
 - The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it was preserved (stash/pop) when updating.
 
-## Last Completed Task
+#### Last Completed Task
 Sprint 5 (PRs #14–#17) and the UI wording change (PR #18: "randevu saati" / "randevu").
 
-## Current Task
+#### Current Task
 SPR-006 → IN_REVIEW: booking engine. Owner decisions: 24 h hold for agency bookings (S7), lead guest name + phone, provider bookings
 confirmed at once, list price snapshot with optional manual total.
 
-## Summary of Changes (SPR-006)
+#### Summary of Changes (SPR-006)
 - Migration `…_bookings`: `booking`, `booking_line`, `resource_allocation` (+ CHECKs, active-allocation index).
 - `reservations/domain/booking.ts` (seats, units needed per requirement, limits, references) + tests.
 - `reservations/application/busy.ts`: unavailability + active allocations; ordered pool locks. Used by availability, bookings and
@@ -38,7 +89,7 @@ confirmed at once, list price snapshot with optional manual total.
 - Note: a stray `/migration.sql` in the sandbox root (an empty-variable `cat >>`) could not be removed by the agent (safety check);
   it is outside the repo and harmless.
 
-## Previous summary (SPR-005-T003)
+#### Previous summary (SPR-005-T003)
 - Migration `…_activity_prices`: `activity_price` (category code or null per resource, optional season dates, amount in kuruş),
   CHECKs, partial unique default, GiST no-overlap per category.
 - `catalog/domain/pricing.ts` (table validation, `resolvePrice`, `missingDefaults`) + unit tests; `catalog/application/prices.ts`
@@ -51,7 +102,7 @@ confirmed at once, list price snapshot with optional manual total.
   + `FETCH_HEAD` in this sandbox.
 - Commands: `pnpm check` ✓; `prices.int.test.ts` ✓ (4); full suite + build (see PR).
 
-## Previous summary (SPR-005-T002)
+#### Previous summary (SPR-005-T002)
 - `reservations/domain/availability.ts`: occupancy (preparation/buffer), free units (peak over the range), sellable amount from
   requirements, session remaining, rental rule checks (opening ranges incl. until 24:00, duration, step) + unit tests.
 - `reservations/application/availability.ts`: `sessionAvailability` (per session: remaining, bookable, reason) and
@@ -62,7 +113,7 @@ confirmed at once, list price snapshot with optional manual total.
   remaining plan); OpenAPI declares `from`/`to` for the sessions list.
 - Commands: `pnpm check` ✓ (139 unit); `availability.int.test.ts` ✓ (3); `sessions.int.test.ts` ✓ (8); full suite + build (see PR).
 
-## Previous summary (SPR-005-T001)
+#### Previous summary (SPR-005-T001)
 - Migration `…_schedules_sessions`: `schedule`, `activity_session` (Better Auth owns `session`), CHECKs, unique `(activity_id, starts_at)`.
 - `reservations/domain/schedule.ts` (dates, ISO weekdays, occurrences, `SESSION_HORIZON_DAYS = 90`) + unit tests.
 - `reservations/application/sessions.ts`: plans CRUD with sync (create missing, remove future OPEN unbooked sessions not in the plan),
@@ -74,7 +125,7 @@ confirmed at once, list price snapshot with optional manual total.
   activity editor. PR #13 P2 fixed: opening ranges keep their order while editing (sorted when saving).
 - Commands: `pnpm check` ✓ (134 unit); `sessions.int.test.ts` ✓ (7); full `pnpm test:integration` and `pnpm build` (see PR).
 
-## Previous summary (SPR-004B-T003)
+#### Previous summary (SPR-004B-T003)
 - `authorizeForKind(ctx, kind, permission?)` in the organizations contract: kind before permission (consistent `KIND_REQUIRED`);
   used by catalog activities, resources and activity setup.
 - Platform-admin list/detail reads audited (`platform.organizations_listed`, `organization.viewed`); admin audits use actor
@@ -87,7 +138,7 @@ confirmed at once, list price snapshot with optional manual total.
 - Commands: `pnpm check` ✓ (130 unit); `pnpm test:integration` ✓ (64); `pnpm build` ✓; browser run (two Monday ranges saved and
   reloaded, min>max message, agency notice, no console warnings).
 
-## Summary of Changes (SPR-004B-T002)
+#### Summary of Changes (SPR-004B-T002)
 - Better Auth `disableSignUp`; `/sign-up`, `/onboarding`, invitations (API, pages, email, outbox handler) removed.
 - identity `accounts.ts`: `findOrCreateUser` (advisory lock per email, verified), `issueSetPasswordLink` (Better Auth reset token,
   7 days, only while no password, replaces earlier links), `requirePlatformAdmin` (404 otherwise). `/set-password` page.
@@ -104,7 +155,7 @@ confirmed at once, list price snapshot with optional manual total.
   sets password → creates provider + agency → owner sets password, lands in workspace (no switcher) → adds staff → staff signs in;
   staff `/admin` 404; `/sign-up` 404; suspend → API 403 → reactivate.
 
-## Summary of Changes (SPR-004B-T001)
+#### Summary of Changes (SPR-004B-T001)
 - Migration `20261208150000_tenant_kinds_turkish`: enum `organization_kind`; `kind` derived from old capabilities (OPERATOR → PROVIDER,
   else AGENCY); drops `capabilities`, `country`, `time_zone`, `default_currency`, `default_locale`; `{tr,en}` JSON texts → text (Turkish,
   English fallback).
@@ -114,7 +165,7 @@ confirmed at once, list price snapshot with optional manual total.
   "Organizasyon"/"Acente" labels.
 - Docs: ADR-0012, BUSINESS_RULES §2–3, DATABASE_DESIGN, API_CONTRACT, ARCHITECTURE, SECURITY, UI_GUIDELINES, TD-012, ROADMAP (S4b), TASKS.
 
-## Previous summary (Sprint 4)
+#### Previous summary (Sprint 4)
 - Migration `…_resources`: `resource_pool`, `resource_unit`, `resource_unavailability` with CHECKs and a GiST exclusion per unit.
 - `reservations` module (first part): `domain/capacity.ts` (`peakQuantity` sweep over half-open ranges), `application/resources.ts`
   (pool row lock serializes capacity changes; unit-tracking pools keep quantity = active units; unavailability never exceeds the pool;
@@ -123,12 +174,12 @@ confirmed at once, list price snapshot with optional manual total.
 - API `/api/v1/resource-pools[/{id}[/units]]`, `/api/v1/resource-units/{id}`, `/api/v1/resource-unavailabilities[/{id}]` (UUID params → 404); OpenAPI.
 - UI: "Kaynaklar" nav (operators), pool list + create, pool detail (settings, archive, units, unavailable periods).
 
-## Commands Executed (sandbox: Node 22, PostgreSQL 16, Redis)
+#### Commands Executed (sandbox: Node 22, PostgreSQL 16, Redis)
 - `pnpm check` ✓ (137 unit tests); `resources.int.test.ts` ✓ (7); `pnpm build` ✓.
 - Browser run: create organization → create "ATV (tek kişilik)" × 12 → add 3-unit maintenance window (shown in Istanbul time) →
   10-unit overlap refused → shrinking to 2 refused → unit-tracked "Atlar" with two horses → unit window → retiring that horse refused.
 
-## PR 2 (activities) — summary
+#### PR 2 (activities) — summary
 - Migration `…_catalog`: `activity` (ADR-0011 fields), `participant_category`, `catalog_settings`, `activity_resource_requirement` (reservations).
 - `catalog` module: readiness rules (`domain/activity.ts`), activities/categories/settings use cases; `lockActivity` + `setActivityStatusInTx`
   for `reservations`, which owns requirements and composes activity detail/status (readiness re-checked under the activity lock; an
@@ -140,13 +191,10 @@ confirmed at once, list price snapshot with optional manual total.
 - Commands: `pnpm check` ✓ (143 unit); `pnpm test:integration` ✓; `pnpm build` ✓; browser run: rental by ATV count put on sale after pool +
   opening hours; balloon session with categories + session capacity; active guard; booking rules saved.
 
-## Next Action
+#### Next Action
 1. This PR: CI green and no P1/security finding → merge.
 2. Sprint 7: agency booking (agency browses providers/activities/availability, PENDING with 24 h hold, provider approves/rejects).
 
----
-
-## History (previous handoffs)
 
 ### Sprint 3 PR 2 (members, invitations, outbox)
 

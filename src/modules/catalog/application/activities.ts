@@ -312,6 +312,40 @@ export async function getActivity(ctx: AuthenticatedContext, activityId: string)
   return toView(row, await settingsOf(db(), organizationId));
 }
 
+/**
+ * Activities a provider has on sale (`ACTIVE`), for the agency booking flow (S7). No authorization here: callers have
+ * already authorized the agency and checked that the provider is active (ADR-0012).
+ */
+export async function listSellableActivities(organizationId: string): Promise<ActivityView[]> {
+  const [rows, settings] = await Promise.all([
+    db().activity.findMany({
+      where: { organizationId, status: 'ACTIVE' },
+      include: { participantCategories: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    }),
+    settingsOf(db(), organizationId),
+  ]);
+  return rows.map((row) => toView(row, settings));
+}
+
+/** One activity on sale (`ACTIVE`); anything else is not found (same caller contract as `listSellableActivities`). */
+export async function getSellableActivity(organizationId: string, activityId: string): Promise<ActivityView> {
+  const row = await db().activity.findFirst({
+    where: { id: activityId, organizationId, status: 'ACTIVE' },
+    include: { participantCategories: true },
+  });
+  if (!row) throw new AppError('NOT_FOUND', 'Activity not found.');
+  return toView(row, await settingsOf(db(), organizationId));
+}
+
+/** Names of activities by id (booking lists; ids come from rows the caller was already allowed to read). */
+export async function activityNames(ids: readonly string[]): Promise<Map<string, string>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const rows = await db().activity.findMany({ where: { id: { in: unique } }, select: { id: true, name: true } });
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
 /** Readiness issues of an activity given its requirement modes (owned by `reservations`). */
 export async function activityReadiness(
   ctx: AuthenticatedContext,

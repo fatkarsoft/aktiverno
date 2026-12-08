@@ -49,7 +49,10 @@ export function AppHeader({
               { href: '/activities', label: t('activities.nav'), icon: Compass03 },
               { href: '/resources', label: t('resources.nav'), icon: Truck01 },
             ]
-          : []),
+          : [
+              { href: '/bookings', label: t('bookings.nav'), icon: CalendarCheck01 },
+              { href: '/providers', label: t('providers.nav'), icon: Building07 },
+            ]),
         { href: '/settings', label: t('app.nav.settings'), icon: Settings01 },
         ...(isPlatformAdmin ? [{ href: '/admin', label: t('admin.nav'), icon: Building07 }] : []),
       ]
