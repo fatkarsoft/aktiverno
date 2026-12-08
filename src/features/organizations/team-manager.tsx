@@ -1,15 +1,17 @@
 'use client';
 
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { FormAlert } from '@/features/auth/auth-card';
-import type { InvitationView, MemberView, Role } from '@/modules/organizations/contracts/views';
+import type { MemberView, Role, SetPasswordLink } from '@/modules/organizations/contracts/views';
 import { Avatar } from '@/ui/components/base/avatar/avatar';
+import { Badge } from '@/ui/components/base/badges/badges';
 import { Button } from '@/ui/components/base/buttons/button';
 import { Input } from '@/ui/components/base/input/input';
 import { NativeSelect } from '@/ui/components/base/select/select-native';
 import { apiRequest, type Problem } from './api-client';
+import { SetPasswordLinkBox } from './set-password-link';
 import { teamErrorKey } from './team-error';
 
 const ROLE_ORDER: Role[] = ['owner', 'manager', 'reservationStaff', 'salesStaff', 'operationsStaff'];
@@ -22,27 +24,29 @@ const initials = (name: string) =>
     .map((part) => part[0]?.toLocaleUpperCase())
     .join('');
 
-/** Team page: members (role change, remove, leave) and invitations. Actions are permission-gated on the server too. */
+/**
+ * Team page: members (role change, remove, leave), adding people and set-password links (ADR-0012). Actions are
+ * permission-gated on the server too.
+ */
 export function TeamManager({
   organizationId,
   members,
-  invitations,
   can,
   isOwner,
 }: {
   organizationId: string;
   members: MemberView[];
-  invitations: InvitationView[] | null;
   can: { update: boolean; remove: boolean; invite: boolean };
   isOwner: boolean;
 }) {
   const t = useTranslations('org');
-  const format = useFormatter();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The last issued link, shown once (it is not kept anywhere else in the UI).
+  const [issued, setIssued] = useState<{ memberId: string; name: string; link: SetPasswordLink } | null>(null);
   // Roles this user may assign: only owners can grant the owner role.
   const assignable = ROLE_ORDER.filter((role) => role !== 'owner' || isOwner);
   const roleOptions = (current: Role | null) =>
@@ -55,6 +59,7 @@ export function TeamManager({
     setBusy(true);
     setError(null);
     setNotice(null);
+    setIssued(null);
     try {
       const result = await action();
       if (!result.ok) {
@@ -83,32 +88,53 @@ export function TeamManager({
       if (result.ok && member.isYou) router.replace('/');
       return result;
     });
-  const cancel = (invitation: InvitationView) =>
-    run(() => apiRequest(`/api/v1/invitations/${invitation.invitationId}`, { method: 'DELETE', headers: scoped }));
-
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<Role>('reservationStaff');
-  const invite = (event: FormEvent<HTMLFormElement>) => {
+  const [newName, setNewName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newRole, setNewRole] = useState<Role>('reservationStaff');
+  const add = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const email = inviteEmail.trim();
+    const name = newName.trim();
+    let link: SetPasswordLink | null = null;
+    let memberId = '';
     void run(
       async () => {
-        const result = await apiRequest('/api/v1/invitations', {
+        const result = await apiRequest<{ member: MemberView; setPasswordLink: SetPasswordLink }>('/api/v1/members', {
           method: 'POST',
-          body: { email, role: inviteRole },
+          body: { name, email: newEmail.trim(), role: newRole },
           headers: scoped,
         });
-        if (result.ok) setInviteEmail('');
+        if (result.ok) {
+          setNewName('');
+          setNewEmail('');
+          link = result.data.setPasswordLink;
+          memberId = result.data.member.memberId;
+        }
         return result;
       },
-      t('team.invite.sent', { email }),
-    );
+      t('team.add.done', { name }),
+    ).then(() => {
+      if (link) setIssued({ memberId, name, link });
+    });
+  };
+  const newLink = (member: MemberView) => {
+    let link: SetPasswordLink | null = null;
+    void run(async () => {
+      const result = await apiRequest<SetPasswordLink>(`/api/v1/members/${member.memberId}/set-password-link`, {
+        method: 'POST',
+        headers: scoped,
+      });
+      if (result.ok) link = result.data;
+      return result;
+    }).then(() => {
+      if (link) setIssued({ memberId: member.memberId, name: member.name, link });
+    });
   };
 
   return (
     <div className="flex flex-col gap-8">
       {error && <FormAlert>{error}</FormAlert>}
       {notice && <FormAlert tone="info">{notice}</FormAlert>}
+      {issued && <SetPasswordLinkBox link={issued.link} name={issued.name} />}
 
       <section className="overflow-hidden rounded-xl border border-secondary bg-primary shadow-xs">
         <ul className="divide-y divide-secondary">
@@ -125,8 +151,18 @@ export function TeamManager({
                   </span>
                   <span className="truncate text-sm text-tertiary">{member.email}</span>
                 </div>
+                {!member.passwordSet && (
+                  <Badge color="warning" size="sm">
+                    {t('team.passwordPending')}
+                  </Badge>
+                )}
               </div>
               <div className="flex items-center gap-3">
+                {can.invite && !member.passwordSet && (isOwner || member.role !== 'owner') && (
+                  <Button size="sm" color="secondary" isDisabled={busy} onPress={() => newLink(member)}>
+                    {t('team.newLink')}
+                  </Button>
+                )}
                 {can.update && (isOwner || member.role !== 'owner') ? (
                   <NativeSelect
                     aria-label={t('team.changeRole', { name: member.name })}
@@ -154,7 +190,7 @@ export function TeamManager({
                         {member.isYou ? t('team.leave') : t('team.remove')}
                       </Button>
                       <Button size="sm" color="secondary" onPress={() => setConfirming(null)}>
-                        {t('onboarding.cancel')}
+                        {t('team.cancel')}
                       </Button>
                     </span>
                   ) : (
@@ -168,65 +204,43 @@ export function TeamManager({
         </ul>
       </section>
 
-      {can.invite && invitations && (
-        <>
-          <section className="flex flex-col gap-4">
-            <h2 className="text-md font-semibold text-primary">{t('team.invite.title')}</h2>
-            <form onSubmit={invite} className="flex flex-col gap-4 sm:flex-row sm:items-end">
-              <Input
-                className="flex-1"
-                label={t('team.invite.email')}
-                type="email"
-                name="email"
-                value={inviteEmail}
-                onChange={setInviteEmail}
-                isRequired
-                hideRequiredIndicator
-                placeholder="ornek@sirket.com"
-              />
-              <NativeSelect
-                label={t('team.role')}
-                className="sm:w-56"
-                value={inviteRole}
-                onChange={(event) => setInviteRole(event.target.value as Role)}
-                options={assignable.map((role) => ({ value: role, label: t(`roles.${role}`) }))}
-              />
-              <Button type="submit" size="md" isLoading={busy} showTextWhileLoading>
-                {t('team.invite.submit')}
-              </Button>
-            </form>
-          </section>
-
-          <section className="flex flex-col gap-4">
-            <h2 className="text-md font-semibold text-primary">{t('team.pending.title')}</h2>
-            {invitations.length === 0 ? (
-              <p className="text-sm text-tertiary">{t('team.pending.empty')}</p>
-            ) : (
-              <ul className="divide-y divide-secondary overflow-hidden rounded-xl border border-secondary bg-primary shadow-xs">
-                {invitations.map((invitation) => (
-                  <li
-                    key={invitation.invitationId}
-                    className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:px-6"
-                  >
-                    <div className="flex min-w-0 flex-col">
-                      <span className="truncate text-sm font-semibold text-primary">{invitation.email}</span>
-                      <span className="text-sm text-tertiary">
-                        {invitation.role ? t(`roles.${invitation.role}`) : '—'} ·{' '}
-                        {t('team.pending.invitedBy', { name: invitation.invitedBy })} ·{' '}
-                        {t('team.pending.expires', {
-                          date: format.dateTime(new Date(invitation.expiresAt), { dateStyle: 'medium' }),
-                        })}
-                      </span>
-                    </div>
-                    <Button size="sm" color="tertiary" isDisabled={busy} onPress={() => void cancel(invitation)}>
-                      {t('team.pending.cancel')}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
+      {can.invite && (
+        <section className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-md font-semibold text-primary">{t('team.add.title')}</h2>
+            <p className="text-sm text-tertiary">{t('team.add.hint')}</p>
+          </div>
+          <form onSubmit={add} className="grid gap-4 sm:grid-cols-[1fr_1fr_14rem_auto] sm:items-end">
+            <Input
+              label={t('team.add.name')}
+              name="name"
+              value={newName}
+              onChange={setNewName}
+              isRequired
+              hideRequiredIndicator
+              maxLength={120}
+            />
+            <Input
+              label={t('team.add.email')}
+              type="email"
+              name="email"
+              value={newEmail}
+              onChange={setNewEmail}
+              isRequired
+              hideRequiredIndicator
+              placeholder="ornek@sirket.com"
+            />
+            <NativeSelect
+              label={t('team.role')}
+              value={newRole}
+              onChange={(event) => setNewRole(event.target.value as Role)}
+              options={assignable.map((role) => ({ value: role, label: t(`roles.${role}`) }))}
+            />
+            <Button type="submit" size="md" isLoading={busy} showTextWhileLoading>
+              {t('team.add.submit')}
+            </Button>
+          </form>
+        </section>
       )}
     </div>
   );

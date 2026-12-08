@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { invitationEmail, passwordResetEmail, verificationEmail } from './auth-emails';
+import { passwordResetEmail, verificationEmail } from './auth-emails';
 
 describe('auth emails (Turkish only)', () => {
   it('renders verification and reset emails with the link', () => {
@@ -21,13 +21,5 @@ describe('auth emails (Turkish only)', () => {
     expect(message.html).not.toContain('<script>');
     expect(message.html).toContain('&lt;script&gt;');
     expect(message.html).toContain('a=1&amp;b=2');
-    const invite = invitationEmail('x@example.com', {
-      inviterName: '<b>',
-      organizationName: 'A & B',
-      roleLabel: 'Sahip',
-      url: 'http://x/i/1',
-    });
-    expect(invite.html).toContain('A &amp; B');
-    expect(invite.subject).toContain('A & B');
   });
 });

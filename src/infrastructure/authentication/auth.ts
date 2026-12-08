@@ -25,7 +25,8 @@ import { uuidv7 } from '@/shared/ids';
 
 /**
  * Better Auth configuration (ADR-0008, docs/SECURITY.md §1).
- * - Email + password; email verification is required before sign-in.
+ * - Email + password, no public sign-up (ADR-0012): accounts are created by the platform admin or an organization owner
+ *   (identity `findOrCreateUser`, verified) and get their password through a set-password link (a reset token).
  * - Sessions in HTTP-only cookies (Secure in production), 7 days, refreshed daily.
  * - Password reset links expire after 1 hour and revoke all existing sessions.
  * - IDs are UUIDv7 (TD-011). Telemetry is disabled. Origin/CSRF checks are always on.
@@ -57,7 +58,6 @@ const OPEN_ORGANIZATION_PATHS = new Set<string>();
 /** Per-IP limits by auth endpoint (window in seconds). Other auth endpoints: 100 requests / 60 s. */
 export const IP_RATE_LIMITS: Record<string, RateLimitRule> = {
   '/sign-in/email': { window: 60, max: 10 },
-  '/sign-up/email': { window: 60 * 60, max: 20 },
   '/request-password-reset': { window: 15 * 60, max: 5 },
   '/send-verification-email': { window: 15 * 60, max: 5 },
   '/reset-password': { window: 15 * 60, max: 10 },
@@ -122,6 +122,7 @@ export function createAuth(deps: AuthDependencies) {
     },
     emailAndPassword: {
       enabled: true,
+      disableSignUp: true,
       requireEmailVerification: true,
       autoSignIn: false,
       minPasswordLength: PASSWORD_MIN_LENGTH,
@@ -133,7 +134,7 @@ export function createAuth(deps: AuthDependencies) {
       },
     },
     emailVerification: {
-      sendOnSignUp: true,
+      sendOnSignUp: false,
       autoSignInAfterVerification: true,
       expiresIn: 60 * 60 * 24,
       sendVerificationEmail: async ({ user, url }) => {

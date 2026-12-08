@@ -6,7 +6,7 @@ IDs: `FR-<AREA>-<NN>`. Status: all **[PROPOSED]** unless marked. Business rules 
 
 | ID | Requirement |
 |---|---|
-| FR-IAM-01 | Users register / sign in with email + password. Email must be verified before joining or creating an organization. |
+| FR-IAM-01 | Users sign in with email + password. There is no public registration (ADR-0012): accounts are created by the platform administration or an organization owner/manager, and the user chooses a password through a one-time set-password link. |
 | FR-IAM-02 | Password reset via time-limited email link. |
 | FR-IAM-03 | Session-based auth for web (HTTP-only secure cookies). Bearer-token auth for future mobile/API clients (TD-006). |
 | FR-IAM-04 | A user can belong to multiple organizations and switch the active organization. The active organization is stored server-side in the session. |
@@ -17,10 +17,10 @@ IDs: `FR-<AREA>-<NN>`. Status: all **[PROPOSED]** unless marked. Business rules 
 
 | ID | Requirement |
 |---|---|
-| FR-ORG-01 | A verified user creates an organization and becomes its Owner. |
+| FR-ORG-01 | The platform administration creates an organization (provider) or agency together with its first user, who becomes its Owner (ADR-0012). |
 | FR-ORG-02 | Organization profile: legal name, display name, slug, country, time zone (IANA), default currency, default locale, contact data, tax number (optional). |
 | FR-ORG-03 | Capabilities: `OPERATOR`, `PARTNER` (one or both). Self-selected by the organization; a platform admin can suspend (Q-11, decided). |
-| FR-ORG-04 | Owners/managers invite users by email with a role; invitations expire (default 7 days). |
+| FR-ORG-04 | Owners/managers add people with name, email and role; the person gets a set-password link (7 days). One organization per user for now; the model allows several. |
 | FR-ORG-05 | Members can be assigned roles, suspended or removed. The last Owner cannot be removed or demoted. |
 | FR-ORG-06 | Branches: an operator may define branches (locations) and scope activities/resources/members to branches. [PENDING Q-08: MVP or later] |
 
@@ -126,7 +126,7 @@ IDs: `FR-<AREA>-<NN>`. Status: all **[PROPOSED]** unless marked. Business rules 
 
 | ID | Requirement |
 |---|---|
-| FR-ADM-01 | List/search organizations and users; suspend/reactivate organizations. |
+| FR-ADM-01 | List organizations and agencies, create them with their first user, suspend/reactivate them, issue set-password links (S4b); search and user management later. |
 | FR-ADM-02 | Manage subscription plan and status manually per organization (Q-12). |
 | FR-ADM-03 | View audit log. |
 | FR-ADM-04 | Admin access to tenant data is audited and limited to support needs (Q-13). |

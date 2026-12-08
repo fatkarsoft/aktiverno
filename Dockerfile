@@ -26,6 +26,8 @@ COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
 # Background worker (ADR-0006): same image, `node worker.mjs`; uses the packages traced into the standalone node_modules.
 COPY --from=build --chown=app:app /app/dist/worker.mjs ./worker.mjs
+# Platform admin bootstrap (ADR-0012): `docker compose run --rm web node create-platform-admin.mjs --email … --name …`
+COPY --from=build --chown=app:app /app/dist/create-platform-admin.mjs ./create-platform-admin.mjs
 USER app
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \

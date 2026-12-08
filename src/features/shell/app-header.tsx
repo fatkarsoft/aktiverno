@@ -1,6 +1,6 @@
 'use client';
 
-import { Compass03, Home02, LogOut01, Settings01, Truck01 } from '@untitledui/icons';
+import { Building07, Compass03, Home02, LogOut01, Settings01, Truck01 } from '@untitledui/icons';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -24,33 +24,38 @@ const initials = (name: string) =>
     .map((part) => part[0]?.toLocaleUpperCase())
     .join('');
 
-/** Top navigation of the signed-in workspace (Untitled UI header navigation pattern). */
+/**
+ * Top navigation (Untitled UI header navigation pattern): the organization workspace, or the Aktiverno platform admin
+ * area (`workspace` omitted). The organization switcher only appears for users with several organizations (ADR-0012).
+ */
 export function AppHeader({
   user,
-  organizations,
-  activeOrganizationId,
-  isProvider,
+  workspace,
+  isPlatformAdmin = false,
 }: {
   user: ShellUser;
-  organizations: SwitcherOrganization[];
-  activeOrganizationId: string;
-  isProvider: boolean;
+  workspace?: { organizations: SwitcherOrganization[]; activeOrganizationId: string; isProvider: boolean };
+  isPlatformAdmin?: boolean;
 }) {
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
-  const nav = [
-    { href: '/', label: t('app.nav.home'), icon: Home02 },
-    ...(isProvider
-      ? [
-          { href: '/activities', label: t('activities.nav'), icon: Compass03 },
-          { href: '/resources', label: t('resources.nav'), icon: Truck01 },
-        ]
-      : []),
-    { href: '/settings', label: t('app.nav.settings'), icon: Settings01 },
-  ];
+  const nav = workspace
+    ? [
+        { href: '/', label: t('app.nav.home'), icon: Home02 },
+        ...(workspace.isProvider
+          ? [
+              { href: '/activities', label: t('activities.nav'), icon: Compass03 },
+              { href: '/resources', label: t('resources.nav'), icon: Truck01 },
+            ]
+          : []),
+        { href: '/settings', label: t('app.nav.settings'), icon: Settings01 },
+        ...(isPlatformAdmin ? [{ href: '/admin', label: t('admin.nav'), icon: Building07 }] : []),
+      ]
+    : [{ href: '/admin', label: t('admin.nav'), icon: Building07 }];
 
-  const isCurrent = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
+  const isCurrent = (href: string) =>
+    href === '/' || href === '/admin' ? pathname === href : pathname.startsWith(href);
   const [signOutFailed, setSignOutFailed] = useState(false);
   const signOut = async () => {
     setSignOutFailed(false);
@@ -69,13 +74,21 @@ export function AppHeader({
       <div className="mx-auto flex h-16 max-w-container items-center justify-between gap-4 px-4 md:px-8">
         <div className="flex items-center gap-6">
           <AriaLink
-            href="/"
+            href={workspace ? '/' : '/admin'}
             aria-label={t('common.appName')}
             className="rounded-md outline-focus-ring focus-visible:outline-2"
           >
             <AppLogo />
           </AriaLink>
-          <OrganizationSwitcher organizations={organizations} activeId={activeOrganizationId} />
+          {workspace &&
+            (workspace.organizations.length > 1 ? (
+              <OrganizationSwitcher organizations={workspace.organizations} activeId={workspace.activeOrganizationId} />
+            ) : (
+              <span className="max-w-56 truncate text-sm font-semibold text-secondary">
+                {workspace.organizations[0]?.name}
+              </span>
+            ))}
+          {!workspace && <span className="text-sm font-semibold text-secondary">{t('admin.title')}</span>}
           <nav className="hidden items-center gap-1 lg:flex">
             {nav.map(({ href, label, icon: Icon }) => (
               <AriaLink

@@ -4,7 +4,7 @@
 Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4b (model correction)
 
 ## Current Branch
-`feature/model-correction-tenant-kinds` (based on `main` `590ea02`, PR #10 merged) — PR 1 of the model correction (ADR-0012).
+`feature/SPR-004B-platform-onboarding` (based on `main` `6e65212`, PR #11 merged) — PR 2 of the model correction.
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -13,12 +13,27 @@ Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4b (model correction)
 - The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it was preserved (stash/pop) when updating.
 
 ## Last Completed Task
-Sprint 4 closed (PRs #9 resources, #10 activities).
+SPR-004B-T001 (PR #11): provider/agency kinds, Turkish-only.
 
 ## Current Task
-SPR-004B-T001 → IN_REVIEW. Owner corrected the model (2026-12-08, ADR-0012): tenants are providers (Organizasyon) or agencies
-(Acente); no public sign-up (platform admin creates tenants); agencies see all providers; agency bookings always need provider
-approval; Turkish only, Europe/Istanbul, TRY; one organization per user for now.
+SPR-004B-T002 → IN_REVIEW: platform-managed onboarding (ADR-0012 §5).
+
+## Summary of Changes (SPR-004B-T002)
+- Better Auth `disableSignUp`; `/sign-up`, `/onboarding`, invitations (API, pages, email, outbox handler) removed.
+- identity `accounts.ts`: `findOrCreateUser` (advisory lock per email, verified), `issueSetPasswordLink` (Better Auth reset token,
+  7 days, only while no password, replaces earlier links), `requirePlatformAdmin` (404 otherwise). `/set-password` page.
+- organizations `platform-admin.ts`: create organization/agency + owner (existing user without organization attached; one
+  organization per user → 409 `USER_HAS_ORGANIZATION`), list, detail with `passwordSet`, suspend/reactivate (audited), member links.
+  `members.ts`: `addMember` (name, email, role; new addresses only → 409 `EMAIL_IN_USE`) + `issueMemberSetPasswordLink`
+  (under member locks with actor revalidation; managers cannot issue links for owners). Links are issued inside the
+  provisioning transaction; platform-admin accounts can never be attached or linked by tenants (PR #12 review P1s).
+- `/admin` panel (list, create, detail); team page "Kişi ekle" with link box; switcher only with several organizations;
+  `/no-organization` page; `pnpm admin:create` CLI (bundled as `dist/create-platform-admin.mjs`, copied into the image).
+- Tests: integration helpers create users through set-password links and organizations through the admin API.
+- Collected P2: audit platform-admin reads (list/detail) — next PR (SPR-004B-T003).
+- Commands: `pnpm check` ✓ (129 unit); `pnpm test:integration` ✓ (63); `pnpm build` ✓; `pnpm admin:create` ✓; browser run: admin
+  sets password → creates provider + agency → owner sets password, lands in workspace (no switcher) → adds staff → staff signs in;
+  staff `/admin` 404; `/sign-up` 404; suspend → API 403 → reactivate.
 
 ## Summary of Changes (SPR-004B-T001)
 - Migration `20261208150000_tenant_kinds_turkish`: enum `organization_kind`; `kind` derived from old capabilities (OPERATOR → PROVIDER,
@@ -57,10 +72,9 @@ approval; Turkish only, Europe/Istanbul, TRY; one organization per user for now.
   opening hours; balloon session with categories + session capacity; active guard; booking rules saved.
 
 ## Next Action
-1. PR 1 (this branch): CI green and no P1/security finding → merge.
-2. SPR-004B-T002: `disableSignUp`, super admin CLI, `/admin` panel (create organization/agency + first user with set-password link,
-   suspend), owners add staff with set-password links, hide the organization switcher.
-3. SPR-004B-T003 (PR #10 P2s), then Sprint 5.
+1. This PR: CI green and no P1/security finding → merge.
+2. SPR-004B-T003 (P2 follow-ups), then Sprint 5 (schedules, sessions, rental availability, base prices).
+3. Owner, locally after merge: `pnpm install`, `pnpm db:generate`, `pnpm admin:create --email … --name "…"`, open the printed link.
 
 ---
 

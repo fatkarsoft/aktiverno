@@ -25,7 +25,8 @@
     "db:deploy": "prisma migrate deploy",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm depcruise && pnpm test",
     "build:worker": "node scripts/build-worker.mjs",
-    "worker": "node scripts/build-worker.mjs && node --env-file-if-exists=.env --enable-source-maps dist/worker.mjs"
+    "worker": "node scripts/build-worker.mjs && node --env-file-if-exists=.env --enable-source-maps dist/worker.mjs",
+    "admin:create": "node scripts/build-worker.mjs && node --env-file-if-exists=.env dist/create-platform-admin.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

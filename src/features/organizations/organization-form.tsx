@@ -45,6 +45,7 @@ export function OrganizationForm({
   kindEditable = false,
   onSubmit,
   secondaryAction,
+  extraFields,
 }: {
   initial: OrganizationFormValues;
   submitLabel: string;
@@ -53,6 +54,8 @@ export function OrganizationForm({
   kindEditable?: boolean;
   onSubmit: (values: OrganizationFormValues) => Promise<{ ok: true } | { ok: false; problem: Problem }>;
   secondaryAction?: React.ReactNode;
+  /** Additional inputs rendered after the profile fields (e.g. the first user in the admin create form). */
+  extraFields?: React.ReactNode;
 }) {
   const t = useTranslations('org');
   const [values, setValues] = useState(initial);
@@ -84,9 +87,11 @@ export function OrganizationForm({
       ? t('errors.validation')
       : problem.status === 412
         ? t('errors.organizationChanged')
-        : problem.status === 403
-          ? t('errors.forbidden')
-          : t('errors.generic')
+        : problem.status === 409
+          ? t('errors.userHasOrganization')
+          : problem.status === 403
+            ? t('errors.forbidden')
+            : t('errors.generic')
     : null;
 
   return (
@@ -161,6 +166,7 @@ export function OrganizationForm({
             maxLength={40}
           />
         </div>
+        {extraFields}
       </fieldset>
       {!readOnly && (
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

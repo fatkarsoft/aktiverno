@@ -93,12 +93,7 @@ export function SignInForm({ next }: { next: string | undefined }) {
           {t('signIn.submit')}
         </Button>
       </form>
-      <p className="flex justify-center gap-1 text-center text-sm text-tertiary">
-        {t('signIn.noAccount')}
-        <Button color="link-color" size="md" href="/sign-up">
-          {t('signIn.signUpLink')}
-        </Button>
-      </p>
+      <p className="text-center text-sm text-tertiary">{t('signIn.noAccount')}</p>
     </div>
   );
 }

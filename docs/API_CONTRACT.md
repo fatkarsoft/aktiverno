@@ -52,11 +52,11 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 |---|---|---|---|
 | `GET /me` | `{ user, memberships[], activeOrganizationId, permissions[] }` (Sprint 3) | U | – |
 | `POST /me/active-organization` | Switch active organization `{ organizationId }` → 204; non-member → 404 | U | membership |
-| `GET /organizations`, `POST /organizations` | My organizations; create `{name, legalName, kind, taxNumber?, contactEmail?, contactPhone?}` (caller becomes Owner, becomes active). Moves to the platform admin panel in PR 2 (ADR-0012) | U | verified email |
+| `GET /organizations` | My organizations (created by the platform admin, ADR-0012) | U | – |
 | `GET/PATCH /organization` | Active organization profile (GET: any member, incl. own roles/permissions); PATCH cannot change `kind` (422) | O/P | PATCH: `organization:update` |
 | `GET /members`, `PATCH/DELETE /members/{id}` | Members (GET: any member; PATCH `{role}`; DELETE also = leave). Owner role only granted/changed by owners; last owner protected (409 `LAST_OWNER`) | O/P | `member:update` / `member:remove` |
-| `POST /invitations`, `GET /invitations`, `DELETE /invitations/{id}` | Employee invitations (7 days; email sent by the worker via the outbox) | O/P | `member:invite` |
-| `GET /me/invitations`, `GET /me/invitations/{id}`, `POST /me/invitations/{id}/accept`, `POST /me/invitations/{id}/decline` | Invitations addressed to the signed-in user's verified email (others: 404) | U | – |
+| `GET /members`, `POST /members` | Members (with `passwordSet`); add `{name, email, role}` → `{member, setPasswordLink}` (new addresses only: 409 `ALREADY_MEMBER` / `EMAIL_IN_USE`) | O/P | GET: any member; POST: `member:invite` |
+| `POST /members/{id}/set-password-link` | New set-password link while the member has no password (409 `PASSWORD_ALREADY_SET`) | O/P | `member:invite` |
 | `GET /providers` (planned) | Agency: browse all active providers and their activities (replaces partnerships, ADR-0012) | P | `activity:read` |
 | `GET/POST /activity-types`, `GET/PATCH /activity-types/{id}` | Activity types | O | `activity:manage` |
 | `GET/POST /activities`, `GET/PATCH /activities/{id}`, `POST /activities/{id}:archive` | Activities incl. participant categories | O (P read via partnership) | `activity:*` |
@@ -78,7 +78,10 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `POST /quotes` | Price quote for a prospective booking | O/P | `availability:read` |
 | `GET/POST /price-lists`, `GET/PATCH /price-lists/{id}`, `PUT /price-lists/{id}/prices` | Pricing | O | `pricing:manage` |
 | `GET /reports/bookings`, `GET /reports/occupancy`, `GET /reports/partner-sales` (+ `?format=csv`) | Reports | O/P | `report:read` |
-| `GET /admin/organizations`, `PATCH /admin/organizations/{id}`, `GET /admin/audit-logs`, `PUT /admin/organizations/{id}/subscription` | Platform admin | A | platform admin |
+| `GET /admin/organizations`, `POST /admin/organizations` | List; create organization/agency with first user `{…profile, kind, owner: {name, email}}` → `{organizationId, owner, setPasswordLink}` (ADR-0012) | A | platform admin (others 404) |
+| `GET /admin/organizations/{id}`, `PATCH /admin/organizations/{id}` | Profile + members; suspend/reactivate `{status}` | A | platform admin |
+| `POST /admin/organizations/{id}/members/{memberId}/set-password-link` | New set-password link for a member without password | A | platform admin |
+| `GET /admin/audit-logs`, `PUT /admin/organizations/{id}/subscription` | Platform admin (later, S11) | A | platform admin |
 | `GET /health/live`, `GET /health/ready` | Health checks (outside v1 auth) | – | – |
 
 Custom actions use the `:{verb}` suffix (Google AIP style) for state transitions instead of generic PATCH of `status`.
@@ -111,7 +114,6 @@ Event names are past tense, versioned (`BookingCreated.v1`). Payloads contain ID
 | Event | Producer | Consumers (MVP) |
 |---|---|---|
 | `OrganizationCreated` | organizations | subscriptions (default plan), audit |
-| `MemberInvited` | organizations | notifications (email) |
 | `ActivityCreated`, `ActivityUpdated` | catalog | (realtime) |
 | `ResourceUnavailable`, `CapacityChanged` | reservations | realtime (availability refresh) |
 | `BookingCreated`, `BookingUpdated`, `BookingConfirmed`, `BookingCancelled`, `BookingCompleted`, `BookingMarkedNoShow`, `BookingHoldExpired` | reservations | notifications, realtime |

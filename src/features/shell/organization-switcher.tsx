@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, ChevronSelectorVertical, Plus } from '@untitledui/icons';
+import { Check, ChevronSelectorVertical } from '@untitledui/icons';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -26,7 +26,6 @@ export function OrganizationSwitcher({
 
   // One switch at a time: overlapping requests could finish out of order and leave a different organization active.
   const choose = async (key: string) => {
-    if (key === 'new') return router.push('/onboarding');
     if (key === activeId || switching) return;
     setSwitching(true);
     try {
@@ -63,8 +62,6 @@ export function OrganizationSwitcher({
               />
             ))}
           </Dropdown.Section>
-          <Dropdown.Separator />
-          <Dropdown.Item id="new" icon={Plus} label={t('create')} />
         </Dropdown.Menu>
       </Dropdown.Popover>
     </Dropdown.Root>

@@ -2,7 +2,9 @@ import { z } from 'zod';
 import {
   ORGANIZATION_KINDS,
   ROLES,
-  createOrganizationSchema,
+  addMemberSchema,
+  adminCreateOrganizationSchema,
+  adminUpdateOrganizationSchema,
   setActiveOrganizationSchema,
   updateOrganizationSchema,
 } from '@/modules/organizations';
@@ -69,15 +71,12 @@ const jsonSchema = (schema: z.ZodType, io: 'input' | 'output' = 'output') => {
 };
 
 /** `{id}` path parameter (UUIDs for resources). */
-const idParameter = { name: 'id', in: 'path', required: true, schema: { type: 'string' } } as const;
+const pathParameter = (name: string) => ({ name, in: 'path', required: true, schema: { type: 'string' } }) as const;
+const idParameter = pathParameter('id');
 
 const jsonBody = (schema: z.ZodType) => ({
   required: true,
   content: { 'application/json': { schema: jsonSchema(schema, 'input') } },
-});
-const ok = (description: string, ref: string) => ({
-  description,
-  content: { 'application/json': { schema: { $ref: `#/components/schemas/${ref}` } } },
 });
 
 const problemResponse = (description: string) => ({
@@ -169,16 +168,96 @@ export function buildOpenApiDocument(serverUrl = '/') {
             '401': problemResponse('Not signed in.'),
           },
         },
-        post: {
-          operationId: 'createOrganization',
-          tags: ['organizations'],
-          summary: 'Create an organization; the caller becomes Owner and it becomes active (FR-ORG-01)',
-          requestBody: jsonBody(createOrganizationSchema),
+      },
+      '/api/v1/admin/organizations': {
+        get: {
+          operationId: 'adminListOrganizations',
+          tags: ['platform-admin'],
+          summary: 'All organizations and agencies (platform admin, ADR-0012)',
           responses: {
-            '201': ok('Created membership.', 'Membership'),
+            '200': { description: 'Organizations, newest first.' },
             '401': problemResponse('Not signed in.'),
-            '403': problemResponse('Email not verified, or cross-origin request.'),
+            '404': problemResponse('Not a platform admin.'),
+          },
+        },
+        post: {
+          operationId: 'adminCreateOrganization',
+          tags: ['platform-admin'],
+          summary: 'Create an organization or agency with its first user (owner); returns a set-password link',
+          requestBody: jsonBody(adminCreateOrganizationSchema),
+          responses: {
+            '201': { description: 'Created; `setPasswordLink` is null when the owner already has a password.' },
+            '401': problemResponse('Not signed in.'),
+            '404': problemResponse('Not a platform admin.'),
+            '409': problemResponse('The owner already belongs to an organization (USER_HAS_ORGANIZATION).'),
             '422': problemResponse('Invalid body (VALIDATION_FAILED).'),
+          },
+        },
+      },
+      '/api/v1/admin/organizations/{id}': {
+        parameters: [idParameter],
+        get: {
+          operationId: 'adminGetOrganization',
+          tags: ['platform-admin'],
+          summary: 'Organization profile and members (with password status)',
+          responses: { '200': { description: 'Profile and members.' }, '404': problemResponse('Not found.') },
+        },
+        patch: {
+          operationId: 'adminSetOrganizationStatus',
+          tags: ['platform-admin'],
+          summary: 'Suspend or reactivate an organization',
+          requestBody: jsonBody(adminUpdateOrganizationSchema),
+          responses: { '200': { description: 'Updated profile.' }, '404': problemResponse('Not found.') },
+        },
+      },
+      '/api/v1/admin/organizations/{id}/members/{memberId}/set-password-link': {
+        parameters: [idParameter, pathParameter('memberId')],
+        post: {
+          operationId: 'adminIssueSetPasswordLink',
+          tags: ['platform-admin'],
+          summary: 'New set-password link (7 days) for a member without a password',
+          responses: {
+            '201': { description: '`{ url, expiresAt }`.' },
+            '404': problemResponse('Not found.'),
+            '409': problemResponse('Password already set (PASSWORD_ALREADY_SET).'),
+          },
+        },
+      },
+      '/api/v1/members': {
+        get: {
+          operationId: 'listMembers',
+          tags: ['organizations'],
+          summary: 'Members of the active organization',
+          responses: {
+            '200': { description: 'Members with `passwordSet`.' },
+            '401': problemResponse('Not signed in.'),
+          },
+        },
+        post: {
+          operationId: 'addMember',
+          tags: ['organizations'],
+          summary: 'Add a person with a role (member:invite); returns a set-password link',
+          requestBody: jsonBody(addMemberSchema),
+          responses: {
+            '201': { description: '`{ member, setPasswordLink }`.' },
+            '403': problemResponse('Missing permission or owner role reserved (OWNER_ROLE_RESERVED).'),
+            '409': problemResponse(
+              'Already a member (ALREADY_MEMBER) or in another organization (USER_HAS_ORGANIZATION).',
+            ),
+            '422': problemResponse('Invalid body (VALIDATION_FAILED).'),
+          },
+        },
+      },
+      '/api/v1/members/{id}/set-password-link': {
+        parameters: [idParameter],
+        post: {
+          operationId: 'issueMemberSetPasswordLink',
+          tags: ['organizations'],
+          summary: 'New set-password link for a member without a password (member:invite)',
+          responses: {
+            '201': { description: '`{ url, expiresAt }`.' },
+            '404': problemResponse('Member not found.'),
+            '409': problemResponse('Password already set (PASSWORD_ALREADY_SET).'),
           },
         },
       },

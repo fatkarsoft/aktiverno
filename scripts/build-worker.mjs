@@ -1,11 +1,13 @@
-// Bundles the worker (src/worker/index.ts) into one self-contained dist/worker.mjs (ADR-0006, TD-033). Dependencies are
+// Bundles the worker (src/worker/index.ts) and the platform-admin bootstrap CLI (src/cli/create-platform-admin.ts) into
+// self-contained dist/*.mjs files (ADR-0006, TD-033, ADR-0012). Dependencies are
 // bundled too: Next.js inlines some packages into its server chunks, so the standalone node_modules is not a complete set.
 // Path aliases (@/…) are resolved from tsconfig.json.
 import { build } from 'esbuild';
 
 await build({
-  entryPoints: ['src/worker/index.ts'],
-  outfile: 'dist/worker.mjs',
+  entryPoints: { worker: 'src/worker/index.ts', 'create-platform-admin': 'src/cli/create-platform-admin.ts' },
+  outdir: 'dist',
+  outExtension: { '.js': '.mjs' },
   bundle: true,
   platform: 'node',
   target: 'node22',

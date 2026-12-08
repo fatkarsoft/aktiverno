@@ -3,7 +3,7 @@
 ## Status
 Accepted by the owner (2026-12-08). Supersedes the capability model (`OPERATOR`/`PARTNER`) of ADR-0008 and BR-ROL-02, the
 partnership requirement for cross-organization booking, and the multi-language part of TD-012. Implementation: PR 1
-(kinds + Turkish-only, this change) and PR 2 (sign-up removal, admin panel).
+(kinds + Turkish-only, PR #11) and PR 2 (sign-up removal, admin panel, SPR-004B-T002).
 
 ## Context
 After Sprint 4 the owner reviewed the model and corrected it:
@@ -28,10 +28,14 @@ After Sprint 4 the owner reviewed the model and corrected it:
    The columns `country`, `time_zone`, `default_currency`, `default_locale` are dropped; translatable `{tr, en}` JSON
    columns become plain text (migration keeps the Turkish value, falling back to English). `next-intl` stays as the
    message catalogue (single `tr.json`), so adding a language later is a catalogue change, not a rewrite.
-5. Onboarding is platform-managed (PR 2): Better Auth `disableSignUp`, a platform super admin (CLI bootstrap) creates an
-   organization or agency and its first user in an `/admin` panel; the first user sets a password from a link (copied
-   from the panel now, emailed later). Owners add their own staff the same way. The organization switcher is hidden while
-   users have a single membership; memberships stay many-to-many.
+5. Onboarding is platform-managed (PR 2): Better Auth `disableSignUp`, a platform super admin (CLI bootstrap
+   `pnpm admin:create`) creates an organization or agency and its first user in an `/admin` panel; the first user sets a
+   password from a set-password link (a one-time Better Auth reset token, 7 days, copied from the panel now, emailed later).
+   Owners and managers add their own staff the same way, for new email addresses only (409 `EMAIL_IN_USE`): a tenant can
+   never attach or obtain access to an existing account. Email invitations are removed. The platform admin may attach an
+   existing user without an organization (one organization per user, 409 `USER_HAS_ORGANIZATION`), never a platform-admin
+   account. Links are issued only while the account has no password, in the same transaction as the checks that allow them. The organization switcher is hidden while users have a single
+   membership; memberships stay many-to-many.
 6. The future direct-customer channel will be a separate actor (customer account or guest booking), not a third tenant kind.
 
 ## Alternatives

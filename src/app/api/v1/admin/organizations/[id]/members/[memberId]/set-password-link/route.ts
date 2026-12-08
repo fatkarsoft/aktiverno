@@ -1,14 +1,14 @@
 import { json } from '@/infrastructure/http/json-body';
-import { idParam } from '@/infrastructure/http/params';
+import { uuidParam } from '@/infrastructure/http/params';
 import { route } from '@/infrastructure/http/route';
 import { authenticate } from '@/modules/identity';
-import { respondToInvitation } from '@/modules/organizations';
+import { adminIssueSetPasswordLink } from '@/modules/organizations';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-/** POST /api/v1/me/invitations/{id}/accept — accept an invitation addressed to the signed-in user. */
+/** POST …/members/{memberId}/set-password-link — new link for a member without a password (platform admin). */
 export const POST = route(async (request, { requestId, params }) => {
   const ctx = await authenticate(request, { requestId });
-  return json(await respondToInvitation(ctx, idParam(params), true));
+  return json(await adminIssueSetPasswordLink(ctx, uuidParam(params), uuidParam(params, 'memberId')), { status: 201 });
 });

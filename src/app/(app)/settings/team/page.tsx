@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { TeamManager } from '@/features/organizations/team-manager';
 import { requireWorkspace } from '@/features/organizations/workspace';
-import { listInvitations, listMembers } from '@/modules/organizations';
+import { listMembers } from '@/modules/organizations';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations('org.team'))('title') };
@@ -16,7 +16,7 @@ export default async function TeamPage() {
     remove: active.permissions.includes('member:remove'),
     invite: active.permissions.includes('member:invite'),
   };
-  const [members, invitations] = await Promise.all([listMembers(active), can.invite ? listInvitations(active) : null]);
+  const members = await listMembers(active);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -27,7 +27,6 @@ export default async function TeamPage() {
         key={active.organization.organizationId}
         organizationId={active.organization.organizationId}
         members={members}
-        invitations={invitations}
         can={can}
         isOwner={active.organization.roles.includes('owner')}
       />
