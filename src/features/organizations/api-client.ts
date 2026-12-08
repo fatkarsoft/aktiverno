@@ -5,11 +5,11 @@ export type Problem = { status: number; code?: string; errors?: { pointer: strin
 
 export async function apiRequest<T>(
   path: string,
-  init: { method: 'POST' | 'PATCH' | 'GET'; body?: unknown },
+  init: { method: 'POST' | 'PATCH' | 'GET' | 'DELETE'; body?: unknown; headers?: Record<string, string> },
 ): Promise<{ ok: true; data: T } | { ok: false; problem: Problem }> {
   const response = await fetch(path, {
     method: init.method,
-    headers: init.body === undefined ? undefined : { 'content-type': 'application/json' },
+    headers: { ...init.headers, ...(init.body === undefined ? {} : { 'content-type': 'application/json' }) },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     credentials: 'same-origin',
   });

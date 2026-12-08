@@ -241,6 +241,39 @@ describe('organizations', () => {
     expect(new Set(slugs).size).toBe(5);
   });
 
+  it('refuses a write bound to an organization that is no longer active (another tab switched)', async () => {
+    const owner = await user();
+    const first = await (await create(owner.jar)).json();
+    const second = await (await create(owner.jar, { ...validOrganization, name: 'Second Org' })).json(); // now active
+    const headers = new Headers({
+      cookie: owner.jar.header(),
+      origin: BASE_URL,
+      'content-type': 'application/json',
+      'x-organization-id': first.organizationId,
+    });
+    const stale = await patchOrganization(
+      new Request(`${BASE_URL}/api/v1/organization`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ name: 'Renamed' }),
+      }),
+    );
+    expect(stale.status).toBe(412);
+    expect(await stale.json()).toMatchObject({ reason: 'ORGANIZATION_CHANGED' });
+    expect((await db().organization.findUniqueOrThrow({ where: { id: second.organizationId } })).name).toBe(
+      'Second Org',
+    );
+    headers.set('x-organization-id', second.organizationId);
+    const current = await patchOrganization(
+      new Request(`${BASE_URL}/api/v1/organization`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ name: 'Renamed' }),
+      }),
+    );
+    expect(current.status).toBe(200);
+  });
+
   it('says when the user has no organization yet', async () => {
     const loner = await user();
     const response = await call(getOrganization, '/api/v1/organization', loner.jar);

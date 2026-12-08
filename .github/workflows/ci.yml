@@ -88,6 +88,14 @@ jobs:
           grep -q '"status":"ready"' ready.json
           grep -q '"database":"up"' ready.json
           grep -q '"redis":"up"' ready.json
+      - name: Worker runs from the same image
+        run: |
+          set -a; . ./.env; set +a
+          docker build --target build -t aktiverno:build .
+          docker run --rm --network host -e DATABASE_URL aktiverno:build pnpm db:deploy
+          docker run --rm --network host --entrypoint node \
+            -e DATABASE_URL -e REDIS_URL -e BETTER_AUTH_SECRET -e BETTER_AUTH_URL -e SMTP_URL -e EMAIL_FROM \
+            aktiverno:ci worker.mjs --once
       - name: Container becomes healthy and stops gracefully
         run: |
           for i in $(seq 1 40); do [ "$(docker inspect -f '{{.State.Health.Status}}' app)" = healthy ] && break; sleep 2; done

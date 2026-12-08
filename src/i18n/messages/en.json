@@ -153,7 +153,59 @@
     "errors": {
       "validation": "Please correct the highlighted fields.",
       "forbidden": "You don't have permission to do this.",
-      "generic": "Something went wrong. Please try again."
+      "generic": "Something went wrong. Please try again.",
+      "organizationChanged": "The active organization changed in another tab. The page was reloaded; please try again."
+    },
+    "team": {
+      "title": "Team",
+      "subtitle": "Members and invitations of your organization.",
+      "member": "Member",
+      "role": "Role",
+      "joined": "Joined",
+      "you": "You",
+      "remove": "Remove",
+      "leave": "Leave",
+      "changeRole": "Role for {name}",
+      "removeConfirm": "Remove {name} from the organization?",
+      "leaveConfirm": "Are you sure you want to leave this organization?",
+      "invite": {
+        "title": "Invite a member",
+        "email": "Email",
+        "submit": "Send invitation",
+        "sent": "Invitation sent to {email}."
+      },
+      "pending": {
+        "title": "Pending invitations",
+        "empty": "No pending invitations.",
+        "expires": "Expires {date}",
+        "invitedBy": "Invited by {name}",
+        "cancel": "Cancel"
+      },
+      "errors": {
+        "LAST_OWNER": "An organization must keep at least one owner.",
+        "OWNER_ROLE_RESERVED": "Only owners can grant or change the owner role.",
+        "ALREADY_MEMBER": "This person is already on the team.",
+        "forbidden": "You don't have permission to do this.",
+        "validation": "Please enter a valid email address.",
+        "generic": "Something went wrong. Please try again.",
+        "organizationChanged": "The active organization changed in another tab. The page was reloaded; please try again."
+      }
+    },
+    "invitation": {
+      "title": "Invitation to join a team",
+      "body": "{inviter} invited you to join {organization} as \"{role}\".",
+      "accept": "Accept invitation",
+      "decline": "Decline",
+      "declined": "Invitation declined.",
+      "notFoundTitle": "Invitation not found",
+      "notFoundBody": "The invitation may have expired, been cancelled, or been sent to a different email address. Make sure you are signed in with the invited address.",
+      "home": "Back to home",
+      "pendingTitle": "Invitations for you",
+      "or": "or create a new organization"
+    },
+    "settingsNav": {
+      "organization": "Organization",
+      "team": "Team"
     }
   }
 }

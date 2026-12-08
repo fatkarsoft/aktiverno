@@ -118,6 +118,7 @@ pnpm install               # install dependencies
 pnpm db:generate           # generate the Prisma client (src/generated, not committed)
 pnpm db:migrate            # create/apply migrations in development (prisma migrate dev)
 pnpm dev                   # dev server on http://localhost:3000
+pnpm worker                # background worker (outbox: invitation emails); run beside pnpm dev
 pnpm typecheck             # tsc --noEmit
 pnpm lint                  # ESLint (incl. raw-SQL safety rule)
 pnpm format:check          # Prettier

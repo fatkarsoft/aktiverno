@@ -13,8 +13,8 @@ export default async function OrganizationSettingsPage() {
   const { active } = await requireWorkspace();
   const { organization, membership } = await getActiveOrganization(active);
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
-      <div className="flex flex-col gap-1 border-b border-secondary pb-5">
+    <div className="flex max-w-3xl flex-col gap-6">
+      <div className="flex flex-col gap-1">
         <h1 className="text-lg font-semibold text-primary">{t('settings.title')}</h1>
         <p className="text-sm text-tertiary">
           {t('settings.subtitle')} {t('settings.yourRole')}:{' '}
@@ -24,6 +24,7 @@ export default async function OrganizationSettingsPage() {
       <OrganizationSettingsForm
         // remount per organization: client state must never carry one organization's values into another
         key={organization.id}
+        organizationId={organization.id}
         canEdit={membership.permissions.includes('organization:update')}
         initial={{
           name: organization.name,

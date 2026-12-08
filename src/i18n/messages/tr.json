@@ -153,7 +153,59 @@
     "errors": {
       "validation": "Lütfen işaretli alanları düzeltin.",
       "forbidden": "Bu işlem için yetkiniz yok.",
-      "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+      "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
+      "organizationChanged": "Aktif organizasyon başka bir sekmede değişti. Sayfa yenilendi; lütfen tekrar deneyin."
+    },
+    "team": {
+      "title": "Ekip",
+      "subtitle": "Organizasyonunuzun üyeleri ve davetleri.",
+      "member": "Üye",
+      "role": "Rol",
+      "joined": "Katılım",
+      "you": "Siz",
+      "remove": "Çıkar",
+      "leave": "Ayrıl",
+      "changeRole": "{name} için rol",
+      "removeConfirm": "{name} organizasyondan çıkarılsın mı?",
+      "leaveConfirm": "Bu organizasyondan ayrılmak istediğinize emin misiniz?",
+      "invite": {
+        "title": "Üye davet et",
+        "email": "E-posta",
+        "submit": "Davet gönder",
+        "sent": "{email} adresine davet gönderildi."
+      },
+      "pending": {
+        "title": "Bekleyen davetler",
+        "empty": "Bekleyen davet yok.",
+        "expires": "Son geçerlilik: {date}",
+        "invitedBy": "Davet eden: {name}",
+        "cancel": "İptal et"
+      },
+      "errors": {
+        "LAST_OWNER": "Organizasyonda en az bir sahip kalmalıdır.",
+        "OWNER_ROLE_RESERVED": "Sahip rolünü yalnızca sahipler verebilir veya değiştirebilir.",
+        "ALREADY_MEMBER": "Bu kişi zaten ekipte.",
+        "forbidden": "Bu işlem için yetkiniz yok.",
+        "validation": "Lütfen geçerli bir e-posta adresi girin.",
+        "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
+        "organizationChanged": "Aktif organizasyon başka bir sekmede değişti. Sayfa yenilendi; lütfen tekrar deneyin."
+      }
+    },
+    "invitation": {
+      "title": "Ekibe katılma daveti",
+      "body": "{inviter}, sizi {organization} organizasyonuna \"{role}\" rolüyle davet etti.",
+      "accept": "Daveti kabul et",
+      "decline": "Reddet",
+      "declined": "Davet reddedildi.",
+      "notFoundTitle": "Davet bulunamadı",
+      "notFoundBody": "Davetin süresi dolmuş, iptal edilmiş veya başka bir e-posta adresine gönderilmiş olabilir. Davet edilen adresle giriş yaptığınızdan emin olun.",
+      "home": "Ana sayfaya dön",
+      "pendingTitle": "Size gelen davetler",
+      "or": "veya yeni bir organizasyon oluşturun"
+    },
+    "settingsNav": {
+      "organization": "Organizasyon",
+      "team": "Ekip"
     }
   }
 }

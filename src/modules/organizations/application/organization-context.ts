@@ -4,6 +4,9 @@ import { AppError } from '@/shared/errors';
 import { effectivePermissions, parseRoles, type Capability, type Permission, type Role } from '../domain/permissions';
 import { isCapability } from '../domain/organization';
 
+/** Request header naming the organization the client expects to act on (precondition, see `authorize`). */
+export const EXPECTED_ORGANIZATION_HEADER = 'x-organization-id';
+
 export type Membership = {
   organizationId: string;
   name: string;
@@ -61,6 +64,14 @@ export async function authorize(ctx: AuthenticatedContext, permission?: Permissi
   if (!orgCtx) {
     throw new AppError('FORBIDDEN', 'Create or join an organization first.', {
       extensions: { reason: 'NO_ORGANIZATION' },
+    });
+  }
+  // Optional precondition from the UI: the organization the user was looking at. If another tab switched the session's
+  // active organization meanwhile, refuse instead of acting on a different organization.
+  const expected = ctx.headers.get(EXPECTED_ORGANIZATION_HEADER);
+  if (expected && expected !== orgCtx.organization.organizationId) {
+    throw new AppError('PRECONDITION_FAILED', 'The active organization has changed. Reload and try again.', {
+      extensions: { reason: 'ORGANIZATION_CHANGED' },
     });
   }
   if (orgCtx.organization.status !== 'ACTIVE') {

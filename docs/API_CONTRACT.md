@@ -10,7 +10,7 @@ machine-readable source of truth from Sprint 1 onward; this file keeps conventio
 | Base path | `/api/v1` (Better Auth endpoints under `/api/auth/*`) |
 | Format | JSON, UTF-8. Field names `camelCase`. Dates ISO 8601 with offset (UTC `Z` in responses). Money `{ "amountMinor": 150000, "currency": "TRY" }`. |
 | Authentication | Web: Better Auth session cookie `aktiverno.session_token` (HTTP-only, SameSite=Lax, Secure in production) via `/api/auth/*` (sign-up/email, sign-in/email, sign-out, verify-email, request-password-reset, reset-password, get-session). Mobile/external (FUTURE): `Authorization: Bearer <token>` (TD-006). |
-| Tenant | Active organization from session. Endpoints never accept a tenant ID to choose the acting organization; IDs in paths are validated for ownership/visibility. Switching org: `POST /api/v1/me/active-organization`. |
+| Tenant | Active organization from session. Optional precondition header `X-Organization-Id`: if it differs from the active organization the request fails with 412 `ORGANIZATION_CHANGED` (UI binds writes to the organization on screen). Endpoints never accept a tenant ID to choose the acting organization; IDs in paths are validated for ownership/visibility. Switching org: `POST /api/v1/me/active-organization`. |
 | IDs | UUID strings. Booking also has human `reference`. |
 | Validation | Request schemas (Zod proposed) generate OpenAPI schemas. Unknown fields rejected. |
 | Errors | RFC 9457 `application/problem+json` (see §2). |
@@ -54,8 +54,9 @@ Capability column: O = operator, P = partner, A = platform admin, U = any authen
 | `POST /me/active-organization` | Switch active organization `{ organizationId }` → 204; non-member → 404 | U | membership |
 | `GET /organizations`, `POST /organizations` | My organizations; create (caller becomes Owner, becomes active) | U | verified email |
 | `GET/PATCH /organization` | Active organization profile (GET: any member, incl. own roles/permissions) | O/P | PATCH: `organization:update` |
-| `GET /members`, `PATCH/DELETE /members/{id}` | Members | O/P | `member:*` |
-| `POST /invitations`, `GET /invitations`, `DELETE /invitations/{id}` | Employee invitations | O/P | `member:invite` |
+| `GET /members`, `PATCH/DELETE /members/{id}` | Members (GET: any member; PATCH `{role}`; DELETE also = leave). Owner role only granted/changed by owners; last owner protected (409 `LAST_OWNER`) | O/P | `member:update` / `member:remove` |
+| `POST /invitations`, `GET /invitations`, `DELETE /invitations/{id}` | Employee invitations (7 days; email sent by the worker via the outbox) | O/P | `member:invite` |
+| `GET /me/invitations`, `GET /me/invitations/{id}`, `POST /me/invitations/{id}/accept`, `POST /me/invitations/{id}/decline` | Invitations addressed to the signed-in user's verified email (others: 404) | U | – |
 | `GET /partners` | Operator: my partners | O | `partnership:read` |
 | `GET /operators` | Partner: my operators | P | `partnership:read` |
 | `POST /partnerships`, `POST /partnerships/{id}:accept|decline|suspend|resume|terminate` | Partnership lifecycle | O/P | `partnership:manage` |

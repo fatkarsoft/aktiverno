@@ -67,3 +67,52 @@ export const verificationEmail = (locale: Locale, to: string, name: string, url:
 
 export const passwordResetEmail = (locale: Locale, to: string, name: string, url: string) =>
   render(passwordReset[locale], to, name, url);
+
+type InvitationCopy = {
+  subject: (organization: string) => string;
+  body: (inviter: string, organization: string, role: string) => string;
+  action: string;
+  expiry: string;
+  ignore: string;
+};
+
+const invitation: Record<Locale, InvitationCopy> = {
+  tr: {
+    subject: (organization) => `Aktiverno — ${organization} sizi ekibine davet ediyor`,
+    body: (inviter, organization, role) =>
+      `${inviter}, sizi Aktiverno'da ${organization} organizasyonuna "${role}" rolüyle davet etti.`,
+    action: 'Daveti görüntüle',
+    expiry: 'Davet 7 gün geçerlidir. Bu e-posta adresiyle giriş yapmanız veya kayıt olmanız gerekir.',
+    ignore: 'Bu daveti beklemiyorsanız bu e-postayı yok sayabilirsiniz.',
+  },
+  en: {
+    subject: (organization) => `Aktiverno — ${organization} invited you to their team`,
+    body: (inviter, organization, role) => `${inviter} invited you to join ${organization} on Aktiverno as "${role}".`,
+    action: 'View invitation',
+    expiry: 'The invitation is valid for 7 days. Sign in or sign up with this email address to accept it.',
+    ignore: 'If you were not expecting this invitation, you can ignore this email.',
+  },
+};
+
+/** Invitation to join an organization (names are HTML-escaped; the link points to /invitations/{id}). */
+export function invitationEmail(
+  locale: Locale,
+  to: string,
+  details: { inviterName: string; organizationName: string; roleLabel: string; url: string },
+): EmailMessage {
+  const copy = invitation[locale];
+  const text = copy.body(details.inviterName, details.organizationName, details.roleLabel);
+  const html = copy.body(
+    escapeHtml(details.inviterName),
+    escapeHtml(details.organizationName),
+    escapeHtml(details.roleLabel),
+  );
+  return {
+    to,
+    subject: copy.subject(details.organizationName),
+    text: `${text}\n\n${details.url}\n\n${copy.expiry}\n${copy.ignore}\n`,
+    html:
+      `<p>${html}</p><p><a href="${escapeHtml(details.url)}">${copy.action}</a></p>` +
+      `<p>${copy.expiry}</p><p style="color:#667085">${copy.ignore}</p>`,
+  };
+}

@@ -17,3 +17,8 @@ simple interval schedules. Safe to run multiple instances. BullMQ is not added i
 ## Consequences
 + No new dependency; jobs are transactional with business data.
 − Polling load on PostgreSQL (small at MVP scale); custom scheduling code kept minimal.
+
+## Implementation (SPR-003-T008, 2026-12-08)
+- `src/worker/index.ts`: polling loop (`WORKER_POLL_MS`, default 2 s), drains while there is work, stops after the current batch on
+  SIGTERM/SIGINT; `--once` runs a single batch (CI check). Bundled with esbuild into `dist/worker.mjs` (TD-033); the image runs
+  it as `node worker.mjs`. Development: `pnpm worker`.
