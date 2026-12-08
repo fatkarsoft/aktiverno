@@ -427,7 +427,7 @@
       "POOL_IN_USE": "Bu havuz satıştaki bir aktivitede kullanılıyor.",
       "POOL_ARCHIVED": "Arşivlenmiş bir kaynak havuzu kullanılamaz. O satırı kaldırın veya başka bir havuz seçin.",
       "MIN_ABOVE_MAX": "En az kişi sayısı, rezervasyon başına en çok kişi sayısından büyük olamaz.",
-      "validation": "Lütfen alanları kontrol edin.",
+      "validation": "Lütfen alanları kontrol edin (dönem tarihleri çakışmamalı, başlangıç ve bitiş birlikte girilmeli).",
       "forbidden": "Bu işlem için yetkiniz yok.",
       "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
     },
@@ -532,6 +532,24 @@
         "OUTSIDE_OPENING_HOURS": "Çalışma saatleri dışında.",
         "START_NOT_ON_STEP": "Başlangıç saati, başlangıç adımına uymuyor."
       }
+    },
+    "prices": {
+      "title": "Fiyatlar (TL)",
+      "hint": "Varsayılan fiyat her zaman geçerlidir. Belirli tarihler için (örn. yaz sezonu) dönem fiyatı ekleyebilirsiniz; dönemde boş bırakılan alanlarda varsayılan fiyat kullanılır. Şimdilik tüm acenteler aynı fiyatı görür.",
+      "perResource": "Araç/kaynak başına",
+      "defaults": "Varsayılan fiyatlar",
+      "seasons": "Dönem fiyatları",
+      "noSeasons": "Dönem fiyatı yok.",
+      "from": "Başlangıç",
+      "to": "Bitiş",
+      "sameAsDefault": "Varsayılan",
+      "addSeason": "Dönem ekle",
+      "removeSeason": "Dönemi kaldır",
+      "save": "Fiyatları kaydet",
+      "saved": "Fiyatlar kaydedildi.",
+      "missing": "Bazı fiyatlar eksik: acenteler fiyatı olmayan katılımcı türü veya araç için randevu alamayacak.",
+      "invalidAmount": "Tutarları 1250 veya 1.250,50 biçiminde girin.",
+      "noCategories": "Önce katılımcı türlerini ekleyin; fiyatlar türlere göre girilir."
     }
   },
   "admin": {

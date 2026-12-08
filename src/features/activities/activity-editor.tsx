@@ -5,13 +5,14 @@ import { useTranslations } from 'next-intl';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { FormAlert } from '@/features/auth/auth-card';
 import { apiRequest } from '@/features/organizations/api-client';
-import type { ActivityView, OpeningHours, RequirementMode } from '@/modules/catalog/contracts/views';
+import type { ActivityView, OpeningHours, PriceTableView, RequirementMode } from '@/modules/catalog/contracts/views';
 import type { ActivityDetail, PoolView } from '@/modules/reservations/contracts/views';
 import { Badge } from '@/ui/components/base/badges/badges';
 import { Button } from '@/ui/components/base/buttons/button';
 import { Checkbox } from '@/ui/components/base/checkbox/checkbox';
 import { Input } from '@/ui/components/base/input/input';
 import { NativeSelect } from '@/ui/components/base/select/select-native';
+import { PricesForm } from './prices-form';
 import { RentalCheck } from './rental-check';
 import { useActivityAction } from './use-activity-action';
 
@@ -36,13 +37,17 @@ export function ActivityEditor({
   detail,
   pools,
   defaults,
+  prices,
   canManage,
+  canManagePrices,
 }: {
   organizationId: string;
   detail: ActivityDetail;
   pools: PoolView[];
   defaults: { bookingCutoffMinutes: number; cancellationCutoffMinutes: number };
+  prices: PriceTableView;
   canManage: boolean;
+  canManagePrices: boolean;
 }) {
   const t = useTranslations('activities');
   const headers = { 'x-organization-id': organizationId };
@@ -79,6 +84,15 @@ export function ActivityEditor({
         <CategoriesForm url={url} headers={headers} activity={a} canManage={canManage} />
       )}
       <RequirementsForm url={url} headers={headers} activity={a} detail={detail} pools={pools} canManage={canManage} />
+      <PricesForm
+        // remount when categories change: price columns follow the category codes
+        key={a.categories.map((c) => c.code).join('|')}
+        url={url}
+        headers={headers}
+        activity={a}
+        table={prices}
+        canManage={canManagePrices}
+      />
     </div>
   );
 }

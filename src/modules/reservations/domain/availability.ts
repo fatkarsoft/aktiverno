@@ -56,6 +56,12 @@ export type RentalRules = {
 export type RentalIssue =
   'RENTAL_RULES_MISSING' | 'DURATION_TOO_SHORT' | 'DURATION_TOO_LONG' | 'OUTSIDE_OPENING_HOURS' | 'START_NOT_ON_STEP';
 
+const nextDay = (date: string) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
 const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /**
@@ -69,8 +75,9 @@ export function rentalIssues(rules: RentalRules, start: string, end: string, wee
   const issues: RentalIssue[] = [];
   const from = minutesOf(start.slice(11));
   const sameDay = start.slice(0, 10) === end.slice(0, 10);
-  // Ending exactly at midnight counts as the end of the start day (opening ranges may close at 24:00).
-  const untilMidnight = !sameDay && end.slice(11) === '00:00';
+  // Ending at 00:00 of the following day counts as 24:00 of the start day (opening ranges may close at 24:00); any other
+  // end on another day is a multi-day range, which rentals do not allow.
+  const untilMidnight = !sameDay && end.slice(11) === '00:00' && end.slice(0, 10) === nextDay(start.slice(0, 10));
   const to = sameDay ? minutesOf(end.slice(11)) : untilMidnight ? 24 * 60 : Infinity;
   const duration = to - from;
   if (duration < rules.minMinutes) issues.push('DURATION_TOO_SHORT');

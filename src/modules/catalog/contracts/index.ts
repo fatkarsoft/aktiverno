@@ -23,3 +23,6 @@ export type {
   ParticipantCategoryView,
 } from '../application/activities';
 export type { BookingMode, BookingUnit, OpeningHours, ReadinessIssue, RequirementMode } from '../domain/activity';
+export { getPrices, priceOn, pricesSchema, replacePrices } from '../application/prices';
+export type { PriceTableView } from '../application/prices';
+export type { PriceRow } from '../domain/pricing';

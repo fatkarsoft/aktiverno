@@ -10,6 +10,7 @@ Format based on Keep a Changelog. Versions follow SemVer once the application is
 - 2026-12-08: Model correction (ADR-0012) — tenants are providers (Organizasyon) or agencies (Acente) instead of operator/partner capabilities; partnerships removed; Turkish-only UI with Europe/Istanbul and TRY (English catalogue, language switcher and per-organization locale settings removed; activity texts are plain Turkish). (SPR-004B-T001)
 
 ### Added
+- 2026-12-08: Prices — the provider enters a default price per participant type (or per vehicle) and optional season prices in TL. (SPR-005-T003)
 - 2026-12-08: Availability — remaining places per session and a rental check ("how many ATVs between 13:00 and 14:00") that respects maintenance, preparation/buffer times, opening hours, steps, cut-off and the 3-month horizon. (SPR-005-T002)
 - 2026-12-08: Session plans and sessions — weekdays and start times per plan (several plans, e.g. summer and winter), sessions created 3 months ahead and rolled forward hourly, extra one-off sessions, close/reopen/cancel per session; sessions page per activity. (SPR-005-T001)
 - 2026-12-08: Activities — sessions or time-range rentals, booked by people or by vehicles (ADR-0011); participant types, resource requirements, readiness checks before sale, configurable booking/cancellation rules with organization defaults. (SPR-004-T002)
