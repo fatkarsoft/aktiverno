@@ -106,7 +106,13 @@ docker compose down
 
 Known issues:
 - Docker Compose 2.29.2 failed with `failed to get build context api_runtime: ... service:api`; updating Docker Desktop fixed it.
-- 2026-12-08: local repository indexing fails at "Resolving repository access and the selected revision" (repo was empty when connected; services log nothing). Under investigation (SPR-001-T011).
+- 2026-12-08: local indexing failed with engine code `retrieval.invalid` (visible only in `/state/index-*/usage.jsonl` inside the `engine`
+  container; services log nothing). Cause: the pinned engine accepts plain-http Qdrant only on a loopback host, but Inkspect's `compose.yaml`
+  sets `INKSPECT_QDRANT_URL=http://qdrant:6333`. Workaround: untracked `compose.override.yaml` in the Inkspect checkout that runs `qdrant`
+  with `network_mode: service:api` and sets the engine's `INKSPECT_QDRANT_URL=http://127.0.0.1:6333`. After that the repository indexed
+  (91 chunks at `851ed17`). Remove the override once fixed upstream.
+- PowerShell 5.1 strips double quotes inside arguments passed to `docker compose exec ... sh -c '...'`; pipe a script file instead:
+  `Get-Content script.sh -Raw | docker compose exec -T engine sh`.
 - If the ngrok domain changes, update `BETTER_AUTH_URL` in Inkspect's `.env` and every URL of the GitHub App, then `docker compose up -d`.
 
 ## 9. Open Deployment Questions

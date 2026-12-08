@@ -39,6 +39,9 @@ App installed on `fatkarsoft/aktiverno` only and the repo appears in Inkspect (r
 the GitHub repo is still empty. Remaining: push Phase 0, open a test PR, confirm an Inkspect review. Note: one GitHub client secret was exposed
 in a chat screenshot and is still in use; owner was advised to rotate it.
 
+Update 2026-12-08 09:35: local indexing fixed (Qdrant loopback workaround, see DEPLOYMENT.md §8 known issues); repository indexed.
+Pushed a docs commit to PR #1 to trigger the first local Inkspect review. Inkspect Cloud (`inkspectsi[bot]`) and Codex also review PRs.
+
 ## Modified Files
 All new (untracked):
 `AGENTS.md`, `CLAUDE.md`, `README.md`, `.gitignore`, `.gitattributes`, `.env.example`,
