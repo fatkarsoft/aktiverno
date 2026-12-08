@@ -12,6 +12,7 @@ import { Button } from '@/ui/components/base/buttons/button';
 import { Checkbox } from '@/ui/components/base/checkbox/checkbox';
 import { Input } from '@/ui/components/base/input/input';
 import { NativeSelect } from '@/ui/components/base/select/select-native';
+import { RentalCheck } from './rental-check';
 import { useActivityAction } from './use-activity-action';
 
 const num = (value: string) => (value.trim() === '' ? null : Number(value));
@@ -72,6 +73,7 @@ export function ActivityEditor({
         </div>
       </div>
       <StatusPanel url={url} headers={headers} activity={a} readiness={detail.readiness} canManage={canManage} />
+      {a.bookingMode === 'RENTAL' && <RentalCheck activityId={a.id} unit={a.bookingUnit} />}
       <DetailsForm url={url} headers={headers} activity={a} defaults={defaults} canManage={canManage} />
       {a.bookingUnit === 'PARTICIPANT' && (
         <CategoriesForm url={url} headers={headers} activity={a} canManage={canManage} />

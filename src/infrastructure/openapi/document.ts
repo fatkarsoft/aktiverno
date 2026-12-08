@@ -449,6 +449,16 @@ export function buildOpenApiDocument(serverUrl = '/') {
           operationId: 'listSessions',
           tags: ['sessions'],
           summary: 'Sessions starting on the given days (?from=YYYY-MM-DD&to=YYYY-MM-DD, at most 62 days)',
+          parameters: [
+            { name: 'from', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+            {
+              name: 'to',
+              in: 'query',
+              required: true,
+              description: 'Inclusive; at most 62 days after `from`.',
+              schema: { type: 'string', format: 'date' },
+            },
+          ],
           responses: { '200': { description: 'Sessions.' }, '422': problemResponse('Invalid range.') },
         },
         post: {
@@ -475,6 +485,39 @@ export function buildOpenApiDocument(serverUrl = '/') {
             '409': problemResponse(
               'SESSION_STARTED, SESSION_CANCELLED, SESSION_HAS_BOOKINGS or CAPACITY_CONFLICT (cap below booked seats).',
             ),
+          },
+        },
+      },
+      '/api/v1/activities/{id}/availability/sessions': {
+        parameters: [idParameter],
+        get: {
+          operationId: 'sessionAvailability',
+          tags: ['availability'],
+          summary: 'Remaining capacity per session (people or resources) with bookability (FR-AVL-01)',
+          parameters: [
+            { name: 'from', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+            { name: 'to', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+          ],
+          responses: {
+            '200': { description: '`{ data: [{ sessionId, start, status, remaining, bookable, reason }] }`.' },
+            '409': problemResponse('Rental activity (NOT_SESSION_MODE).'),
+          },
+        },
+      },
+      '/api/v1/activities/{id}/availability/rental': {
+        parameters: [idParameter],
+        get: {
+          operationId: 'rentalAvailability',
+          tags: ['availability'],
+          summary: 'What can be rented between two wall times (Europe/Istanbul) of one day (FR-AVL-01)',
+          parameters: [
+            { name: 'start', in: 'query', required: true, schema: { type: 'string', example: '2026-12-14T13:00' } },
+            { name: 'end', in: 'query', required: true, schema: { type: 'string', example: '2026-12-14T14:30' } },
+          ],
+          responses: {
+            '200': { description: '`{ start, end, remaining, bookable, reasons[] }`.' },
+            '409': problemResponse('Session activity (NOT_RENTAL_MODE).'),
+            '422': problemResponse('Invalid range.'),
           },
         },
       },

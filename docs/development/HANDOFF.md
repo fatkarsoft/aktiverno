@@ -4,7 +4,7 @@
 Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4b (model correction)
 
 ## Current Branch
-`feature/SPR-005-sessions` (based on `main` `3ac6270`, PR #13 merged).
+`feature/SPR-005-availability` (based on `main` `fdf787f`, PR #14 merged).
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -13,13 +13,23 @@ Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4b (model correction)
 - The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it was preserved (stash/pop) when updating.
 
 ## Last Completed Task
-Sprint 4b closed (PRs #11–#13).
+SPR-005-T001 (PR #14): plans and sessions.
 
 ## Current Task
-SPR-005-T001 → IN_REVIEW. Owner decisions for Sprint 5 (2026-12-08): horizon 3 months; dated plans; provider enters prices (default +
-optional dated prices); one price for all agencies for now.
+SPR-005-T002 → IN_REVIEW: availability.
 
-## Summary of Changes (SPR-005-T001)
+## Summary of Changes (SPR-005-T002)
+- `reservations/domain/availability.ts`: occupancy (preparation/buffer), free units (peak over the range), sellable amount from
+  requirements, session remaining, rental rule checks (opening ranges incl. until 24:00, duration, step) + unit tests.
+- `reservations/application/availability.ts`: `sessionAvailability` (per session: remaining, bookable, reason) and
+  `rentalAvailability` (remaining + reasons); one query for requirements/pools and one for unavailability windows; allocations
+  join in S6. API `/activities/{id}/availability/sessions|rental` + OpenAPI.
+- UI: rental check on the activity page; remaining places on the sessions page; notice when the activity is not active.
+- PR #14 P2s: `syncActivity` reconciles all plans of an activity (shared sessions keep identity/cap, handed over to the
+  remaining plan); OpenAPI declares `from`/`to` for the sessions list.
+- Commands: `pnpm check` ✓ (139 unit); `availability.int.test.ts` ✓ (3); `sessions.int.test.ts` ✓ (8); full suite + build (see PR).
+
+## Previous summary (SPR-005-T001)
 - Migration `…_schedules_sessions`: `schedule`, `activity_session` (Better Auth owns `session`), CHECKs, unique `(activity_id, starts_at)`.
 - `reservations/domain/schedule.ts` (dates, ISO weekdays, occurrences, `SESSION_HORIZON_DAYS = 90`) + unit tests.
 - `reservations/application/sessions.ts`: plans CRUD with sync (create missing, remove future OPEN unbooked sessions not in the plan),
@@ -99,7 +109,7 @@ optional dated prices); one price for all agencies for now.
 
 ## Next Action
 1. This PR: CI green and no P1/security finding → merge.
-2. SPR-005-T002 availability, then SPR-005-T003 base prices.
+2. SPR-005-T003 base prices (default + dated prices, per category or per resource, TRY minor units).
 
 ---
 

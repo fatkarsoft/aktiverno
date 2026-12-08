@@ -125,6 +125,36 @@ describe('schedules and sessions', () => {
     );
   });
 
+  it('keeps sessions another plan still produces when a plan changes or goes', async () => {
+    const op = await provider();
+    const id = await activity(op.jar);
+    const rule = {
+      validFrom: today(),
+      validTo: addDays(today(), 10),
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+      startTimes: ['09:00'],
+    };
+    const first = await (await schedule(op.jar, id, rule)).json();
+    const second = await (await schedule(op.jar, id, { ...rule, startTimes: ['09:00', '15:00'] })).json();
+    const shared = (await sessions(op.jar, id)).filter((s) => s.start.endsWith('T09:00'));
+    expect(shared.every((s) => s.scheduleId === first.schedule.id)).toBe(true);
+    await call(patchSession, op.jar, { id: shared[0]!.id, method: 'PATCH', body: { capacityCap: 7 } });
+
+    // the first plan moves to 10:00: the 09:00 sessions stay (same ids, cap kept), now owned by the second plan
+    await call(putSchedule, op.jar, { id: first.schedule.id, method: 'PUT', body: { ...rule, startTimes: ['10:00'] } });
+    let after = await sessions(op.jar, id);
+    const nine = after.filter((s) => s.start.endsWith('T09:00'));
+    expect(nine.map((s) => s.id)).toEqual(shared.map((s) => s.id));
+    expect(nine.every((s) => s.scheduleId === second.schedule.id)).toBe(true);
+    expect(nine[0]).toMatchObject({ effectiveCap: 7 });
+
+    // deleting the second plan removes only what no remaining plan produces
+    await call(deleteSchedule, op.jar, { id: second.schedule.id, method: 'DELETE' });
+    after = await sessions(op.jar, id);
+    expect(after.some((s) => s.start.endsWith('T09:00') || s.start.endsWith('T15:00'))).toBe(false);
+    expect(after.filter((s) => s.start.endsWith('T10:00')).every((s) => s.scheduleId === first.schedule.id)).toBe(true);
+  });
+
   it('adds stand-alone sessions and closes, reopens and cancels them', async () => {
     const op = await provider();
     const id = await activity(op.jar, { sessionCapacity: 12 });

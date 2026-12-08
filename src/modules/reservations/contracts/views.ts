@@ -2,3 +2,4 @@
 export type { PoolView, UnavailabilityView, UnitView } from '../application/resources';
 export type { ActivityDetail, RequirementView } from '../application/activity-setup';
 export type { ScheduleView, SessionView } from '../application/sessions';
+export type { RentalAvailability, SessionAvailability } from '../application/availability';
