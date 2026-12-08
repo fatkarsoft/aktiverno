@@ -231,6 +231,16 @@ describe('organizations', () => {
     expect(await blocked.json()).toMatchObject({ reason: 'ORGANIZATION_SUSPENDED' });
   });
 
+  it('gives concurrent creates with the same name distinct slugs', async () => {
+    const owner = await user();
+    const responses = await Promise.all(
+      Array.from({ length: 5 }, () => create(owner.jar, { ...validOrganization, name: 'Race Tours' })),
+    );
+    expect(responses.map((r) => r.status)).toEqual([201, 201, 201, 201, 201]);
+    const slugs = await Promise.all(responses.map(async (r) => (await r.json()).slug));
+    expect(new Set(slugs).size).toBe(5);
+  });
+
   it('says when the user has no organization yet', async () => {
     const loner = await user();
     const response = await call(getOrganization, '/api/v1/organization', loner.jar);

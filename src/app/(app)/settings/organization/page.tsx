@@ -22,6 +22,8 @@ export default async function OrganizationSettingsPage() {
         </p>
       </div>
       <OrganizationSettingsForm
+        // remount per organization: client state must never carry one organization's values into another
+        key={organization.id}
         canEdit={membership.permissions.includes('organization:update')}
         initial={{
           name: organization.name,

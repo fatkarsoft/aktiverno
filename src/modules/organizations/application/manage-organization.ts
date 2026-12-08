@@ -1,5 +1,6 @@
 import { auth } from '@/infrastructure/authentication/auth';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
+import { logger } from '@/infrastructure/logging/logger';
 import { recordAudit } from '@/modules/audit';
 import type { AuthenticatedContext } from '@/modules/identity';
 import { AppError } from '@/shared/errors';
@@ -14,8 +15,10 @@ const clientInfo = (ctx: AuthenticatedContext) => ({
   userAgent: ctx.headers.get('user-agent'),
 });
 
-async function uniqueSlug(tx: TransactionClient, name: string): Promise<string> {
+async function uniqueSlug(tx: TransactionClient, name: string, randomSuffix: boolean): Promise<string> {
   const base = slugify(name);
+  // After a collision with a concurrent create, sequential candidates would collide again: use a random suffix.
+  if (randomSuffix) return `${base}-${uuidv7().slice(-6)}`;
   const taken = new Set(
     (await tx.organization.findMany({ where: { slug: { startsWith: base } }, select: { slug: true } })).map(
       (o) => o.slug,
@@ -35,10 +38,31 @@ export async function createOrganization(
   input: CreateOrganizationInput,
 ): Promise<Membership> {
   if (!ctx.user.emailVerified) throw new AppError('FORBIDDEN', 'Verify your email address first.');
+  // A concurrent create can take the same slug between the check and the insert: retry with a random suffix.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await createOnce(ctx, input, attempt > 1);
+    } catch (error) {
+      if (attempt >= 4 || !isUniqueViolation(error, 'organization_slug_key')) throw error;
+    }
+  }
+}
+
+const isUniqueViolation = (error: unknown, constraint: string) =>
+  typeof error === 'object' &&
+  error !== null &&
+  (error as { code?: unknown }).code === 'P2002' &&
+  JSON.stringify((error as { meta?: unknown }).meta ?? '').includes(constraint);
+
+async function createOnce(
+  ctx: AuthenticatedContext,
+  input: CreateOrganizationInput,
+  randomSlug: boolean,
+): Promise<Membership> {
   const organizationId = uuidv7();
   const capabilities = input.capabilities as Capability[];
   await inTransaction(async (tx) => {
-    const slug = await uniqueSlug(tx, input.name);
+    const slug = await uniqueSlug(tx, input.name, randomSlug);
     await tx.organization.create({ data: { id: organizationId, name: input.name, slug } });
     await tx.member.create({ data: { id: uuidv7(), organizationId, userId: ctx.user.id, role: 'owner' } });
     await tx.organizationProfile.create({
@@ -65,7 +89,16 @@ export async function createOrganization(
       ...clientInfo(ctx),
     });
   });
-  await setActiveOrganization(ctx, organizationId);
+  try {
+    await setActiveOrganization(ctx, organizationId);
+  } catch (error) {
+    // The organization exists (committed); failing to switch must not report the create as failed. The user can
+    // switch from the organization menu.
+    logger.warn(
+      { event: 'organization.activate_failed', requestId: ctx.requestId, err: error },
+      'could not activate new organization',
+    );
+  }
   const created = (await listMemberships(ctx.user.id)).find((m) => m.organizationId === organizationId);
   if (!created) throw new AppError('INTERNAL', 'Organization was not created.');
   return created;
