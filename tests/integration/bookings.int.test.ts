@@ -4,6 +4,7 @@ import { PUT as putPrices } from '@/app/api/v1/activities/[id]/prices/route';
 import { PUT as putRequirements } from '@/app/api/v1/activities/[id]/resource-requirements/route';
 import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
 import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/route';
+import { PUT as putSchedule } from '@/app/api/v1/schedules/[id]/route';
 import { POST as postStatus } from '@/app/api/v1/activities/[id]/status/route';
 import { POST as postActivity } from '@/app/api/v1/activities/route';
 import { POST as postCancel } from '@/app/api/v1/bookings/[id]/cancel/route';
@@ -363,6 +364,68 @@ describe('bookings', () => {
     const reused = await book(op.jar, { ...body, lines: adults(3) }, 'key-1');
     expect(reused.status).toBe(422);
     expect(await reused.json()).toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+  });
+
+  it('answers a concurrent retry with the booking even when it took the last places', async () => {
+    const op = await provider();
+    const a = await sessionActivity(op.jar, { harnesses: 2 });
+    const body = { activityId: a.activityId, sessionId: a.sessionId, lines: adults(2) };
+    const [x, y] = await Promise.all([book(op.jar, body, 'last-places'), book(op.jar, body, 'last-places')]);
+    expect([x.status, y.status].sort()).toEqual([200, 201]);
+    expect((await x.json()).id).toBe((await y.json()).id);
+  });
+
+  it('keeps sessions that bookings depend on (resource bookings, cancelled bookings)', async () => {
+    const op = await provider();
+    // a session activity booked by resource count: bookings take no seats but still depend on the session
+    const boats = await pool(op.jar, 3);
+    const { id } = await ok(
+      await call(postActivity, op.jar, {
+        body: { type: 'Tekne', name: 'Tekne', bookingMode: 'SESSION', bookingUnit: 'RESOURCE' },
+      }),
+      201,
+    );
+    await ok(await call(patchActivity, op.jar, { id, method: 'PATCH', body: { durationMinutes: 120 } }));
+    await ok(
+      await call(putRequirements, op.jar, {
+        id,
+        method: 'PUT',
+        body: { requirements: [{ poolId: boats, mode: 'PER_UNIT', quantity: 1 }] },
+      }),
+    );
+    await ok(
+      await call(putPrices, op.jar, {
+        id,
+        method: 'PUT',
+        body: { prices: [{ categoryCode: null, validFrom: null, validTo: null, amountMinor: 500_000 }] },
+      }),
+    );
+    await ok(await call(postStatus, op.jar, { id, body: { status: 'ACTIVE' } }));
+    const plan = await ok(
+      await call(postSchedule, op.jar, {
+        id,
+        body: { validFrom: day, validTo: day, weekdays: [1, 2, 3, 4, 5, 6, 7], startTimes: ['10:00'] },
+      }),
+      201,
+    );
+    const session = await db().activitySession.findFirstOrThrow({ where: { activityId: id } });
+    const booking = await ok(await book(op.jar, { activityId: id, sessionId: session.id, units: 2 }), 201);
+    const refused = await call(patchSession, op.jar, {
+      id: session.id,
+      method: 'PATCH',
+      body: { status: 'CANCELLED' },
+    });
+    expect(await refused.json()).toMatchObject({ reason: 'SESSION_HAS_BOOKINGS' });
+
+    // after the booking is cancelled, editing the plan away from 10:00 still works; the session stays for the record
+    await ok(await call(postCancel, op.jar, { id: booking.id, body: { reason: 'Hava' } }));
+    const moved = await call(putSchedule, op.jar, {
+      id: plan.schedule.id,
+      method: 'PUT',
+      body: { validFrom: day, validTo: day, weekdays: [1, 2, 3, 4, 5, 6, 7], startTimes: ['14:00'] },
+    });
+    expect(moved.status).toBe(200);
+    expect(await db().activitySession.count({ where: { id: session.id } })).toBe(1);
   });
 
   it('lets staff set a manual total (audited) and isolates tenants', async () => {

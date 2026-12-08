@@ -352,104 +352,88 @@ export async function createDirectBooking(
     throw new AppError('FORBIDDEN', 'You may not change the price.', { extensions: { permission: 'booking:update' } });
   }
   const requestHash = hashOf(input);
-  if (idempotencyKey) {
-    const replay = await replayOf(orgCtx, idempotencyKey, requestHash);
-    if (replay) return { booking: replay, replayed: true };
-  }
-  try {
-    const id = await inTransaction(async (tx) => {
-      const p = await plan(tx, organizationId, input);
-      const bookingId = uuidv7();
-      const totalMinor = input.totalMinor ?? p.listTotalMinor;
-      await tx.booking.create({
-        data: {
-          id: bookingId,
-          reference: bookingReference((n) => randomBytes(n)),
-          organizationId,
-          activityId: p.activity.id,
-          sessionId: p.session?.id ?? null,
-          startsAt: p.startsAt,
-          endsAt: p.endsAt,
-          status: 'CONFIRMED',
-          seats: p.seats,
-          units: p.units,
-          participants: p.participants || (input.participants ?? 0),
-          leadGuestName: input.leadGuestName,
-          leadGuestPhone: input.leadGuestPhone,
-          pickupInfo: input.pickupInfo ?? null,
-          notes: input.notes ?? null,
-          agencyReference: input.agencyReference ?? null,
-          currency: CURRENCY,
-          listTotalMinor: p.listTotalMinor,
-          totalMinor,
-          createdByUserId: ctx.user.id,
-          idempotencyKey: idempotencyKey ?? null,
-          requestHash: idempotencyKey ? requestHash : null,
-          lines: {
-            create: p.lines.map((l) => ({
-              id: uuidv7(),
-              categoryCode: l.categoryCode,
-              categoryName: l.categoryName,
-              quantity: l.quantity,
-              capacityWeight: l.capacityWeight,
-              unitPriceMinor: l.unitPriceMinor,
-            })),
-          },
-          allocations: {
-            create: p.allocations.map((a) => ({
-              id: uuidv7(),
-              organizationId,
-              poolId: a.poolId,
-              quantity: a.quantity,
-              startsAt: new Date(p.range.start),
-              endsAt: new Date(p.range.end),
-            })),
-          },
-        },
+  const result = await inTransaction(async (tx) => {
+    if (idempotencyKey) {
+      // Serialize requests with the same key: a concurrent retry waits here and then sees the committed booking,
+      // instead of failing capacity checks against it.
+      await tx.$executeRaw(
+        Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`booking-idempotency:${organizationId}:${idempotencyKey}`}))`,
+      );
+      const existing = await tx.booking.findUnique({
+        where: { organizationId_idempotencyKey: { organizationId, idempotencyKey } },
+        select: { id: true, requestHash: true },
       });
-      if (p.session && p.seats > 0) {
-        await tx.activitySession.update({ where: { id: p.session.id }, data: { bookedSeats: { increment: p.seats } } });
+      if (existing) {
+        if (existing.requestHash !== requestHash) {
+          throw new AppError('IDEMPOTENCY_KEY_REUSED', 'This idempotency key was used for a different request.');
+        }
+        return { id: existing.id, replayed: true };
       }
-      await audit(tx, orgCtx, 'booking.created', bookingId, {
+    }
+    const p = await plan(tx, organizationId, input);
+    const bookingId = uuidv7();
+    const totalMinor = input.totalMinor ?? p.listTotalMinor;
+    await tx.booking.create({
+      data: {
+        id: bookingId,
+        reference: bookingReference((n) => randomBytes(n)),
+        organizationId,
         activityId: p.activity.id,
-        start: utcToWallTime(p.startsAt, TIME_ZONE),
+        sessionId: p.session?.id ?? null,
+        startsAt: p.startsAt,
+        endsAt: p.endsAt,
+        status: 'CONFIRMED',
         seats: p.seats,
         units: p.units,
+        participants: p.participants || (input.participants ?? 0),
+        leadGuestName: input.leadGuestName,
+        leadGuestPhone: input.leadGuestPhone,
+        pickupInfo: input.pickupInfo ?? null,
+        notes: input.notes ?? null,
+        agencyReference: input.agencyReference ?? null,
+        currency: CURRENCY,
         listTotalMinor: p.listTotalMinor,
         totalMinor,
-        ...(input.totalMinor != null ? { priceOverridden: true } : {}),
-      });
-      return bookingId;
+        createdByUserId: ctx.user.id,
+        idempotencyKey: idempotencyKey ?? null,
+        requestHash: idempotencyKey ? requestHash : null,
+        lines: {
+          create: p.lines.map((l) => ({
+            id: uuidv7(),
+            categoryCode: l.categoryCode,
+            categoryName: l.categoryName,
+            quantity: l.quantity,
+            capacityWeight: l.capacityWeight,
+            unitPriceMinor: l.unitPriceMinor,
+          })),
+        },
+        allocations: {
+          create: p.allocations.map((a) => ({
+            id: uuidv7(),
+            organizationId,
+            poolId: a.poolId,
+            quantity: a.quantity,
+            startsAt: new Date(p.range.start),
+            endsAt: new Date(p.range.end),
+          })),
+        },
+      },
     });
-    return { booking: await getBooking(orgCtx, id), replayed: false };
-  } catch (error) {
-    // A concurrent request with the same key won the race: answer like a retry.
-    if (idempotencyKey && isUniqueViolation(error, 'idempotency_key')) {
-      const replay = await replayOf(orgCtx, idempotencyKey, requestHash);
-      if (replay) return { booking: replay, replayed: true };
+    if (p.session && p.seats > 0) {
+      await tx.activitySession.update({ where: { id: p.session.id }, data: { bookedSeats: { increment: p.seats } } });
     }
-    throw error;
-  }
-}
-
-const isUniqueViolation = (error: unknown, field: string) =>
-  typeof error === 'object' &&
-  error !== null &&
-  (error as { code?: unknown }).code === 'P2002' &&
-  JSON.stringify((error as { meta?: unknown }).meta ?? '').includes(field);
-
-async function replayOf(orgCtx: OrganizationContext, key: string, requestHash: string) {
-  const existing = await db().booking.findUnique({
-    where: {
-      organizationId_idempotencyKey: { organizationId: orgCtx.organization.organizationId, idempotencyKey: key },
-    },
-    select: { id: true, requestHash: true },
+    await audit(tx, orgCtx, 'booking.created', bookingId, {
+      activityId: p.activity.id,
+      start: utcToWallTime(p.startsAt, TIME_ZONE),
+      seats: p.seats,
+      units: p.units,
+      listTotalMinor: p.listTotalMinor,
+      totalMinor,
+      ...(input.totalMinor != null ? { priceOverridden: true } : {}),
+    });
+    return { id: bookingId, replayed: false };
   });
-  if (!existing) return null;
-  if (existing.requestHash !== requestHash) {
-    throw new AppError('IDEMPOTENCY_KEY_REUSED', 'This idempotency key was used for a different request.');
-  }
-  return getBooking(orgCtx, existing.id);
+  return { booking: await getBooking(orgCtx, result.id), replayed: result.replayed };
 }
 
 /** Cancel a booking (`booking:cancel`): resources and seats are released at once (BR-BKG-07). */

@@ -172,7 +172,7 @@ async function syncActivity(
   }
   const existing = await tx.activitySession.findMany({
     where: { organizationId, activityId, startsAt: { gt: now } },
-    select: { id: true, startsAt: true, status: true, bookedSeats: true, scheduleId: true },
+    select: { id: true, startsAt: true, status: true, scheduleId: true, _count: { select: { bookings: true } } },
   });
   const stale: string[] = [];
   let reassigned = 0;
@@ -184,7 +184,8 @@ async function syncActivity(
     if (owner) {
       await tx.activitySession.update({ where: { id: session.id }, data: { scheduleId: owner.planId } });
       reassigned++;
-    } else if (session.status === 'OPEN' && session.bookedSeats === 0) {
+    } else if (session.status === 'OPEN' && session._count.bookings === 0) {
+      // Any booking row (even a cancelled one) keeps the session: bookings reference their session (history).
       stale.push(session.id);
     }
   }
@@ -461,7 +462,11 @@ export async function updateSession(
         extensions: { reason: 'SESSION_CANCELLED' },
       });
     }
-    if (status === 'CANCELLED' && session.bookedSeats > 0) {
+    const activeBookings = await tx.booking.count({
+      where: { sessionId, status: { in: ['PENDING', 'CONFIRMED'] } },
+    });
+    // Seats alone are not enough: bookings by resource count take no seats but still depend on the session.
+    if (status === 'CANCELLED' && activeBookings > 0) {
       // Cancelling a session with bookings needs the bulk-cancel flow (BR-BKG-11, S8).
       throw new AppError('CONFLICT', 'This session has bookings.', { extensions: { reason: 'SESSION_HAS_BOOKINGS' } });
     }
@@ -498,7 +503,8 @@ export async function updateSession(
  */
 export async function onActivityTimingChanged(tx: TransactionClient, change: ActivityTimingChange) {
   const { organizationId, activityId, before, after } = change;
-  const future = { organizationId, activityId, startsAt: { gt: new Date() }, bookedSeats: 0 };
+  // Sessions that bookings refer to (even cancelled ones) stay; only untouched future sessions are removed.
+  const future = { organizationId, activityId, startsAt: { gt: new Date() }, bookings: { none: {} } };
   if (after.bookingMode !== 'SESSION' && before.bookingMode === 'SESSION') {
     await tx.activitySession.deleteMany({ where: future });
     await tx.schedule.deleteMany({ where: { organizationId, activityId } });
@@ -509,7 +515,8 @@ export async function onActivityTimingChanged(tx: TransactionClient, change: Act
       UPDATE activity_session SET ends_at = starts_at + make_interval(mins => ${after.durationMinutes}::int),
              version = version + 1, updated_at = now()
       WHERE organization_id = ${organizationId} AND activity_id = ${activityId}::uuid
-        AND starts_at > now() AND booked_seats = 0`);
+        AND starts_at > now()
+        AND NOT EXISTS (SELECT 1 FROM booking b WHERE b.session_id = activity_session.id AND b.status IN ('PENDING', 'CONFIRMED'))`);
   }
 }
 

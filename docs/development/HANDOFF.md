@@ -28,6 +28,10 @@ confirmed at once, list price snapshot with optional manual total.
   pools FOR UPDATE → free units → price snapshot via `priceTableInTx`), `quoteBooking` (rolled-back plan), `createDirectBooking`
   (idempotency key + request hash, race-safe), `cancelBooking` (releases allocations and seats), list/detail.
 - API `/bookings`, `/bookings/quote`, `/bookings/{id}`, `/bookings/{id}/cancel` + OpenAPI. UI: Randevular (list, new, detail).
+- PR #19 review fixes: per-key advisory lock makes concurrent idempotent retries return the booking (even when it took the last
+  places); the form keeps its idempotency key after server errors (P1); sessions referenced by any booking are never deleted by plan
+  sync/mode change, cancelling a session checks active bookings (resource bookings take no seats), duration moves skip sessions with
+  active bookings. Collected P2: paginate the bookings list (currently capped at 1000 per window).
 - `formatLira`/`parseLira` moved to `src/features/shared/money.ts` (usable from server components).
 - Commands: `pnpm check` ✓ (149 unit); `pnpm test:integration` ✓ (87); `pnpm build` ✓; browser: balloon 06:30, 3 adults → 7.500 TL,
   booking WKQE-FB6D confirmed, listed.

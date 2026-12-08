@@ -149,8 +149,9 @@ export function NewBookingForm({
       });
       const body: unknown = await response.json();
       if (!response.ok) {
-        // A refused request may be retried with other values: it needs a new key.
-        idempotencyKey.current = crypto.randomUUID();
+        // Only a definite refusal (4xx) proves nothing was booked; then a retry with other values needs a new key.
+        // After a server error the booking may exist: keep the key so a retry returns it instead of booking twice.
+        if (response.status < 500) idempotencyKey.current = crypto.randomUUID();
         return setError(messageFor({ ...(body as object), status: response.status }));
       }
       router.push(`/bookings/${(body as BookingView).id}`);
