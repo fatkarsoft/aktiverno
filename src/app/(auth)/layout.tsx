@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { AppLogo } from '@/ui/app-logo';
-import { LanguageSwitcher } from '@/ui/language-switcher';
 import { ThemeToggle } from '@/ui/theme-toggle';
 
 /** Public account screens: a single centered column (Untitled UI "simple" auth layout). */
@@ -10,7 +9,6 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <header className="flex items-center justify-between px-4 py-4 md:px-8">
         <AppLogo />
         <div className="flex items-center gap-1">
-          <LanguageSwitcher />
           <ThemeToggle />
         </div>
       </header>

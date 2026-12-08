@@ -6,6 +6,7 @@ import { FeaturedIcon } from '@/ui/components/foundations/featured-icon/featured
 
 export default async function HomePage() {
   const t = await getTranslations();
+  const tOrg = await getTranslations('org');
   const { user, active } = await requireWorkspace();
   return (
     <div className="flex flex-col gap-8">
@@ -13,11 +14,9 @@ export default async function HomePage() {
         <h1 className="text-display-xs font-semibold text-primary">{t('app.home.title', { name: user.name })}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-md text-tertiary">{t('app.home.subtitle', { organization: active.organization.name })}</p>
-          {active.organization.capabilities.map((capability) => (
-            <Badge key={capability} color="brand" size="sm">
-              {t(`org.capabilities.${capability}`)}
-            </Badge>
-          ))}
+          <Badge color="brand" size="sm">
+            {tOrg(`kinds.${active.organization.kind}`)}
+          </Badge>
         </div>
       </div>
       <section className="flex flex-col items-center gap-4 rounded-xl border border-secondary bg-primary px-6 py-12 text-center shadow-xs">

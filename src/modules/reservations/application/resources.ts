@@ -3,15 +3,16 @@ import { Prisma } from '@/generated/prisma/client';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
 import { recordAudit } from '@/modules/audit';
 import type { AuthenticatedContext } from '@/modules/identity';
-import { authorize, requireCapability, type OrganizationContext, type Permission } from '@/modules/organizations';
+import { authorize, requireKind, type OrganizationContext, type Permission } from '@/modules/organizations';
 import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
+import { TIME_ZONE } from '@/shared/locale';
 import { wallTimeToUtc } from '@/shared/zoned-time';
 import { peakQuantity } from '../domain/capacity';
 import { poolInUseByActiveActivity } from './activity-setup';
 
 /**
- * Resource pools, units and unavailability (FR-RES-01…05, SPR-004). Operator-only (BR-ROL-02). Every query is scoped to
+ * Resource pools, units and unavailability (FR-RES-01…05, SPR-004). Provider-only (BR-ROL-02). Every query is scoped to
  * the active organization from the server-side context. Capacity reductions are checked against unavailability here;
  * the check against booking allocations is added with the booking engine (S6, BR-CAP-06).
  */
@@ -70,9 +71,9 @@ export type UnavailabilityView = {
   note: string | null;
 };
 
-async function operator(ctx: AuthenticatedContext, permission?: Permission) {
+async function provider(ctx: AuthenticatedContext, permission?: Permission) {
   const orgCtx = await authorize(ctx, permission);
-  requireCapability(orgCtx, 'OPERATOR');
+  requireKind(orgCtx, 'PROVIDER');
   return orgCtx;
 }
 
@@ -128,7 +129,7 @@ export async function listPools(
   ctx: AuthenticatedContext,
   options: { includeArchived?: boolean } = {},
 ): Promise<PoolView[]> {
-  const orgCtx = await operator(ctx);
+  const orgCtx = await provider(ctx);
   const now = new Date();
   const pools = await db().resourcePool.findMany({
     where: {
@@ -155,7 +156,7 @@ export async function listPools(
 }
 
 export async function getPool(ctx: AuthenticatedContext, poolId: string) {
-  const orgCtx = await operator(ctx);
+  const orgCtx = await provider(ctx);
   const pool = (await listPools(orgCtx, { includeArchived: true })).find((p) => p.id === poolId);
   if (!pool) throw new AppError('NOT_FOUND', 'Resource pool not found.');
   const [units, unavailability] = await Promise.all([
@@ -169,7 +170,7 @@ export async function createPool(
   ctx: AuthenticatedContext,
   input: z.infer<typeof createPoolSchema>,
 ): Promise<PoolView> {
-  const orgCtx = await operator(ctx, 'resource:manage');
+  const orgCtx = await provider(ctx, 'resource:manage');
   const id = uuidv7();
   // A pool that tracks units starts empty: its quantity is the number of active units added to it.
   const quantity = input.tracksUnits ? 0 : input.quantity;
@@ -210,7 +211,7 @@ export async function createPool(
 }
 
 export async function updatePool(ctx: AuthenticatedContext, poolId: string, input: z.infer<typeof updatePoolSchema>) {
-  const orgCtx = await operator(ctx, 'resource:manage');
+  const orgCtx = await provider(ctx, 'resource:manage');
   const organizationId = orgCtx.organization.organizationId;
   try {
     await inTransaction(async (tx) => {
@@ -257,7 +258,7 @@ export async function updatePool(ctx: AuthenticatedContext, poolId: string, inpu
 /* ---------- units ---------- */
 
 export async function listUnits(ctx: AuthenticatedContext, poolId: string): Promise<UnitView[]> {
-  const orgCtx = await operator(ctx);
+  const orgCtx = await provider(ctx);
   const units = await db().resourceUnit.findMany({
     where: { poolId, organizationId: orgCtx.organization.organizationId },
     orderBy: [{ status: 'asc' }, { code: 'asc' }],
@@ -271,7 +272,7 @@ export async function createUnit(
   poolId: string,
   input: z.infer<typeof createUnitSchema>,
 ): Promise<UnitView> {
-  const orgCtx = await operator(ctx, 'resource:manage');
+  const orgCtx = await provider(ctx, 'resource:manage');
   const organizationId = orgCtx.organization.organizationId;
   const id = uuidv7();
   try {
@@ -296,7 +297,7 @@ export async function createUnit(
 
 /** Rename, retire or reactivate a unit. Retiring lowers the pool quantity and is refused if capacity is still needed. */
 export async function updateUnit(ctx: AuthenticatedContext, unitId: string, input: z.infer<typeof updateUnitSchema>) {
-  const orgCtx = await operator(ctx, 'resource:manage');
+  const orgCtx = await provider(ctx, 'resource:manage');
   const organizationId = orgCtx.organization.organizationId;
   try {
     await inTransaction(async (tx) => {
@@ -354,7 +355,7 @@ export async function listUnavailability(
   ctx: AuthenticatedContext,
   filter: { poolId?: string; includePast?: boolean } = {},
 ): Promise<UnavailabilityView[]> {
-  const orgCtx = await operator(ctx);
+  const orgCtx = await provider(ctx);
   const rows = await db().resourceUnavailability.findMany({
     where: {
       organizationId: orgCtx.organization.organizationId,
@@ -385,10 +386,10 @@ export async function createUnavailability(
   ctx: AuthenticatedContext,
   input: z.infer<typeof createUnavailabilitySchema>,
 ): Promise<UnavailabilityView> {
-  const orgCtx = await operator(ctx, 'resource-unavailability:manage');
+  const orgCtx = await provider(ctx, 'resource-unavailability:manage');
   const organizationId = orgCtx.organization.organizationId;
-  const startsAt = wallTimeToUtc(input.startsAt, orgCtx.organization.timeZone);
-  const endsAt = wallTimeToUtc(input.endsAt, orgCtx.organization.timeZone);
+  const startsAt = wallTimeToUtc(input.startsAt, TIME_ZONE);
+  const endsAt = wallTimeToUtc(input.endsAt, TIME_ZONE);
   const invalid = (pointer: string, message: string) =>
     new AppError('VALIDATION_FAILED', message, { errors: [{ pointer, code: 'INVALID', message }] });
   if (!startsAt) throw invalid('/startsAt', 'Not a valid date and time.');
@@ -466,7 +467,7 @@ export async function createUnavailability(
 }
 
 export async function deleteUnavailability(ctx: AuthenticatedContext, id: string) {
-  const orgCtx = await operator(ctx, 'resource-unavailability:manage');
+  const orgCtx = await provider(ctx, 'resource-unavailability:manage');
   const organizationId = orgCtx.organization.organizationId;
   await inTransaction(async (tx) => {
     const found = await tx.resourceUnavailability.findFirst({

@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ResourcesPage() {
   const t = await getTranslations('resources');
   const { active } = await requireWorkspace();
-  if (!active.organization.capabilities.includes('OPERATOR')) notFound();
+  if (active.organization.kind !== 'PROVIDER') notFound();
   const pools = await listPools(active, { includeArchived: true });
   const canManage = active.permissions.includes('resource:manage');
   return (

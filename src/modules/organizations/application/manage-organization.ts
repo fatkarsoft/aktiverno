@@ -7,7 +7,7 @@ import type { AuthenticatedContext } from '@/modules/identity';
 import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
 import { slugify } from '../domain/organization';
-import type { Capability } from '../domain/permissions';
+import type { OrganizationKind } from '../domain/permissions';
 import { authorize, listMemberships, type Membership } from './organization-context';
 import type { CreateOrganizationInput, UpdateOrganizationInput } from './organization-input';
 
@@ -61,7 +61,6 @@ async function createOnce(
   randomSlug: boolean,
 ): Promise<Membership> {
   const organizationId = uuidv7();
-  const capabilities = input.capabilities as Capability[];
   const slug = await inTransaction(async (tx) => {
     const slug = await uniqueSlug(tx, input.name, randomSlug);
     await tx.organization.create({ data: { id: organizationId, name: input.name, slug } });
@@ -69,12 +68,8 @@ async function createOnce(
     await tx.organizationProfile.create({
       data: {
         organizationId,
-        capabilities,
+        kind: input.kind,
         legalName: input.legalName,
-        country: input.country,
-        timeZone: input.timeZone,
-        defaultCurrency: input.defaultCurrency,
-        defaultLocale: input.defaultLocale,
         taxNumber: input.taxNumber ?? null,
         contactEmail: input.contactEmail ?? null,
         contactPhone: input.contactPhone ?? null,
@@ -85,7 +80,7 @@ async function createOnce(
       organizationId,
       action: 'organization.created',
       target: { type: 'organization', id: organizationId },
-      changes: { name: input.name, capabilities },
+      changes: { name: input.name, kind: input.kind },
       requestId: ctx.requestId,
       ...clientInfo(ctx),
     });
@@ -107,9 +102,8 @@ async function createOnce(
     name: input.name,
     slug,
     roles: ['owner'],
-    capabilities,
+    kind: input.kind,
     status: 'ACTIVE',
-    timeZone: input.timeZone,
   };
 }
 
@@ -127,12 +121,8 @@ export type OrganizationProfileView = {
   name: string;
   slug: string;
   legalName: string;
-  capabilities: Capability[];
+  kind: OrganizationKind;
   status: 'ACTIVE' | 'SUSPENDED';
-  country: string;
-  timeZone: string;
-  defaultCurrency: string;
-  defaultLocale: string;
   taxNumber: string | null;
   contactEmail: string | null;
   contactPhone: string | null;
@@ -147,12 +137,8 @@ async function loadProfile(organizationId: string, client: Pick<TransactionClien
     name: row.name,
     slug: row.slug,
     legalName: p.legalName,
-    capabilities: p.capabilities as Capability[],
+    kind: p.kind,
     status: p.status,
-    country: p.country,
-    timeZone: p.timeZone,
-    defaultCurrency: p.defaultCurrency,
-    defaultLocale: p.defaultLocale,
     taxNumber: p.taxNumber,
     contactEmail: p.contactEmail,
     contactPhone: p.contactPhone,

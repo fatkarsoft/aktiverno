@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  CAPABILITIES,
+  ORGANIZATION_KINDS,
   ROLES,
   createOrganizationSchema,
   setActiveOrganizationSchema,
@@ -34,9 +34,8 @@ const membershipSchema = z.object({
   name: z.string(),
   slug: z.string(),
   roles: z.array(z.enum(ROLES)),
-  capabilities: z.array(z.enum(CAPABILITIES)),
+  kind: z.enum(ORGANIZATION_KINDS),
   status: z.enum(['ACTIVE', 'SUSPENDED']),
-  timeZone: z.string(),
 });
 
 const currentUserSchema = z.object({
@@ -57,12 +56,8 @@ const organizationSchema = z.object({
   name: z.string(),
   slug: z.string(),
   legalName: z.string(),
-  capabilities: z.array(z.enum(CAPABILITIES)),
+  kind: z.enum(ORGANIZATION_KINDS),
   status: z.enum(['ACTIVE', 'SUSPENDED']),
-  country: z.string(),
-  timeZone: z.string(),
-  defaultCurrency: z.string(),
-  defaultLocale: z.string(),
   taxNumber: z.string().nullable(),
   contactEmail: z.string().nullable(),
   contactPhone: z.string().nullable(),
@@ -233,7 +228,7 @@ export function buildOpenApiDocument(serverUrl = '/') {
           summary: 'Resource pools (operator; ?archived=true)',
           responses: {
             '200': { description: 'Pools.' },
-            '403': problemResponse('Not an operator (CAPABILITY_REQUIRED).'),
+            '403': problemResponse('Not a provider organization (KIND_REQUIRED).'),
           },
         },
         post: {

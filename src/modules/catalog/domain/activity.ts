@@ -5,10 +5,9 @@ export type BookingMode = 'SESSION' | 'RENTAL';
 export type BookingUnit = 'PARTICIPANT' | 'RESOURCE';
 export type RequirementMode = 'PER_PARTICIPANT' | 'PER_BOOKING' | 'PER_GROUP' | 'PER_UNIT';
 export type OpeningHours = { weekday: number; open: string; close: string }[];
-export type LocalizedText = { tr?: string | null; en?: string | null };
 
 export type ActivityFacts = {
-  name: LocalizedText;
+  name: string;
   bookingMode: BookingMode;
   bookingUnit: BookingUnit;
   durationMinutes: number | null;
@@ -31,8 +30,6 @@ export type ReadinessIssue =
   | 'CAPACITY_LIMIT_MISSING'
   | 'UNIT_POOL_MISSING'
   | 'REQUIREMENT_MODE_INVALID';
-
-export const hasText = (text: LocalizedText) => Boolean(text.tr?.trim() || text.en?.trim());
 
 const minutesOf = (hhmm: string) => {
   const [h = '', m = ''] = hhmm.split(':');
@@ -68,7 +65,7 @@ export function requirementModesValid(unit: BookingUnit, modes: readonly Require
 /** What is missing before an activity can be activated (sold). Empty = ready. */
 export function readinessIssues(a: ActivityFacts): ReadinessIssue[] {
   const issues: ReadinessIssue[] = [];
-  if (!hasText(a.name)) issues.push('NAME_MISSING');
+  if (!a.name.trim()) issues.push('NAME_MISSING');
   if (a.bookingMode === 'SESSION' && !a.durationMinutes) issues.push('DURATION_MISSING');
   if (a.bookingMode === 'RENTAL') {
     if (!a.rentalMinMinutes || !a.rentalMaxMinutes || !a.rentalStepMinutes) issues.push('RENTAL_RULES_MISSING');

@@ -86,7 +86,7 @@ type RequestContext = {
   requestId: string;
   userId: string;
   organizationId: string;          // active organization, from session — never from client input
-  capabilities: Set<'OPERATOR' | 'PARTNER'>;
+  kind: 'PROVIDER' | 'AGENCY'; // ADR-0012
   permissions: Set<Permission>;
   isPlatformAdmin: boolean;
   locale: 'tr' | 'en';
@@ -100,7 +100,7 @@ Final proposed boundaries, adjusted from the initial list so that the overbookin
 | Module | Owns | Depends on (contracts only) |
 |---|---|---|
 | `identity` | Better Auth integration: users, sessions, accounts, verification, platform-admin flag | — |
-| `organizations` | Organizations, capabilities, memberships, invitations, roles → permissions, active organization, **authorization contract** | identity |
+| `organizations` | Organizations, kinds (provider/agency), memberships, invitations, roles → permissions, active organization, **authorization contract** | identity |
 | `partnerships` | Operator ↔ partner relationships, allowed activities, assigned price list | organizations |
 | `catalog` | Activity types, activities, participant categories, durations, buffers, booking policies | organizations |
 | `pricing` | Price lists, prices, partner price list assignment, price quotes | organizations, catalog |
@@ -178,7 +178,7 @@ aktiverno/
 ├── src/
 │   ├── app/
 │   │   ├── (auth)/             # sign-in, sign-up, password reset, email verification
-│   │   ├── (app)/              # authenticated workspace (operator/partner by capability)
+│   │   ├── (app)/              # authenticated workspace (provider/agency by kind)
 │   │   ├── admin/              # platform administration
 │   │   └── api/
 │   │       ├── auth/[...all]/  # Better Auth handler
@@ -191,7 +191,7 @@ aktiverno/
 │   ├── shared/                 # kernel: ids, errors, money, pagination, RequestContext, request ID, problem details
 │   ├── ui/                     # Untitled UI components (copied source) + app-level shared components
 │   ├── features/               # web feature UI (forms, tables) composed per screen
-│   ├── i18n/                   # messages tr/en
+│   ├── i18n/                   # Turkish message catalogue (tr.json)
 │   └── worker/                 # worker entrypoint and job registry
 ├── tests/                      # integration, concurrency, e2e
 ├── docker/                     # Dockerfiles, proxy config
@@ -267,6 +267,6 @@ Most likely first candidates: `notifications`, `reporting` (read replica), later
 ## 10. Internationalization
 
 - Locale segment in URLs (`/tr/...`, `/en/...`), user preference and organization default.
-- UI messages in `src/i18n/{tr,en}.json` (library: TD-012 — `next-intl` candidate, needs approval).
-- Translatable business content (activity names/descriptions) stored as per-locale fields (`name_tr`, `name_en`) or JSONB `{tr, en}` — see DATABASE_DESIGN.
+- UI messages in `src/i18n/messages/tr.json` (`next-intl`, TD-012); Turkish only (ADR-0012).
+- Business content (activity names/descriptions) is plain Turkish text; time zone and currency are constants (`src/shared/locale.ts`).
 - API errors return a stable `code`; clients translate. `detail` uses `Accept-Language`.

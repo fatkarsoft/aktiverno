@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { effectivePermissions, parseRoles, requiredCapability, rolePermissions, type Permission } from './permissions';
+import { effectivePermissions, parseRoles, requiredKind, rolePermissions, type Permission } from './permissions';
 
 const can = (role: keyof typeof rolePermissions, permission: Permission) => rolePermissions[role].includes(permission);
 
@@ -13,14 +13,8 @@ describe('predefined roles (BUSINESS_RULES.md §2)', () => {
     }
   });
 
-  it('owners and managers manage members, partnerships and the catalogue; staff do not', () => {
-    for (const permission of [
-      'member:invite',
-      'member:remove',
-      'partnership:manage',
-      'activity:manage',
-      'audit:read',
-    ] as const) {
+  it('owners and managers manage members and the catalogue; staff do not', () => {
+    for (const permission of ['member:invite', 'member:remove', 'activity:manage', 'audit:read'] as const) {
       expect(can('owner', permission)).toBe(true);
       expect(can('manager', permission)).toBe(true);
       expect(can('reservationStaff', permission)).toBe(false);
@@ -41,19 +35,19 @@ describe('predefined roles (BUSINESS_RULES.md §2)', () => {
   });
 });
 
-describe('capabilities (BR-ROL-02)', () => {
-  it('operator-only permissions require OPERATOR', () => {
-    expect(requiredCapability('activity:manage')).toBe('OPERATOR');
-    expect(requiredCapability('booking:complete')).toBe('OPERATOR');
-    expect(requiredCapability('activity:read')).toBeUndefined();
-    expect(requiredCapability('booking:create')).toBeUndefined();
+describe('organization kinds (BR-ROL-02, ADR-0012)', () => {
+  it('provider-only permissions require PROVIDER', () => {
+    expect(requiredKind('activity:manage')).toBe('PROVIDER');
+    expect(requiredKind('booking:complete')).toBe('PROVIDER');
+    expect(requiredKind('activity:read')).toBeUndefined();
+    expect(requiredKind('booking:create')).toBeUndefined();
   });
 
-  it('removes operator-only permissions for a partner-only organization', () => {
-    const partner = effectivePermissions(['owner'], ['PARTNER']);
-    expect(partner).toContain('booking:create');
-    expect(partner).not.toContain('activity:manage');
-    expect(effectivePermissions(['owner'], ['OPERATOR', 'PARTNER'])).toContain('activity:manage');
+  it('removes provider-only permissions for agencies', () => {
+    const agency = effectivePermissions(['owner'], 'AGENCY');
+    expect(agency).toContain('booking:create');
+    expect(agency).not.toContain('activity:manage');
+    expect(effectivePermissions(['owner'], 'PROVIDER')).toContain('activity:manage');
   });
 });
 

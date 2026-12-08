@@ -12,7 +12,7 @@ Status: **[PROPOSED]** logical model. No migrations exist yet; the physical Pris
 - Prisma models are persistence models; domain objects are mapped in each module's `infrastructure/` where the domain has real rules (reservations). Simple CRUD modules may use Prisma types inside application code (KISS), never in `domain/`.
 - Naming: tables and columns `snake_case`, plural table names avoided (singular: `booking`). IDs: UUID v7 (time-ordered) generated in the app (TD-011).
 - Timestamps: `timestamptz`, UTC. Money: `bigint` minor units + `char(3)` currency.
-- Translatable text: `jsonb` `{ "tr": "...", "en": "..." }` validated by the app.
+- Business text is plain Turkish `text` (ADR-0012; the earlier `{tr, en}` JSON columns were converted). Time zone `Europe/Istanbul` and currency `TRY` are constants, not columns.
 - Soft delete only where a business need exists (`archived_at` on catalog items). Bookings are never deleted.
 
 ### Tenant safety in queries
@@ -27,8 +27,8 @@ Status: **[PROPOSED]** logical model. No migrations exist yet; the physical Pris
 | Module | Tables |
 |---|---|
 | identity (Better Auth) | `user`, `session`, `account`, `verification` — implemented in migration `…_identity` (Sprint 2); snake_case columns, `timestamptz`, `user.is_platform_admin` |
-| organizations (Better Auth org plugin + own) | `organization`, `member`, `invitation` (Better Auth); `organization_profile` (own: capabilities, time zone, currency, locale, status) |
-| partnerships | `partnership`, `partnership_activity` |
+| organizations (Better Auth org plugin + own) | `organization`, `member`, `invitation` (Better Auth); `organization_profile` (own: kind, status, legal and contact details) |
+| partnerships | dropped from the MVP (ADR-0012) |
 | catalog | `activity_type`, `activity`, `participant_category` |
 | pricing | `price_list`, `price` |
 | reservations | `resource_pool`, `resource_unit`, `resource_unavailability`, `activity_resource_requirement`, `schedule`, `schedule_exception`, `session`, `booking`, `booking_line`, `booking_guest`, `booking_history`, `resource_allocation`, `unit_assignment` |
@@ -92,9 +92,12 @@ erDiagram
 ## 4. Key Tables (logical columns)
 
 ### organization_profile
-`organization_id PK/FK`, `capabilities text[]` (`OPERATOR`, `PARTNER`), `status` (`ACTIVE`, `SUSPENDED`), `time_zone`, `default_currency`, `default_locale`, `country`, `legal_name`, `tax_number?`, timestamps.
+`organization_id PK/FK`, `kind organization_kind` (`PROVIDER`, `AGENCY`; indexed), `status` (`ACTIVE`, `SUSPENDED`), `legal_name`, `tax_number?`, `contact_email?`, `contact_phone?`, timestamps (ADR-0012, migration `20261208150000_tenant_kinds_turkish`).
 
 ### partnership
+Dropped from the MVP (ADR-0012): agencies see every active provider.
+
+<!-- previous design kept for reference -->
 `id`, `operator_organization_id`, `partner_organization_id`, `status` (`INVITED`, `ACTIVE`, `SUSPENDED`, `DECLINED`, `EXPIRED`, `TERMINATED`),
 `all_activities bool`, `price_list_id?`, `invited_by_user_id`, `activated_at?`, `terminated_at?`, timestamps.
 Constraints: `operator ≠ partner`; partial unique index on `(operator_organization_id, partner_organization_id)` where status not in (`DECLINED`,`EXPIRED`,`TERMINATED`).

@@ -1,10 +1,9 @@
 import { Compass03 } from '@untitledui/icons';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { CreateActivityForm } from '@/features/activities/create-activity-form';
-import { pick } from '@/features/activities/localized';
 import { requireWorkspace } from '@/features/organizations/workspace';
 import { listActivities } from '@/modules/catalog';
 import { Badge } from '@/ui/components/base/badges/badges';
@@ -18,9 +17,8 @@ const STATUS_COLOR = { DRAFT: 'gray', ACTIVE: 'success', ARCHIVED: 'gray' } as c
 
 export default async function ActivitiesPage() {
   const t = await getTranslations('activities');
-  const locale = await getLocale();
   const { active } = await requireWorkspace();
-  if (!active.organization.capabilities.includes('OPERATOR')) notFound();
+  if (active.organization.kind !== 'PROVIDER') notFound();
   const activities = await listActivities(active);
   return (
     <div className="flex max-w-5xl flex-col gap-6">
@@ -42,7 +40,7 @@ export default async function ActivitiesPage() {
                 className="flex flex-col gap-2 px-4 py-4 transition hover:bg-primary_hover sm:flex-row sm:items-center sm:justify-between md:px-6"
               >
                 <div className="flex min-w-0 flex-col">
-                  <span className="truncate text-sm font-semibold text-primary">{pick(activity.name, locale)}</span>
+                  <span className="truncate text-sm font-semibold text-primary">{activity.name}</span>
                   <span className="text-sm text-tertiary">
                     {activity.type} · {t(`mode.${activity.bookingMode}`)} · {t(`unit.${activity.bookingUnit}`)}
                   </span>

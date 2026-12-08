@@ -13,11 +13,7 @@ type Handler = (request: Request) => Promise<Response>;
 const validOrganization = {
   name: 'Kapadokya Balon Turları',
   legalName: 'Kapadokya Balon Turizm A.Ş.',
-  capabilities: ['OPERATOR'],
-  country: 'TR',
-  timeZone: 'Europe/Istanbul',
-  defaultCurrency: 'TRY',
-  defaultLocale: 'tr',
+  kind: 'PROVIDER',
 };
 
 describe('organizations', () => {
@@ -71,7 +67,7 @@ describe('organizations', () => {
       name: validOrganization.name,
       slug: 'kapadokya-balon-turlari',
       roles: ['owner'],
-      capabilities: ['OPERATOR'],
+      kind: 'PROVIDER',
     });
 
     const member = await db().member.findFirstOrThrow({ where: { organizationId: created.organizationId } });
@@ -98,17 +94,12 @@ describe('organizations', () => {
     const owner = await user();
     const response = await create(owner.jar, {
       ...validOrganization,
-      capabilities: ['ADMIN'],
-      timeZone: 'Mars/Base',
-      country: 'tr',
+      kind: 'OPERATOR',
+      contactEmail: 'not-an-email',
     });
     expect(response.status).toBe(422);
     const problem = await response.json();
-    expect(problem.errors.map((e: { pointer: string }) => e.pointer).sort()).toEqual([
-      '/capabilities/0',
-      '/country',
-      '/timeZone',
-    ]);
+    expect(problem.errors.map((e: { pointer: string }) => e.pointer).sort()).toEqual(['/contactEmail', '/kind']);
     expect(await create(owner.jar, { ...validOrganization, ownerId: 'x' })).toHaveProperty('status', 422); // unknown keys
   });
 
@@ -131,9 +122,7 @@ describe('organizations', () => {
     const alice = await user();
     const bob = await user();
     const aliceOrg = await (await create(alice.jar)).json();
-    const bobOrg = await (
-      await create(bob.jar, { ...validOrganization, name: 'Bob Travel', capabilities: ['PARTNER'] })
-    ).json();
+    const bobOrg = await (await create(bob.jar, { ...validOrganization, name: 'Bob Travel', kind: 'AGENCY' })).json();
 
     const switchToAlice = await call(postActive, '/api/v1/me/active-organization', bob.jar, {
       body: { organizationId: aliceOrg.organizationId },
@@ -199,25 +188,32 @@ describe('organizations', () => {
 
     const updated = await call(patchOrganization, '/api/v1/organization', owner.jar, {
       method: 'PATCH',
-      body: { name: 'Kapadokya Balloons', capabilities: ['OPERATOR', 'PARTNER'] },
+      body: { name: 'Kapadokya Balloons', contactPhone: '+90 384 000 00 00' },
     });
     expect(updated.status).toBe(200);
     expect((await updated.json()).organization).toMatchObject({
       name: 'Kapadokya Balloons',
-      capabilities: ['OPERATOR', 'PARTNER'],
+      kind: 'PROVIDER',
+      contactPhone: '+90 384 000 00 00',
     });
     const audit = await db().auditLog.findFirstOrThrow({
       where: { organizationId: org.organizationId, action: 'organization.updated' },
     });
     expect(audit.changes).toEqual({
       name: { from: validOrganization.name, to: 'Kapadokya Balloons' },
-      capabilities: { from: ['OPERATOR'], to: ['OPERATOR', 'PARTNER'] },
+      contactPhone: { from: null, to: '+90 384 000 00 00' },
     });
+    // the kind is fixed at creation
+    const kindChange = await call(patchOrganization, '/api/v1/organization', owner.jar, {
+      method: 'PATCH',
+      body: { kind: 'AGENCY' },
+    });
+    expect(kindChange.status).toBe(422);
   });
 
-  it('drops operator-only permissions for partner organizations and blocks suspended organizations', async () => {
+  it('drops provider-only permissions for agencies and blocks suspended organizations', async () => {
     const owner = await user();
-    const org = await (await create(owner.jar, { ...validOrganization, capabilities: ['PARTNER'] })).json();
+    const org = await (await create(owner.jar, { ...validOrganization, kind: 'AGENCY' })).json();
     const me = await (await call(getMe, '/api/v1/me', owner.jar)).json();
     expect(me.permissions).toContain('booking:create');
     expect(me.permissions).not.toContain('activity:manage');

@@ -3,11 +3,10 @@ import { Prisma } from '@/generated/prisma/client';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
 import { recordAudit } from '@/modules/audit';
 import type { AuthenticatedContext } from '@/modules/identity';
-import { authorize, requireCapability, type OrganizationContext, type Permission } from '@/modules/organizations';
+import { authorize, requireKind, type OrganizationContext, type Permission } from '@/modules/organizations';
 import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
 import {
-  hasText,
   openingHoursValid,
   readinessIssues,
   type ActivityFacts,
@@ -18,14 +17,16 @@ import {
   type RequirementMode,
 } from '../domain/activity';
 
-/** Activities, participant categories and booking policy defaults (FR-CAT-01…05, ADR-0011, Q-05/Q-06). Operator-only. */
-const localized = (max: number) =>
+/** Activities, participant categories and booking policy defaults (FR-CAT-01…05, ADR-0011, Q-05/Q-06). Provider-only. */
+/** Turkish-only texts (ADR-0012): required ones are non-empty, optional ones may be null. */
+const requiredText = (max: number) => z.string().trim().min(1).max(max);
+const optionalText = (max: number) =>
   z
-    .object({ tr: z.string().trim().max(max).nullish(), en: z.string().trim().max(max).nullish() })
-    .strict()
-    .refine(hasText, 'Turkish or English text is required');
-const optionalLocalized = (max: number) =>
-  z.object({ tr: z.string().trim().max(max).nullish(), en: z.string().trim().max(max).nullish() }).strict();
+    .string()
+    .trim()
+    .max(max)
+    .transform((value) => value || null)
+    .nullable();
 const minutes = (min: number, max: number) => z.number().int().min(min).max(max);
 const openingHoursSchema = z
   .array(z.object({ weekday: z.number().int().min(1).max(7), open: z.string(), close: z.string() }).strict())
@@ -35,7 +36,7 @@ const openingHoursSchema = z
 export const createActivitySchema = z
   .object({
     type: z.string().trim().min(1).max(60),
-    name: localized(120),
+    name: requiredText(120),
     bookingMode: z.enum(['SESSION', 'RENTAL']),
     bookingUnit: z.enum(['PARTICIPANT', 'RESOURCE']),
   })
@@ -44,8 +45,8 @@ export const createActivitySchema = z
 export const updateActivitySchema = z
   .object({
     type: z.string().trim().min(1).max(60),
-    name: localized(120),
-    description: optionalLocalized(4000).nullable(),
+    name: requiredText(120),
+    description: optionalText(4000),
     bookingMode: z.enum(['SESSION', 'RENTAL']),
     bookingUnit: z.enum(['PARTICIPANT', 'RESOURCE']),
     durationMinutes: minutes(1, 10080).nullable(),
@@ -60,11 +61,11 @@ export const updateActivitySchema = z
     sessionCapacity: z.number().int().min(1).max(100_000).nullable(),
     maxParticipantsPerResource: z.number().int().min(1).max(100).nullable(),
     meetingPoint: z.string().trim().max(500).nullable(),
-    requirements: optionalLocalized(2000).nullable(),
+    requirements: optionalText(2000),
     confirmationMode: z.enum(['AUTO', 'MANUAL']),
     bookingCutoffMinutes: minutes(0, 43200).nullable(),
     cancellationCutoffMinutes: minutes(0, 43200).nullable(),
-    cancellationPolicy: optionalLocalized(4000).nullable(),
+    cancellationPolicy: optionalText(4000),
     cancellationFeePercent: z.number().int().min(0).max(100).nullable(),
   })
   .partial()
@@ -80,7 +81,7 @@ export const participantCategoriesSchema = z
               .string()
               .trim()
               .regex(/^[A-Z0-9_]{1,20}$/, 'UPPER_CASE code'),
-            name: localized(60),
+            name: requiredText(60),
             capacityWeight: z.number().int().min(0).max(100),
             minAge: z.number().int().min(0).max(120).nullish(),
             maxAge: z.number().int().min(0).max(120).nullish(),
@@ -98,16 +99,15 @@ export const catalogSettingsSchema = z
   .object({
     bookingCutoffMinutes: minutes(0, 43200),
     cancellationCutoffMinutes: minutes(0, 43200),
-    cancellationPolicy: optionalLocalized(4000).nullable(),
+    cancellationPolicy: optionalText(4000),
   })
   .partial()
   .strict();
 
-export type LocalizedTextView = { tr: string | null; en: string | null };
 export type ParticipantCategoryView = {
   id: string;
   code: string;
-  name: LocalizedTextView;
+  name: string;
   capacityWeight: number;
   minAge: number | null;
   maxAge: number | null;
@@ -115,8 +115,8 @@ export type ParticipantCategoryView = {
 export type ActivityView = {
   id: string;
   type: string;
-  name: LocalizedTextView;
-  description: LocalizedTextView | null;
+  name: string;
+  description: string | null;
   bookingMode: BookingMode;
   bookingUnit: BookingUnit;
   durationMinutes: number | null;
@@ -131,14 +131,14 @@ export type ActivityView = {
   sessionCapacity: number | null;
   maxParticipantsPerResource: number | null;
   meetingPoint: string | null;
-  requirements: LocalizedTextView | null;
+  requirements: string | null;
   confirmationMode: 'AUTO' | 'MANUAL';
   bookingCutoffMinutes: number | null;
   cancellationCutoffMinutes: number | null;
   /** Values in effect: the activity's own or the organization defaults. */
   effectiveBookingCutoffMinutes: number;
   effectiveCancellationCutoffMinutes: number;
-  cancellationPolicy: LocalizedTextView | null;
+  cancellationPolicy: string | null;
   cancellationFeePercent: number | null;
   status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
   categories: ParticipantCategoryView[];
@@ -146,14 +146,14 @@ export type ActivityView = {
 export type CatalogSettingsView = {
   bookingCutoffMinutes: number;
   cancellationCutoffMinutes: number;
-  cancellationPolicy: LocalizedTextView | null;
+  cancellationPolicy: string | null;
 };
 
 const DEFAULT_SETTINGS = { bookingCutoffMinutes: 60, cancellationCutoffMinutes: 1440, cancellationPolicy: null };
 
-async function operator(ctx: AuthenticatedContext, permission?: Permission) {
+async function provider(ctx: AuthenticatedContext, permission?: Permission) {
   const orgCtx = await authorize(ctx, permission);
-  requireCapability(orgCtx, 'OPERATOR');
+  requireKind(orgCtx, 'PROVIDER');
   return orgCtx;
 }
 
@@ -175,18 +175,6 @@ const audit = (
     userAgent: ctx.headers.get('user-agent'),
   });
 
-const text = (value: Prisma.JsonValue | null): LocalizedTextView | null => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const v = value as Record<string, unknown>;
-  return { tr: typeof v.tr === 'string' ? v.tr : null, en: typeof v.en === 'string' ? v.en : null };
-};
-const jsonText = (value: { tr?: string | null; en?: string | null } | null | undefined) =>
-  value === undefined
-    ? undefined
-    : value === null
-      ? Prisma.DbNull
-      : { tr: value.tr?.trim() || null, en: value.en?.trim() || null };
-
 type ActivityRow = Prisma.ActivityGetPayload<{ include: { participantCategories: true } }>;
 
 function toView(
@@ -196,8 +184,8 @@ function toView(
   return {
     id: row.id,
     type: row.type,
-    name: text(row.name) ?? { tr: null, en: null },
-    description: text(row.description),
+    name: row.name,
+    description: row.description,
     bookingMode: row.bookingMode,
     bookingUnit: row.bookingUnit,
     durationMinutes: row.durationMinutes,
@@ -212,13 +200,13 @@ function toView(
     sessionCapacity: row.sessionCapacity,
     maxParticipantsPerResource: row.maxParticipantsPerResource,
     meetingPoint: row.meetingPoint,
-    requirements: text(row.requirements),
+    requirements: row.requirements,
     confirmationMode: row.confirmationMode,
     bookingCutoffMinutes: row.bookingCutoffMinutes,
     cancellationCutoffMinutes: row.cancellationCutoffMinutes,
     effectiveBookingCutoffMinutes: row.bookingCutoffMinutes ?? settings.bookingCutoffMinutes,
     effectiveCancellationCutoffMinutes: row.cancellationCutoffMinutes ?? settings.cancellationCutoffMinutes,
-    cancellationPolicy: text(row.cancellationPolicy),
+    cancellationPolicy: row.cancellationPolicy,
     cancellationFeePercent: row.cancellationFeePercent,
     status: row.status,
     categories: [...row.participantCategories]
@@ -226,7 +214,7 @@ function toView(
       .map((c) => ({
         id: c.id,
         code: c.code,
-        name: text(c.name) ?? { tr: null, en: null },
+        name: c.name,
         capacityWeight: c.capacityWeight,
         minAge: c.minAge,
         maxAge: c.maxAge,
@@ -235,7 +223,7 @@ function toView(
 }
 
 const facts = (row: ActivityRow, requirementModes: RequirementMode[]): ActivityFacts => ({
-  name: text(row.name) ?? {},
+  name: row.name,
   bookingMode: row.bookingMode,
   bookingUnit: row.bookingUnit,
   durationMinutes: row.durationMinutes,
@@ -280,7 +268,7 @@ export async function lockActivity(tx: TransactionClient, organizationId: string
 /* ---------- queries ---------- */
 
 export async function listActivities(ctx: AuthenticatedContext): Promise<ActivityView[]> {
-  const orgCtx = await operator(ctx);
+  const orgCtx = await provider(ctx);
   const organizationId = orgCtx.organization.organizationId;
   const [rows, settings] = await Promise.all([
     db().activity.findMany({
@@ -294,7 +282,7 @@ export async function listActivities(ctx: AuthenticatedContext): Promise<Activit
 }
 
 export async function getActivity(ctx: AuthenticatedContext, activityId: string): Promise<ActivityView> {
-  const orgCtx = await operator(ctx);
+  const orgCtx = await provider(ctx);
   const organizationId = orgCtx.organization.organizationId;
   const row = await db().activity.findFirst({
     where: { id: activityId, organizationId },
@@ -310,7 +298,7 @@ export async function activityReadiness(
   activityId: string,
   requirementModes: RequirementMode[],
 ) {
-  const orgCtx = await operator(ctx);
+  const orgCtx = await provider(ctx);
   const row = await db().activity.findFirst({
     where: { id: activityId, organizationId: orgCtx.organization.organizationId },
     include: { participantCategories: true },
@@ -325,7 +313,7 @@ export async function createActivity(
   ctx: AuthenticatedContext,
   input: z.infer<typeof createActivitySchema>,
 ): Promise<ActivityView> {
-  const orgCtx = await operator(ctx, 'activity:manage');
+  const orgCtx = await provider(ctx, 'activity:manage');
   const organizationId = orgCtx.organization.organizationId;
   const id = uuidv7();
   await inTransaction(async (tx) => {
@@ -334,7 +322,7 @@ export async function createActivity(
         id,
         organizationId,
         type: input.type,
-        name: jsonText(input.name) as Prisma.InputJsonValue,
+        name: input.name,
         bookingMode: input.bookingMode,
         bookingUnit: input.bookingUnit,
         // Sensible starting points; the editor completes the rest before activation.
@@ -351,7 +339,7 @@ export async function createActivity(
           organizationId,
           activityId: id,
           code: 'ADULT',
-          name: { tr: 'Yetişkin', en: 'Adult' },
+          name: 'Yetişkin',
           capacityWeight: 1,
         },
       });
@@ -378,7 +366,7 @@ export async function updateActivity(
   /** Reads the requirement modes (owned by `reservations`) inside this transaction, after the activity lock. */
   requirementModes: (tx: TransactionClient) => Promise<RequirementMode[]>,
 ): Promise<ActivityView> {
-  const orgCtx = await operator(ctx, 'activity:manage');
+  const orgCtx = await provider(ctx, 'activity:manage');
   const organizationId = orgCtx.organization.organizationId;
   await inTransaction(async (tx) => {
     await tx.$queryRaw(
@@ -403,10 +391,10 @@ export async function updateActivity(
       where: { id: activityId },
       data: {
         ...rest,
-        name: name === undefined ? undefined : (jsonText(name) as Prisma.InputJsonValue),
-        description: jsonText(description),
-        requirements: jsonText(requirements),
-        cancellationPolicy: jsonText(cancellationPolicy),
+        name,
+        description,
+        requirements,
+        cancellationPolicy,
         openingHours: openingHours === undefined ? undefined : openingHours === null ? Prisma.DbNull : openingHours,
         version: { increment: 1 },
       },
@@ -444,7 +432,7 @@ export async function replaceParticipantCategories(
   /** Reads the requirement modes (owned by `reservations`) inside this transaction, after the activity lock. */
   requirementModes: (tx: TransactionClient) => Promise<RequirementMode[]>,
 ): Promise<ActivityView> {
-  const orgCtx = await operator(ctx, 'activity:manage');
+  const orgCtx = await provider(ctx, 'activity:manage');
   const organizationId = orgCtx.organization.organizationId;
   await inTransaction(async (tx) => {
     await tx.$queryRaw(
@@ -472,7 +460,7 @@ export async function replaceParticipantCategories(
         organizationId,
         activityId,
         code: c.code,
-        name: jsonText(c.name) as Prisma.InputJsonValue,
+        name: c.name,
         capacityWeight: c.capacityWeight,
         minAge: c.minAge ?? null,
         maxAge: c.maxAge ?? null,
@@ -535,12 +523,12 @@ export async function setActivityStatusInTx(
 /* ---------- organization defaults (Q-05) ---------- */
 
 export async function getCatalogSettings(ctx: AuthenticatedContext): Promise<CatalogSettingsView> {
-  const orgCtx = await operator(ctx);
+  const orgCtx = await provider(ctx);
   const s = await settingsOf(db(), orgCtx.organization.organizationId);
   return {
     bookingCutoffMinutes: s.bookingCutoffMinutes,
     cancellationCutoffMinutes: s.cancellationCutoffMinutes,
-    cancellationPolicy: text(s.cancellationPolicy),
+    cancellationPolicy: s.cancellationPolicy,
   };
 }
 
@@ -548,14 +536,14 @@ export async function updateCatalogSettings(
   ctx: AuthenticatedContext,
   input: z.infer<typeof catalogSettingsSchema>,
 ): Promise<CatalogSettingsView> {
-  const orgCtx = await operator(ctx, 'activity:manage');
+  const orgCtx = await provider(ctx, 'activity:manage');
   const organizationId = orgCtx.organization.organizationId;
   await inTransaction(async (tx) => {
     const before = await settingsOf(tx, organizationId);
     const data = {
       bookingCutoffMinutes: input.bookingCutoffMinutes,
       cancellationCutoffMinutes: input.cancellationCutoffMinutes,
-      cancellationPolicy: jsonText(input.cancellationPolicy),
+      cancellationPolicy: input.cancellationPolicy,
     };
     await tx.catalogSettings.upsert({
       where: { organizationId },
@@ -563,7 +551,7 @@ export async function updateCatalogSettings(
         organizationId,
         bookingCutoffMinutes: input.bookingCutoffMinutes ?? DEFAULT_SETTINGS.bookingCutoffMinutes,
         cancellationCutoffMinutes: input.cancellationCutoffMinutes ?? DEFAULT_SETTINGS.cancellationCutoffMinutes,
-        cancellationPolicy: data.cancellationPolicy ?? Prisma.DbNull,
+        cancellationPolicy: data.cancellationPolicy ?? null,
       },
       update: data,
     });

@@ -1,8 +1,13 @@
 import { db } from '@/infrastructure/database/client';
 import type { AuthenticatedContext } from '@/modules/identity';
 import { AppError } from '@/shared/errors';
-import { effectivePermissions, parseRoles, type Capability, type Permission, type Role } from '../domain/permissions';
-import { isCapability } from '../domain/organization';
+import {
+  effectivePermissions,
+  parseRoles,
+  type OrganizationKind,
+  type Permission,
+  type Role,
+} from '../domain/permissions';
 
 /** Request header naming the organization the client expects to act on (precondition, see `authorize`). */
 export const EXPECTED_ORGANIZATION_HEADER = 'x-organization-id';
@@ -12,10 +17,9 @@ export type Membership = {
   name: string;
   slug: string;
   roles: Role[];
-  capabilities: Capability[];
+  /** PROVIDER (sells activities) or AGENCY (books them), ADR-0012. */
+  kind: OrganizationKind;
   status: 'ACTIVE' | 'SUSPENDED';
-  /** IANA time zone for wall-clock input and display (AGENTS.md §5). */
-  timeZone: string;
 };
 
 /** Authenticated context bound to a validated active organization (SECURITY.md §2, checks 1–4). */
@@ -36,9 +40,8 @@ export async function listMemberships(userId: string): Promise<Membership[]> {
     name: organization.name,
     slug: organization.slug,
     roles: parseRoles(role),
-    capabilities: (organization.profile?.capabilities ?? []).filter(isCapability),
+    kind: organization.profile?.kind ?? 'AGENCY',
     status: organization.profile?.status ?? 'SUSPENDED',
-    timeZone: organization.profile?.timeZone ?? 'UTC',
   }));
 }
 
@@ -53,14 +56,13 @@ export async function resolveOrganizationContext(ctx: AuthenticatedContext): Pro
   return {
     ...ctx,
     organization,
-    permissions:
-      organization.status === 'ACTIVE' ? effectivePermissions(organization.roles, organization.capabilities) : [],
+    permissions: organization.status === 'ACTIVE' ? effectivePermissions(organization.roles, organization.kind) : [],
   };
 }
 
 /**
  * Authorization gate for organization-scoped use cases: active organization present, membership valid, organization
- * not suspended, and (optionally) the permission granted by the member's roles and the organization's capabilities.
+ * not suspended, and (optionally) the permission granted by the member's roles and the organization's kind.
  */
 export async function authorize(ctx: AuthenticatedContext, permission?: Permission): Promise<OrganizationContext> {
   const orgCtx = await resolveOrganizationContext(ctx);
@@ -88,11 +90,15 @@ export async function authorize(ctx: AuthenticatedContext, permission?: Permissi
   return orgCtx;
 }
 
-/** Capability gate (BR-ROL-02) for use cases that only exist for operators or partners, including reads. */
-export function requireCapability(ctx: OrganizationContext, capability: Capability): void {
-  if (!ctx.organization.capabilities.includes(capability)) {
-    throw new AppError('FORBIDDEN', `This requires the ${capability} capability.`, {
-      extensions: { reason: 'CAPABILITY_REQUIRED', capability },
-    });
+/** Kind gate (BR-ROL-02, ADR-0012) for use cases that only exist for providers or agencies, including reads. */
+export function requireKind(ctx: OrganizationContext, kind: OrganizationKind): void {
+  if (ctx.organization.kind !== kind) {
+    throw new AppError(
+      'FORBIDDEN',
+      `This is only available to ${kind === 'PROVIDER' ? 'service providers' : 'agencies'}.`,
+      {
+        extensions: { reason: 'KIND_REQUIRED', kind },
+      },
+    );
   }
 }

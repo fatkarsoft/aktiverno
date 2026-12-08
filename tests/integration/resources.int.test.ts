@@ -48,12 +48,12 @@ describe('resources', () => {
     expect(audit?.changes).toMatchObject({ name: 'ATV Single', quantity: 12 });
   });
 
-  it('is operator-only and permission-gated', async () => {
+  it('is provider-only and permission-gated', async () => {
     const partner = await verifiedUser(outbox);
-    await createOrganization(partner.jar, { capabilities: ['PARTNER'] });
+    await createOrganization(partner.jar, { kind: 'AGENCY' });
     const denied = await call(listPools, partner.jar);
     expect(denied.status).toBe(403);
-    expect(await denied.json()).toMatchObject({ reason: 'CAPABILITY_REQUIRED' });
+    expect(await denied.json()).toMatchObject({ reason: 'KIND_REQUIRED' });
 
     const op = await operator();
     const staff = await verifiedUser(outbox);

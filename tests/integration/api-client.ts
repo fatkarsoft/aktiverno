@@ -34,17 +34,13 @@ export function call(
 
 export async function createOrganization(
   jar: CookieJar,
-  overrides: Partial<{ name: string; capabilities: string[]; timeZone: string }> = {},
+  overrides: Partial<{ name: string; kind: 'PROVIDER' | 'AGENCY' }> = {},
 ) {
   const response = await call(postOrganization, jar, {
     body: {
       name: overrides.name ?? `Org ${Math.random().toString(36).slice(2, 8)}`,
       legalName: 'Test Ltd.',
-      capabilities: overrides.capabilities ?? ['OPERATOR'],
-      country: 'TR',
-      timeZone: overrides.timeZone ?? 'Europe/Istanbul',
-      defaultCurrency: 'TRY',
-      defaultLocale: 'tr',
+      kind: overrides.kind ?? 'PROVIDER',
     },
   });
   if (response.status !== 201) throw new Error(`organization create failed: ${response.status}`);

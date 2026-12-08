@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ActivityPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { active } = await requireWorkspace();
-  if (!isUuid(id) || !active.organization.capabilities.includes('OPERATOR')) notFound();
+  if (!isUuid(id) || active.organization.kind !== 'PROVIDER') notFound();
   const detail = await getActivityDetail(active, id).catch((error: unknown) => {
     if (isAppError(error) && error.code === 'NOT_FOUND') return null;
     throw error;

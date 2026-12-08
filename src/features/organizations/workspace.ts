@@ -2,7 +2,6 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getCurrentSession, type AuthenticatedContext } from '@/modules/identity';
 import { listMemberships, resolveOrganizationContext } from '@/modules/organizations';
-import { localeFromHeaders } from '@/shared/request-context';
 import { requestIdFrom } from '@/shared/request-id';
 
 /** Authenticated context for server components (null when signed out). */
@@ -12,7 +11,7 @@ export async function getWorkspaceContext(): Promise<AuthenticatedContext | null
   if (!session) return null;
   return {
     requestId: requestIdFrom(requestHeaders),
-    locale: localeFromHeaders(requestHeaders),
+    locale: 'tr',
     user: session.user,
     sessionActiveOrganizationId: session.activeOrganizationId,
     headers: requestHeaders,

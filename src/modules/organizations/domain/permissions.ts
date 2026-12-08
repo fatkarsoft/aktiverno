@@ -7,7 +7,6 @@ export const statements = {
   organization: ['update'],
   billing: ['read'],
   member: ['invite', 'update', 'remove'],
-  partnership: ['read', 'manage'],
   activity: ['read', 'manage'],
   resource: ['manage', 'assign'],
   'resource-unavailability': ['manage'],
@@ -27,15 +26,13 @@ export type Role = (typeof ROLES)[number];
 export const isRole = (value: unknown): value is Role =>
   typeof value === 'string' && (ROLES as readonly string[]).includes(value);
 
-const operatorAndPartnerWork: Permission[] = ['availability:read', 'booking:read'];
+const sharedWork: Permission[] = ['availability:read', 'booking:read'];
 const bookingWrite: Permission[] = ['booking:create', 'booking:update', 'booking:cancel'];
 const operationsWork: Permission[] = ['booking:complete', 'resource:assign', 'resource-unavailability:manage'];
 const management: Permission[] = [
   'member:invite',
   'member:update',
   'member:remove',
-  'partnership:read',
-  'partnership:manage',
   'activity:read',
   'activity:manage',
   'resource:manage',
@@ -47,45 +44,39 @@ const management: Permission[] = [
 
 /** Permission bundles of the predefined roles (BUSINESS_RULES.md §2 table). */
 export const rolePermissions: Record<Role, readonly Permission[]> = {
-  owner: [
-    'organization:update',
-    'billing:read',
-    ...management,
-    ...operatorAndPartnerWork,
-    ...bookingWrite,
-    ...operationsWork,
-  ],
-  manager: [...management, ...operatorAndPartnerWork, ...bookingWrite, ...operationsWork],
-  reservationStaff: ['activity:read', ...operatorAndPartnerWork, ...bookingWrite, ...operationsWork],
-  salesStaff: ['activity:read', ...operatorAndPartnerWork, ...bookingWrite, 'report:read-own'],
-  operationsStaff: ['activity:read', ...operatorAndPartnerWork, ...operationsWork],
+  owner: ['organization:update', 'billing:read', ...management, ...sharedWork, ...bookingWrite, ...operationsWork],
+  manager: [...management, ...sharedWork, ...bookingWrite, ...operationsWork],
+  reservationStaff: ['activity:read', ...sharedWork, ...bookingWrite, ...operationsWork],
+  salesStaff: ['activity:read', ...sharedWork, ...bookingWrite, 'report:read-own'],
+  operationsStaff: ['activity:read', ...sharedWork, ...operationsWork],
 };
 
-export const CAPABILITIES = ['OPERATOR', 'PARTNER'] as const;
-export type Capability = (typeof CAPABILITIES)[number];
+/** Tenant kinds (ADR-0012): service providers (ATV, balloon…) and agencies that book from them. */
+export const ORGANIZATION_KINDS = ['PROVIDER', 'AGENCY'] as const;
+export type OrganizationKind = (typeof ORGANIZATION_KINDS)[number];
 
 /**
- * Capability an organization must have for a permission to apply (BR-ROL-02); undefined = any organization.
- * Operator-only: managing the catalogue, resources, schedules, prices and operations.
+ * Kind an organization must be for a permission to apply (BR-ROL-02); undefined = any organization.
+ * Provider-only: managing the catalogue, resources, schedules, prices and operations.
  */
-export function requiredCapability(permission: Permission): Capability | undefined {
+export function requiredKind(permission: Permission): OrganizationKind | undefined {
   const [resource, action] = permission.split(':') as [Resource, string];
   if (
     ['activity', 'resource', 'resource-unavailability', 'schedule', 'pricing'].includes(resource) &&
     action !== 'read'
   ) {
-    return 'OPERATOR';
+    return 'PROVIDER';
   }
-  if (permission === 'booking:complete') return 'OPERATOR';
+  if (permission === 'booking:complete') return 'PROVIDER';
   return undefined;
 }
 
-/** Effective permissions of a member: union of its roles' bundles, restricted by the organization's capabilities. */
-export function effectivePermissions(roles: readonly Role[], capabilities: readonly Capability[]): Permission[] {
+/** Effective permissions of a member: union of its roles' bundles, restricted by the organization's kind. */
+export function effectivePermissions(roles: readonly Role[], kind: OrganizationKind): Permission[] {
   const granted = new Set(roles.flatMap((role) => rolePermissions[role]));
   return [...granted].filter((permission) => {
-    const capability = requiredCapability(permission);
-    return capability === undefined || capabilities.includes(capability);
+    const required = requiredKind(permission);
+    return required === undefined || required === kind;
   });
 }
 

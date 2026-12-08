@@ -6,6 +6,7 @@ import { PoolDetail } from '@/features/resources/pool-detail';
 import { getPool } from '@/modules/reservations';
 import { isAppError } from '@/shared/errors';
 import { isUuid } from '@/shared/ids';
+import { TIME_ZONE } from '@/shared/locale';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations('resources'))('title') };
@@ -14,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PoolPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { active } = await requireWorkspace();
-  if (!isUuid(id) || !active.organization.capabilities.includes('OPERATOR')) notFound();
+  if (!isUuid(id) || active.organization.kind !== 'PROVIDER') notFound();
   const detail = await getPool(active, id).catch((error: unknown) => {
     if (isAppError(error) && error.code === 'NOT_FOUND') return null;
     throw error;
@@ -25,7 +26,7 @@ export default async function PoolPage({ params }: { params: Promise<{ id: strin
       <PoolDetail
         key={`${active.organization.organizationId}:${id}`}
         organizationId={active.organization.organizationId}
-        timeZone={active.organization.timeZone}
+        timeZone={TIME_ZONE}
         pool={detail.pool}
         units={detail.units}
         unavailability={detail.unavailability}

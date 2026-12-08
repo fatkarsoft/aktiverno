@@ -34,7 +34,6 @@ describe('email + password authentication', () => {
     const response = await authRequest('/api/auth/sign-up/email', {
       body: { name: 'Ayşe Yılmaz', email, password },
       jar,
-      headers: { 'accept-language': 'tr-TR,tr;q=0.9' },
     });
     expect(response.status).toBe(200);
     expect(jar.size).toBe(0);
@@ -103,9 +102,8 @@ describe('email + password authentication', () => {
     const staleCookie = oldSession.header();
     await authRequest('/api/auth/request-password-reset', {
       body: { email, redirectTo: '/reset-password' },
-      headers: { 'accept-language': 'en' },
     });
-    const message = outbox.findLast((m) => m.to === email && m.subject.includes('reset'));
+    const message = outbox.findLast((m) => m.to === email && m.subject.includes('şifre sıfırlama'));
     const resetLink = linkFrom(message);
     const redirect = await authRequest(resetLink);
     const token = new URL(redirect.headers.get('location')!, BASE_URL).searchParams.get('token');

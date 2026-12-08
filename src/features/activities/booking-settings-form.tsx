@@ -24,8 +24,7 @@ export function BookingSettingsForm({
   const [saved, setSaved] = useState(false);
   const [booking, setBooking] = useState(String(initial.bookingCutoffMinutes));
   const [cancellation, setCancellation] = useState(String(initial.cancellationCutoffMinutes));
-  const [policyTr, setPolicyTr] = useState(initial.cancellationPolicy?.tr ?? '');
-  const [policyEn, setPolicyEn] = useState(initial.cancellationPolicy?.en ?? '');
+  const [policy, setPolicy] = useState(initial.cancellationPolicy ?? '');
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -37,8 +36,7 @@ export function BookingSettingsForm({
         body: {
           bookingCutoffMinutes: Number(booking),
           cancellationCutoffMinutes: Number(cancellation),
-          cancellationPolicy:
-            policyTr.trim() || policyEn.trim() ? { tr: policyTr.trim() || null, en: policyEn.trim() || null } : null,
+          cancellationPolicy: policy.trim() || null,
         },
       }),
     );
@@ -69,8 +67,9 @@ export function BookingSettingsForm({
           isRequired
           hideRequiredIndicator
         />
-        <Input label={t('policyTr')} value={policyTr} onChange={setPolicyTr} isDisabled={!canManage} maxLength={4000} />
-        <Input label={t('policyEn')} value={policyEn} onChange={setPolicyEn} isDisabled={!canManage} maxLength={4000} />
+        <div className="sm:col-span-2">
+          <Input label={t('policy')} value={policy} onChange={setPolicy} isDisabled={!canManage} maxLength={4000} />
+        </div>
       </div>
       {canManage && (
         <div className="flex justify-end">

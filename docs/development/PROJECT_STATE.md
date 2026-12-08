@@ -1,24 +1,24 @@
 # Project State
 
-_Last updated: 2026-12-08 (Sprint 2) by Claude Code (Opus 5.5)_
+_Last updated: 2026-12-08 (Sprint 4b) by Claude Code (Opus 5.5)_
 
 | Item | Value |
 |---|---|
-| Current phase | Sprint 4 — Operator setup |
-| Current sprint | S4 |
-| Current task | SPR-004-T002 (activities) in review; resources merged (PR #9) |
-| Branch | `feature/SPR-004-activities` |
+| Current phase | Sprint 4b — Model correction (ADR-0012) |
+| Current sprint | S4b |
+| Current task | SPR-004B-T001 (kinds + Turkish-only) in review; Sprint 4 merged (PRs #9, #10) |
+| Branch | `feature/model-correction-tenant-kinds` |
 
 ## Implemented features
-Identity: Better Auth email/password, verification, reset, `/api/v1/me`, auth rate limits (Redis optional). Web UI: Untitled UI shell, tr/en (next-intl, cookie locale), light/dark, auth screens. Organizations: create/switch/settings, code-defined roles and permissions, tenant isolation tests, audit log. Team members, email invitations, transactional outbox + background worker. Resource pools, units, unavailability. In review: activities (sessions/rentals, booked by people or vehicles), participant types, resource requirements, booking rules. Engineering foundation: Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
+Identity: Better Auth email/password, verification, reset, `/api/v1/me`, auth rate limits (Redis optional). Web UI: Untitled UI shell, Turkish only (next-intl catalogue), light/dark, auth screens. Organizations: provider/agency kinds (ADR-0012), create/switch/settings, code-defined roles and permissions, tenant isolation tests, audit log. Team members, email invitations, transactional outbox + background worker. Resource pools, units, unavailability. Activities (sessions/rentals, booked by people or vehicles), participant types, resource requirements, booking rules. Engineering foundation: Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
 
 ## Incomplete / next
-- Sprint 4: merge activities PR. Then Sprint 5 (schedules, sessions, rental availability, base prices).
+- Sprint 4b: merge PR 1 (kinds, Turkish-only); PR 2 (sign-up removal, super admin, `/admin` panel, staff set-password links). Then Sprint 5 (schedules, sessions, rental availability, base prices).
 - Owner approval of ADR-0001…0010 (still `Proposed`); answers to business questions Q-01…Q-18 (`docs/BUSINESS_RULES.md` §9).
 
 ## Current architecture (proposed)
 API-first modular monolith on Next.js 16 + TypeScript; Better Auth; PostgreSQL + Prisma 7; Redis (rate limiting); worker process with
-PostgreSQL outbox; Pubb for realtime refetch notifications; Inkspect for AI PR review (tooling); Docker Compose on a Linux VPS. Modules: identity, organizations, partnerships, catalog, pricing, reservations,
+PostgreSQL outbox; Pubb for realtime refetch notifications; Inkspect for AI PR review (tooling); Docker Compose on a Linux VPS. Modules: identity, organizations, catalog, pricing, reservations,
 notifications, reporting, subscriptions, audit, platform-admin. See `docs/ARCHITECTURE.md`.
 
 ## Known bugs

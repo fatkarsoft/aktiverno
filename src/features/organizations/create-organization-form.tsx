@@ -1,6 +1,6 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/ui/components/base/buttons/button';
 import { apiRequest } from './api-client';
@@ -9,10 +9,10 @@ import { OrganizationForm, defaultOrganizationValues, toRequestBody } from './or
 export function CreateOrganizationForm({ canCancel }: { canCancel: boolean }) {
   const t = useTranslations('org.onboarding');
   const router = useRouter();
-  const locale = useLocale();
   return (
     <OrganizationForm
-      initial={defaultOrganizationValues(locale)}
+      initial={defaultOrganizationValues()}
+      kindEditable
       submitLabel={t('submit')}
       secondaryAction={
         canCancel ? (
@@ -22,7 +22,7 @@ export function CreateOrganizationForm({ canCancel }: { canCancel: boolean }) {
         ) : undefined
       }
       onSubmit={async (values) => {
-        const result = await apiRequest('/api/v1/organizations', { method: 'POST', body: toRequestBody(values) });
+        const result = await apiRequest('/api/v1/organizations', { method: 'POST', body: toRequestBody(values, true) });
         if (!result.ok) return result;
         router.replace('/');
         router.refresh();

@@ -29,7 +29,7 @@ describe('activities', () => {
   };
   type Jar = Parameters<typeof call>[1];
   const create = async (jar: Jar, body: Record<string, unknown>) => {
-    const response = await call(postActivity, jar, { body: { type: 'ATV', name: { tr: 'ATV Turu' }, ...body } });
+    const response = await call(postActivity, jar, { body: { type: 'ATV', name: 'ATV Turu', ...body } });
     return { status: response.status, body: await response.json() };
   };
   const newPool = async (jar: Jar, name: string, quantity = 10) =>
@@ -97,7 +97,7 @@ describe('activities', () => {
   it('supports rentals booked by resource count (ADR-0011)', async () => {
     const op = await operator();
     const { body } = await create(op.jar, {
-      name: { tr: 'ATV Kiralama', en: 'ATV Rental' },
+      name: 'ATV Kiralama',
       bookingMode: 'RENTAL',
       bookingUnit: 'RESOURCE',
     });
@@ -202,9 +202,9 @@ describe('activities', () => {
     const op = await operator();
     const { body } = await create(op.jar, { bookingMode: 'SESSION', bookingUnit: 'PARTICIPANT' });
     const categories = [
-      { code: 'ADULT', name: { tr: 'Yetişkin', en: 'Adult' }, capacityWeight: 1 },
-      { code: 'CHILD', name: { tr: 'Çocuk' }, capacityWeight: 1, minAge: 6, maxAge: 12 },
-      { code: 'INFANT', name: { tr: 'Bebek' }, capacityWeight: 0, maxAge: 2 },
+      { code: 'ADULT', name: 'Yetişkin', capacityWeight: 1 },
+      { code: 'CHILD', name: 'Çocuk', capacityWeight: 1, minAge: 6, maxAge: 12 },
+      { code: 'INFANT', name: 'Bebek', capacityWeight: 0, maxAge: 2 },
     ];
     const replaced = await call(putCategories, op.jar, { id: body.id, method: 'PUT', body: { categories } });
     expect(replaced.status).toBe(200);
@@ -247,7 +247,7 @@ describe('activities', () => {
       method: 'PATCH',
       body: {
         bookingCutoffMinutes: 15,
-        cancellationPolicy: { tr: '24 saat öncesine kadar ücretsiz.' },
+        cancellationPolicy: '24 saat öncesine kadar ücretsiz.',
         cancellationFeePercent: 50,
       },
     });
@@ -302,7 +302,7 @@ describe('activities', () => {
     expect(foreign.status).toBe(404);
     expect((await (await call(listActivities, b.jar)).json()).data).toEqual([]);
     const partner = await verifiedUser(outbox);
-    await createOrganization(partner.jar, { capabilities: ['PARTNER'] });
+    await createOrganization(partner.jar, { kind: 'AGENCY' });
     expect((await call(listActivities, partner.jar)).status).toBe(403);
   });
 });

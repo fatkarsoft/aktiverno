@@ -1,10 +1,10 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4
+Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4b (model correction)
 
 ## Current Branch
-`feature/SPR-004-activities` (based on `main` `f3b7634`, PR #9 merged) — PR 2 of Sprint 4 (activities).
+`feature/model-correction-tenant-kinds` (based on `main` `590ea02`, PR #10 merged) — PR 1 of the model correction (ADR-0012).
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -13,13 +13,24 @@ Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4
 - The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it was preserved (stash/pop) when updating.
 
 ## Last Completed Task
-Sprint 3 closed (PRs #7, #8).
+Sprint 4 closed (PRs #9 resources, #10 activities).
 
 ## Current Task
-SPR-004-T001 DONE (PR #9). SPR-004-T002 (activities) → IN_REVIEW. Earlier note: SPR-004-T001 (resources). Owner decisions recorded: ADR-0011 (SESSION/RENTAL modes, PARTICIPANT/RESOURCE unit),
-Q-05 (configurable cut-offs), Q-06 (policies recorded only), Q-08 (no branches).
+SPR-004B-T001 → IN_REVIEW. Owner corrected the model (2026-12-08, ADR-0012): tenants are providers (Organizasyon) or agencies
+(Acente); no public sign-up (platform admin creates tenants); agencies see all providers; agency bookings always need provider
+approval; Turkish only, Europe/Istanbul, TRY; one organization per user for now.
 
-## Summary of Changes
+## Summary of Changes (SPR-004B-T001)
+- Migration `20261208150000_tenant_kinds_turkish`: enum `organization_kind`; `kind` derived from old capabilities (OPERATOR → PROVIDER,
+  else AGENCY); drops `capabilities`, `country`, `time_zone`, `default_currency`, `default_locale`; `{tr,en}` JSON texts → text (Turkish,
+  English fallback).
+- `requiredKind()` / `requireKind()` replace capabilities (403 `KIND_REQUIRED`); `partnership:*` permissions removed.
+- `src/shared/locale.ts` constants; English catalogue, language switcher and messages parity test removed; emails Turkish only.
+- UI: organization form with kind radio (create only, read-only afterwards); single Turkish text fields in activity forms;
+  "Organizasyon"/"Acente" labels.
+- Docs: ADR-0012, BUSINESS_RULES §2–3, DATABASE_DESIGN, API_CONTRACT, ARCHITECTURE, SECURITY, UI_GUIDELINES, TD-012, ROADMAP (S4b), TASKS.
+
+## Previous summary (Sprint 4)
 - Migration `…_resources`: `resource_pool`, `resource_unit`, `resource_unavailability` with CHECKs and a GiST exclusion per unit.
 - `reservations` module (first part): `domain/capacity.ts` (`peakQuantity` sweep over half-open ranges), `application/resources.ts`
   (pool row lock serializes capacity changes; unit-tracking pools keep quantity = active units; unavailability never exceeds the pool;
@@ -46,8 +57,10 @@ Q-05 (configurable cut-offs), Q-06 (policies recorded only), Q-08 (no branches).
   opening hours; balloon session with categories + session capacity; active guard; booking rules saved.
 
 ## Next Action
-1. This PR: CI green and no P1/security finding → merge. Sprint 4 then complete.
-2. Sprint 5: schedules + sessions (SESSION mode), rental availability (RENTAL mode), base price lists.
+1. PR 1 (this branch): CI green and no P1/security finding → merge.
+2. SPR-004B-T002: `disableSignUp`, super admin CLI, `/admin` panel (create organization/agency + first user with set-password link,
+   suspend), owners add staff with set-password links, hide the organization switcher.
+3. SPR-004B-T003 (PR #10 P2s), then Sprint 5.
 
 ---
 
