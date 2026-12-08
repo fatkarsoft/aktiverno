@@ -84,7 +84,8 @@ Inkspect is not part of the Aktiverno runtime. It reviews pull requests on `fatk
 | Public origin | ngrok free static domain → `http://localhost:3002` (only this port is exposed) |
 | Sign-in | GitHub, via the same GitHub App used for repository access (`GITHUB_APP_CLIENT_*` left empty) |
 | GitHub App | `aktiverno-inkspect`, installed only on `fatkarsoft/aktiverno` |
-| GitHub App permissions | Checks RW, Contents R, Metadata R, Pull requests RW, Account email R; events: check run, issue comment, pull request, PR review comment |
+| GitHub App permissions | Checks RW, Contents RW (granted 2026-12-08 for AI fixes; Auto fix stays off), Metadata R, Pull requests RW, Account email R; events: check run, issue comment, pull request, PR review comment |
+| Other reviewers on the repo | Inkspect Cloud app (`inkspectsi[bot]`) and Codex (`chatgpt-codex-connector[bot]`) also review PRs (installed by the owner) |
 | GitHub App URLs | Redirect URIs `<origin>/api/github/callback` and `<origin>/api/auth/callback/github`; Setup URL `<origin>/api/github/setup` (redirect on update); webhook `<origin>/api/webhooks/github` with `config/github-webhook-secret` |
 | AI provider | `INKSPECT_AI_PROVIDER=inkspect` (Inkspect Cloud API key; usage billed to Cloud AI credits; no AWS) |
 | Realtime | Separate Pubb app for Inkspect (not the Aktiverno apps) |
@@ -105,6 +106,7 @@ docker compose down
 
 Known issues:
 - Docker Compose 2.29.2 failed with `failed to get build context api_runtime: ... service:api`; updating Docker Desktop fixed it.
+- 2026-12-08: local repository indexing fails at "Resolving repository access and the selected revision" (repo was empty when connected; services log nothing). Under investigation (SPR-001-T011).
 - If the ngrok domain changes, update `BETTER_AUTH_URL` in Inkspect's `.env` and every URL of the GitHub App, then `docker compose up -d`.
 
 ## 9. Open Deployment Questions

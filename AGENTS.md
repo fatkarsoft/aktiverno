@@ -90,6 +90,11 @@ Acceptance criteria met · business rules respected · self-reviewed diff · Ink
 build, typecheck and lint pass · security impact evaluated · migrations reviewed · docs, TASKS, PROJECT_STATE, HANDOFF updated.
 Clearly separate verified results from assumptions.
 
+### AI review bots
+
+Inkspect (and Codex) review every PR. Inkspect has write access to PR branches for AI fixes, but Auto fix is off; request fixes explicitly.
+At startup, check `git log` for commits by review bots on the working branch and record them in HANDOFF.md before continuing.
+
 ## 12. Prohibited Actions
 
 - Pushing to GitHub, deploying, or force-pushing without explicit owner approval.
