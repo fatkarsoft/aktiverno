@@ -91,7 +91,12 @@ export default async function ProviderPage({ params }: { params: Promise<{ id: s
                 </p>
               )}
               <p className="text-sm text-tertiary">
-                {t('cancellation', { hours: Math.round(a.cancellationCutoffMinutes / 60) })}
+                {a.cancellationCutoffMinutes === 0
+                  ? t('cancellationUntilStart')
+                  : t('cancellation', {
+                      hours: Math.floor(a.cancellationCutoffMinutes / 60),
+                      minutes: a.cancellationCutoffMinutes % 60,
+                    })}
               </p>
               {canBook && (
                 <Button

@@ -758,10 +758,11 @@
     "rental": "Saatlik kiralama",
     "duration": "{minutes} dk",
     "meetingPoint": "Buluşma noktası",
-    "cancellation": "İptal: başlangıçtan {hours} saat öncesine kadar",
+    "cancellation": "İptal: başlangıçtan {hours, plural, =0 {} other {# saat }}{minutes, plural, =0 {} other {# dakika }}öncesine kadar",
     "bookTitle": "Randevu talebi",
     "bookSubtitle": "{provider} — talebiniz organizasyonun onayına gider.",
     "back": "Organizasyonlar",
-    "contact": "İletişim"
+    "contact": "İletişim",
+    "cancellationUntilStart": "İptal: başlangıca kadar"
   }
 }

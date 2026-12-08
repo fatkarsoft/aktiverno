@@ -160,7 +160,8 @@ timestamps. CHECKs on range, counts, amounts, currency. Indexes `(organization_i
 S7 (migration `…_agency_bookings`): `cancel_source` (`PROVIDER_CANCELLED`, `PROVIDER_REJECTED`, `AGENCY_CANCELLED`, `HOLD_EXPIRED`;
 set exactly when `status = CANCELLED`, CHECK); CHECK pending ⇒ `hold_expires_at` and `agency_organization_id` set; index
 `(agency_organization_id, starts_at)` for agency lists; partial index `(hold_expires_at) WHERE status = 'PENDING'` for the expiry
-job. Agency idempotency keys are stored as `agency:{agencyId}:{key}`, staff keys as `own:{key}` (unique per provider).
+job. Agency idempotency keys are stored as `agency:{agencyId}:{key}`, staff keys as `own:{key}` (unique per provider; migration
+`…_prefix_staff_idempotency_keys` prefixed keys stored before S7).
 
 ### booking_line
 `id`, `booking_id`, `category_code?` (null = per resource), `category_name?`, `quantity`, `capacity_weight`, `unit_price_minor`

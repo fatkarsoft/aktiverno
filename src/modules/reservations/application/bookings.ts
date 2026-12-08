@@ -672,8 +672,16 @@ export async function expireHeldBookings(limit = 100): Promise<{ expired: number
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED`);
     const now = new Date();
-    for (const { id } of due) {
-      const booking = await tx.booking.findUniqueOrThrow({ where: { id } });
+    const bookings = await tx.booking.findMany({ where: { id: { in: due.map((d) => d.id) } } });
+    // Lock the affected sessions in id order before releasing, so concurrent batches never wait on each other in a cycle.
+    const sessionIds = [...new Set(bookings.flatMap((b) => (b.sessionId && b.seats > 0 ? [b.sessionId] : [])))].sort();
+    if (sessionIds.length > 0) {
+      await tx.$queryRaw(
+        Prisma.sql`SELECT id FROM activity_session WHERE id = ANY(${sessionIds}::uuid[]) ORDER BY id FOR UPDATE`,
+      );
+    }
+    for (const booking of bookings) {
+      const id = booking.id;
       await release(tx, booking, now);
       await tx.booking.update({
         where: { id },

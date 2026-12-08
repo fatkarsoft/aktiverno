@@ -295,6 +295,20 @@ describe('agency bookings', () => {
     expect((await request(agency.jar, op.organizationId, slot)).status).toBe(404);
   });
 
+  it('expires a batch of holds across shared sessions in one run', async () => {
+    const op = await org('PROVIDER');
+    const agency = await org('AGENCY');
+    const a = await balloon(op.jar, { cap: 20 });
+    const slot = { activityId: a.activityId, sessionId: a.sessionId, lines: adults(2) };
+    const ids = [];
+    for (let i = 0; i < 3; i++) ids.push((await ok(await request(agency.jar, op.organizationId, slot), 201)).id);
+    await db().booking.updateMany({ where: { id: { in: ids } }, data: { holdExpiresAt: new Date(Date.now() - 1000) } });
+    await Promise.all([expireHeldBookings(2), expireHeldBookings(2)]);
+    await expireHeldBookings();
+    expect(await db().booking.count({ where: { id: { in: ids }, status: 'CANCELLED' } })).toBe(3);
+    expect(await seatsOf(a.sessionId)).toBe(0);
+  });
+
   it('pages the booking list with a cursor', async () => {
     const op = await org('PROVIDER');
     const agency = await org('AGENCY');

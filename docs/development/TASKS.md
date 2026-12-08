@@ -164,6 +164,6 @@ Owner decision (2026-12-09): no partnerships for now — every agency sees every
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| SPR-007-T001 | Agency browse (providers, activities on sale, availability), PENDING bookings with 24 h hold, provider confirm/reject, agency cancel with cut-off, hold expiry job, audit in both organizations, bookings pagination (P2 from S6) | IN_REVIEW | `booking.test.ts` ✓; `agency-bookings.int.test.ts` ✓ (6, incl. concurrency across agencies, isolation, expiry, suspended provider); full suite ✓ (95) |
+| SPR-007-T001 | Agency browse (providers, activities on sale, availability), PENDING bookings with 24 h hold, provider confirm/reject, agency cancel with cut-off, hold expiry job, audit in both organizations, bookings pagination (P2 from S6) | IN_REVIEW | `booking.test.ts` ✓; `agency-bookings.int.test.ts` ✓ (6, incl. concurrency across agencies, isolation, expiry, suspended provider); full suite ✓ (96) |
 | SPR-007-T002 | Agency screens (Organizasyonlar, provider page, booking request, my bookings), provider pending start page + confirm/reject, status filters | IN_REVIEW | browser run ✓ |
 | SPR-007-T003 | `pnpm db:seed`: local test accounts (password = email) and sample activities | IN_REVIEW | seed run twice ✓ |

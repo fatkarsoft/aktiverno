@@ -17,6 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const DAYS = 7;
+/** Pending requests: everything still on hold, i.e. the whole booking horizon (matches the start page count). */
+const PENDING_DAYS = 92;
 const PAGE = 50;
 const FILTERS = ['PENDING', 'CONFIRMED', 'CANCELLED'] as const;
 type Filter = (typeof FILTERS)[number];
@@ -37,7 +39,8 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   const from = typeof query.from === 'string' && isDate(query.from) ? query.from : today;
   const status = FILTERS.find((f) => f === query.status) as Filter | undefined;
   const cursor = typeof query.cursor === 'string' && query.cursor.length <= 200 ? query.cursor : undefined;
-  const to = addDays(from, DAYS - 1);
+  const pendingView = status === 'PENDING';
+  const to = addDays(from, (pendingView ? PENDING_DAYS : DAYS) - 1);
   const page = await listBookings(active, {
     from,
     to,
@@ -90,7 +93,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm font-semibold text-primary">{t('range', { from, to })}</span>
-          <div className="flex gap-2">
+          <div className={cx('flex gap-2', pendingView && 'hidden')}>
             <Button size="sm" color="secondary" href={href({ from: addDays(from, -DAYS), status })}>
               {t('previous')}
             </Button>
