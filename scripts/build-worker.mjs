@@ -13,7 +13,9 @@ await build({
   // Optional native/peer modules that are never used at runtime.
   external: ['pg-native', 'next', 'next/*', 'react', 'react-dom'],
   // CommonJS dependencies call require(); provide it in the ESM bundle.
-  banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
+  banner: {
+    js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);",
+  },
   sourcemap: true,
   logLevel: 'warning',
 });

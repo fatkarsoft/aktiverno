@@ -323,6 +323,11 @@ export async function respondToInvitation(ctx: AuthenticatedContext, invitationI
       });
       return null;
     }
+    const profile = await tx.organizationProfile.findUnique({
+      where: { organizationId: invitation.organizationId },
+      select: { status: true },
+    });
+    if (profile?.status !== 'ACTIVE') throw new AppError('NOT_FOUND', 'Invitation not found.'); // suspended organizations take no new members
     const role = invitation.role && isRole(invitation.role) ? invitation.role : 'reservationStaff';
     const already = await tx.member.findFirst({
       where: { organizationId: invitation.organizationId, userId: ctx.user.id },
