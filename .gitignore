@@ -34,3 +34,6 @@ Thumbs.db
 
 # local claude settings
 .claude/settings.local.json
+
+# prisma generated client
+src/generated/

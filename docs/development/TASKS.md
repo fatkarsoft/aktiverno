@@ -26,58 +26,24 @@ T003–T010 move to DONE when the owner approves Phase 0 (T011).
 
 ---
 
-## Sprint 1 — Engineering Foundation (not started; requires approval)
+## Sprint 1 — Engineering Foundation (started 2026-12-08, branch `feature/SPR-001-foundation`)
 
-### SPR-001-T001 — Scaffold Next.js application
-- Priority: P0 · Depends: SPR-000-T011 · Status: TODO
-- Description: Create Next.js 16 (App Router, TypeScript strict, `src/` dir) with chosen package manager (TD-004); `output: "standalone"`; remove boilerplate.
-- Acceptance: `dev`, `build`, `typecheck` scripts work; strict TS; no unused deps; versions recorded in TECHNOLOGY_DECISIONS.
-- Verification: run `build` and `typecheck`, record output in HANDOFF.
+Status after the first implementation pass. `IN_REVIEW` = acceptance criteria verified by the agent, waiting for PR review/merge.
 
-### SPR-001-T002 — Lint, format and boundaries
-- P0 · Depends: T001 · TODO
-- ESLint (Next.js config) + Prettier; dependency-cruiser with module boundary rules from ARCHITECTURE §3 and a forbidden-`$queryRawUnsafe` rule.
-- Acceptance: `lint` and `depcruise` scripts pass on clean tree and fail on a deliberate violation (demonstrated in a test fixture or recorded manually).
+| ID | Description | Status | Verification (agent cloud sandbox, 2026-12-08) |
+|---|---|---|---|
+| SPR-001-T001 | Next.js 16.5 app, TS 6 strict, pnpm, `output: "standalone"` | IN_REVIEW | `pnpm typecheck` ✓, `pnpm build` ✓ |
+| SPR-001-T002 | ESLint 10 + Next config, Prettier, dependency-cruiser boundary rules, raw-SQL lint rule | IN_REVIEW | lint/format/depcruise ✓; deliberate violations (4 boundary rules + `$queryRawUnsafe`) failed as expected, fixtures removed |
+| SPR-001-T003 | `docker-compose.yml`: PostgreSQL 17, Redis 8, Mailpit, 127.0.0.1 ports, healthchecks; `.env.example` | IN_REVIEW | **Not run** (no Docker in sandbox) — owner to verify `docker compose up -d` on Windows |
+| SPR-001-T004 | Prisma 7.10 config (multi-file schema, no dotenv), `pg` adapter client, transaction helper, baseline migration (`btree_gist`) | IN_REVIEW | `prisma generate` ✓, `prisma migrate deploy` ✓ (PostgreSQL 16 in sandbox) |
+| SPR-001-T005 | Shared kernel: AppError, RFC 9457 mapper, Money, UUIDv7, RequestContext/locale, request ID, pagination, env validation | IN_REVIEW | unit tests ✓ |
+| SPR-001-T006 | Pino logger with redaction; `/api/health/live`, `/api/health/ready` | IN_REVIEW | unit + integration tests ✓; standalone server smoke test ✓ (200s, SIGTERM stop) |
+| SPR-001-T007 | Vitest projects `unit` / `integration`; integration resets `*_test` DB and applies migrations | IN_REVIEW | `pnpm test` 45 ✓, `pnpm test:integration` 5 ✓ |
+| SPR-001-T008 | Multi-stage Dockerfile (node:24-alpine, non-root, healthcheck), `.dockerignore` | IN_REVIEW | **Image not built** (no Docker in sandbox); standalone output verified instead |
+| SPR-001-T009 | GitHub Actions CI (PostgreSQL 17 service): install → generate → typecheck → lint → format → depcruise → unit → migrate deploy → integration → build | IN_REVIEW | YAML parsed ✓; first run happens on the PR |
+| SPR-001-T010 | OpenAPI 3.1 document from Zod at `/api/v1/openapi.json` | IN_REVIEW | unit + route tests ✓ (structural checks; no external validator) |
 
-### SPR-001-T003 — Local infrastructure with Docker Compose
-- P0 · Depends: T001 · TODO
-- `docker-compose.yml`: PostgreSQL (TD-003), Redis (TD-030), Mailpit; healthchecks; named volumes; ports bound to `127.0.0.1` only. `.env.example`.
-- Acceptance: `docker compose up -d` yields healthy services; no secrets committed.
-
-### SPR-001-T004 — Prisma 7 setup
-- P0 · Depends: T003 · TODO
-- `prisma.config.ts`, multi-file schema folder, `@prisma/adapter-pg`, singleton client in `src/infrastructure/database`, transaction helper; migration enabling `btree_gist`.
-- Acceptance: `prisma migrate dev` creates the baseline migration locally; client connects in an integration test.
-
-### SPR-001-T005 — Shared kernel
-- P0 · Depends: T001 · TODO
-- `src/shared`: typed domain/application errors, RFC 9457 problem mapper, `RequestContext` type, Money, ID generation (TD-011), pagination types, Zod setup (TD-005).
-- Acceptance: unit tests for problem mapping and Money arithmetic pass.
-
-### SPR-001-T006 — Logging and health endpoints
-- P1 · Depends: T004, T005 · TODO
-- Pino logger with redaction + request ID; `/api/health/live`, `/api/health/ready` (DB check, Redis degraded status).
-- Acceptance: API tests for both endpoints; logs are JSON with redaction verified by a unit test.
-
-### SPR-001-T007 — Test infrastructure
-- P0 · Depends: T004 · TODO
-- Vitest projects: `unit`, `integration` (real PostgreSQL via TD-017 choice); DB reset strategy; example integration test.
-- Acceptance: `test` and `test:integration` run green locally; documented in AGENTS.md §13.
-
-### SPR-001-T008 — Dockerfile (production image)
-- P1 · Depends: T001, T006 · TODO
-- Multi-stage, non-root, healthcheck, standalone output, SIGTERM handling; worker entrypoint placeholder.
-- Acceptance: image builds; container starts and passes healthcheck locally; image size recorded.
-
-### SPR-001-T009 — CI pipeline
-- P1 · Depends: T002, T007 · TODO
-- GitHub Actions: install → typecheck → lint → depcruise → unit → integration (PostgreSQL service) → build.
-- Acceptance: workflow file reviewed; runs green on the first PR (requires push approval).
-
-### SPR-001-T010 — OpenAPI skeleton
-- P2 · Depends: T005 · TODO
-- Generation from Zod (TD-029), served at `/api/v1/openapi.json`, includes health and problem schema.
-- Acceptance: document validates against OpenAPI 3.1 schema in a test.
+Deferred: worker entrypoint placeholder (T008) → Sprint 3 together with the outbox (no empty scaffolding).
 
 ### SPR-001-T011 — Inkspect AI pull request review
 - P1 · Depends: TD-031 owner inputs, first push approval · DONE (2026-12-08; local review succeeded on PR #1 at `7e3282e`)

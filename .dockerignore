@@ -1,0 +1,14 @@
+.git
+.github
+.next
+node_modules
+coverage
+docs
+tests
+src/generated
+**/*.test.ts
+.env
+.env.*
+!.env.example
+Dockerfile
+docker-compose.yml

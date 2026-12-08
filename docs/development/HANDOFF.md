@@ -1,21 +1,88 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-07
+Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 1
 
 ## Current Branch
-`feature/SPR-001-inkspect-setup` (PR to `main`). `main` = `851ed17` (Phase 0 docs, pushed 2026-12-08 with owner approval).
+`feature/SPR-001-foundation`, based on `main` `4f0d279`. Committed in the agent's cloud sandbox; **not pushed yet** (owner requires approval before every push).
 
 ## Last Completed Task
-SPR-000-T001 / T002 (repo inspection, agent instruction files). T003–T010 delivered and waiting for owner review (IN_REVIEW).
+SPR-001-T011 (Inkspect, merged in PR #1). Sprint 1 tasks T001–T010 implemented and verified as far as the sandbox allows → `IN_REVIEW`.
 
 ## Current Task
-SPR-000-T011 — owner review of Phase 0 output.
+Sprint 1 PR: push `feature/SPR-001-foundation`, open PR, let CI + Inkspect run, merge after owner approval.
 
 ## Task Status
-Phase 0 documentation complete; waiting for owner approval. Do **not** start Sprint 1 without explicit approval.
+See TASKS.md Sprint 1 table (all `IN_REVIEW`).
 
 ## Summary of Changes
+Next.js 16.5 + React 19.3 app skeleton (TypeScript 6.0 strict, pnpm 10.28), ESLint 10/Prettier/dependency-cruiser rules,
+Docker Compose (PostgreSQL 17, Redis 8, Mailpit), Prisma 7.10 with `pg` adapter, multi-file schema, baseline migration (`btree_gist`),
+shared kernel (`src/shared`: errors, RFC 9457 problem details, Money, UUIDv7, request context/locale, request ID, pagination),
+env validation (`src/config/env.ts`), Pino logger with redaction, health endpoints, OpenAPI 3.1 document from Zod,
+Vitest unit + integration projects (integration resets a `*_test` DB and applies migrations), Dockerfile, GitHub Actions CI.
+Docs: AGENTS.md §4 fixed (`reservations` owns allocation, was `bookings`) and §13 commands; README getting started; TECHNOLOGY_DECISIONS versions/decisions; TASKS.
+
+## Modified Files
+New: `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`,
+`.dependency-cruiser.cjs`, `vitest.config.ts`, `prisma.config.ts`, `prisma/schema/schema.prisma`, `prisma/migrations/**`, `docker-compose.yml`,
+`Dockerfile`, `.dockerignore`, `.github/workflows/ci.yml`, `src/**`, `tests/integration/**`.
+Changed: `.env.example`, `.gitignore`, `AGENTS.md`, `README.md`, `docs/development/{TASKS,PROJECT_STATE,HANDOFF,CHANGELOG,TECHNOLOGY_DECISIONS}.md`.
+
+## Database Changes
+Migration `20261208000000_baseline`: `CREATE EXTENSION IF NOT EXISTS btree_gist`. No tables yet.
+
+## Commands Executed (agent sandbox: Node 22.23, pnpm 10.28, PostgreSQL 16.16 via apt; no Docker)
+- `pnpm install` (lockfile created), `pnpm db:generate` ✓, `pnpm db:deploy` ✓
+- `pnpm typecheck` ✓, `pnpm lint` ✓, `pnpm format:check` ✓, `pnpm depcruise` ✓ (26 modules, no violations)
+- `pnpm test` → 12 files, 45 tests ✓
+- `TEST_DATABASE_URL=…/aktiverno_test pnpm test:integration` → 2 files, 5 tests ✓
+- `pnpm build` ✓; standalone `node server.js` smoke test: `/api/health/live` 200, `/api/health/ready` 200 (`database: up`), `/api/v1/openapi.json` 200; SIGTERM stops the server.
+
+## Build Results
+Build ✓ in sandbox. Docker image **not built** (no Docker). CI not run yet.
+
+## Test Results
+Unit 45/45 ✓, integration 5/5 ✓ (PostgreSQL 16; CI uses 17).
+
+## Known Issues
+- `binaries.prisma.sh` had to be allowed in the agent's network settings for Prisma engines (done by owner 2026-12-08).
+- `prisma.config.ts` uses `env('DATABASE_URL')`, so `prisma generate` needs `DATABASE_URL` set (from `.env.local`, CI env or the Dockerfile dummy).
+- ESLint 10: `eslint-plugin-react` / `jsx-a11y` declare peer `eslint ≤ 9`; lint runs cleanly. Revisit when plugins update.
+- Prisma npm `latest` tag is an 8.0 RC; keep pinned to 7.10.1.
+- Worker entrypoint deferred to Sprint 3 (outbox).
+
+## Uncommitted Changes
+None in the sandbox branch after the Sprint 1 commit. The owner's PC checkout (`C:\Github Projects\aktiverno`) is on `main` and does not have this branch yet.
+
+## Pending Decisions
+ADR-0001…0010 still `Proposed`; Q-01…Q-18; TD-009 (email provider), TD-012 (i18n library), TD-014 (hosting), TD-020 (proxy), TD-032 (Pubb data location).
+
+## Next Action
+1. Owner approves push → push branch, open PR "feat: engineering foundation [SPR-001]".
+2. Fix CI/Inkspect findings; owner merges.
+3. Owner pulls on Windows and verifies: `corepack enable`, copy `.env.example` → `.env.local`, `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:migrate`, `pnpm dev`, `pnpm test:integration`, optionally `docker build .`.
+4. Start Sprint 2 (SPR-002-T001 Better Auth spike) after approval.
+
+---
+
+## History (previous handoffs)
+### Last Agent
+Claude Code (Claude Opus 5.5) — 2026-12-07
+
+### Current Branch
+`feature/SPR-001-inkspect-setup` (PR to `main`). `main` = `851ed17` (Phase 0 docs, pushed 2026-12-08 with owner approval).
+
+### Last Completed Task
+SPR-000-T001 / T002 (repo inspection, agent instruction files). T003–T010 delivered and waiting for owner review (IN_REVIEW).
+
+### Current Task
+SPR-000-T011 — owner review of Phase 0 output.
+
+### Task Status
+Phase 0 documentation complete; waiting for owner approval. Do **not** start Sprint 1 without explicit approval.
+
+### Summary of Changes
 Created the Phase 0 documentation set: agent instructions, product/functional requirements, business rules with booking state machine and
 open questions, architecture with Mermaid diagrams, database design with ERD and overbooking strategy, API conventions, security/KVKK,
 UI guidelines, testing strategy, deployment architecture, technology decisions, ADR-0001…0010, roadmap and tasks.
@@ -44,38 +111,38 @@ Pushed a docs commit to PR #1: local Inkspect check `Inkspect` (app `aktiverno-i
 (https://github.com/fatkarsoft/aktiverno/pull/1). SPR-001-T011 DONE. Inkspect Cloud (`inkspectsi[bot]`) and Codex also review PRs.
 Next: owner decides whether to merge PR #1 and whether to keep all three reviewers; then answers open questions and approves Sprint 1.
 
-## Modified Files
+### Modified Files
 All new (untracked):
 `AGENTS.md`, `CLAUDE.md`, `README.md`, `.gitignore`, `.gitattributes`, `.env.example`,
 `docs/{PRODUCT_REQUIREMENTS,FUNCTIONAL_REQUIREMENTS,BUSINESS_RULES,ARCHITECTURE,DATABASE_DESIGN,API_CONTRACT,SECURITY,UI_GUIDELINES,TESTING_STRATEGY,DEPLOYMENT}.md`,
 `docs/adr/README.md`, `docs/adr/ADR-0001…0010-*.md`,
 `docs/development/{ROADMAP,TASKS,PROJECT_STATE,HANDOFF,CHANGELOG,TECHNOLOGY_DECISIONS}.md`.
 
-## Database Changes
+### Database Changes
 None.
 
-## Commands Executed
+### Commands Executed
 - `git clone https://github.com/fatkarsoft/aktiverno.git` (into `C:\Github Projects\aktiverno`) — empty repository warning, expected.
 - `git status -sb`, `git branch -a` — branch `main`, no commits.
 - Tool check in the agent's Linux sandbox (not the owner's Windows host): node v22, npm 10; no docker/psql/redis-cli there.
 - Web research for technology verification (see TECHNOLOGY_DECISIONS.md).
 
-## Build Results
+### Build Results
 N/A — no application code.
 
-## Test Results
+### Test Results
 N/A — no tests.
 
-## Known Issues
+### Known Issues
 - The owner's Windows development environment (Node, pnpm, Docker Desktop, Git versions) was **not** inspected — the agent's shell runs in a Linux sandbox with access to the repo folder only. Verify at the start of Sprint 1.
 - File deletion inside the connected folder is disabled for the Claude desktop bridge by default; Git commits from Claude may need deletion permission (git removes lock files).
 
-## Uncommitted Changes
+### Uncommitted Changes
 None after the PR commit. Phase 0 committed to `main` (`851ed17`); Inkspect setup notes committed on `feature/SPR-001-inkspect-setup`.
 Commits are authored as `fatkarsoft <fatkarsoft@users.noreply.github.com>`. Pushes go through the cloud agent session (the owner's PC shell has no GitHub credentials): commit locally → git bundle → push.
 
-## Pending Decisions
+### Pending Decisions
 See PROJECT_STATE.md → Pending decisions (Q-01…Q-18, TD-004/009/012/014/020/030/031/032, ADR approvals).
 
-## Next Action
+### Next Action
 Owner: review docs and answer open questions. Agent (after approval): update docs with answers → commit Phase 0 (`docs: add phase 0 architecture and agent documentation [SPR-000-T012]`) → push if approved → start SPR-001-T001.

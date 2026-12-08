@@ -8,7 +8,7 @@ rafting and any configurable activity) with authorized sales partners such as tr
 
 ## Status
 
-**Phase 0 — Product analysis and architecture foundation.** No application code yet.
+**Sprint 1 — Engineering foundation.** Next.js app skeleton, shared kernel, health endpoints, tests and CI. No business features yet.
 See [`docs/development/PROJECT_STATE.md`](docs/development/PROJECT_STATE.md).
 
 ## Documentation
@@ -28,4 +28,16 @@ AI pull request review: Inkspect (self-hosted).
 
 ## Getting started
 
-Development commands will be added in Sprint 1 (see `AGENTS.md` §13).
+Requires Node.js 22.12+ (or 24 LTS), Docker Desktop and pnpm via Corepack.
+
+```sh
+corepack enable
+cp .env.example .env.local        # PowerShell: Copy-Item .env.example .env.local
+docker compose up -d              # PostgreSQL, Redis, Mailpit on 127.0.0.1
+pnpm install
+pnpm db:generate
+pnpm db:migrate
+pnpm dev                          # http://localhost:3000, health: /api/health/ready
+```
+
+All commands: [AGENTS.md §13](AGENTS.md#13-commands).

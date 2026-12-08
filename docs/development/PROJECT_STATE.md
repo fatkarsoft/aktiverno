@@ -1,21 +1,21 @@
 # Project State
 
-_Last updated: 2026-12-08 by Claude Code (Opus 5.5)_
+_Last updated: 2026-12-08 (Sprint 1) by Claude Code (Opus 5.5)_
 
 | Item | Value |
 |---|---|
-| Current phase | Phase 0 — Product analysis & architecture foundation |
-| Current sprint | S0 |
-| Current task | SPR-000-T011 — owner review of Phase 0 (waiting); PR #1 (Inkspect setup docs) open |
-| Branch | `main` at `851ed17`; open: `feature/SPR-001-inkspect-setup` (Inkspect test PR) |
+| Current phase | Sprint 1 — Engineering foundation |
+| Current sprint | S1 |
+| Current task | SPR-001-T001…T010 IN_REVIEW (branch `feature/SPR-001-foundation`, not pushed yet) |
+| Branch | `feature/SPR-001-foundation` (local, cloud sandbox) on top of `main` `4f0d279` |
 
 ## Implemented features
-No application code. Tooling: Inkspect AI PR review running locally and verified on PR #1 (SPR-001-T011).
+Engineering foundation only (no business features): Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
 
 ## Incomplete / next
-- Owner approval of Phase 0 documents, ADR-0001…0009 and roadmap.
-- Answers to open business questions Q-01…Q-18 (`docs/BUSINESS_RULES.md` §9).
-- Sprint 1 (engineering foundation) not started — requires explicit approval.
+- Sprint 1 PR: push + review + merge (owner approval needed for each push).
+- Owner-side checks on Windows: Docker Compose services, `pnpm install`, `pnpm dev`, Docker image build.
+- Owner approval of ADR-0001…0010 (still `Proposed`); answers to business questions Q-01…Q-18 (`docs/BUSINESS_RULES.md` §9).
 
 ## Current architecture (proposed)
 API-first modular monolith on Next.js 16 + TypeScript; Better Auth; PostgreSQL + Prisma 7; Redis (rate limiting); worker process with
@@ -37,10 +37,10 @@ TD-014 (hosting/KVKK), TD-020 (proxy), TD-030 (Redis vs Valkey), TD-031 (Inkspec
 All ADRs (0001–0010) are `Proposed`.
 
 ## Last verified build status
-N/A — nothing to build.
+2026-12-08, agent sandbox (Node 22.23, PostgreSQL 16): `pnpm typecheck` ✓, `pnpm lint` ✓, `pnpm build` ✓. Docker image and CI not run yet.
 
 ## Last verified test status
-N/A — no tests exist.
+2026-12-08: `pnpm test` 12 files / 45 tests ✓; `pnpm test:integration` 2 files / 5 tests ✓ (PostgreSQL 16).
 
 ## Next recommended action
-Owner reviews Phase 0, answers open questions, approves ADRs and authorizes the initial commit/push and Sprint 1 (start with SPR-001-T001).
+Owner approves pushing `feature/SPR-001-foundation` and opening the PR; owner verifies `docker compose up -d`, `pnpm install`, `pnpm dev` on Windows. After merge: Sprint 2 (identity). Business questions Q-01…Q-18 still open (needed from Sprint 4).

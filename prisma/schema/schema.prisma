@@ -1,0 +1,10 @@
+// Prisma multi-file schema root. Each module owns one file in this folder (docs/DATABASE_DESIGN.md §2).
+generator client {
+  provider     = "prisma-client"
+  output       = "../../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
