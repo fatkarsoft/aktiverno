@@ -7,11 +7,15 @@ import { requestIdFrom } from '@/shared/request-id';
  * Wrap a Route Handler: every response carries `x-request-id`, and thrown errors become
  * RFC 9457 problem responses. Unexpected errors are logged (without request bodies) and hidden.
  */
-export function route(handler: (request: Request) => Promise<Response>) {
+export type RouteContext = { requestId: string };
+
+export function route(handler: (request: Request, context: RouteContext) => Promise<Response>) {
   return async (request: Request): Promise<Response> => {
+    // Resolved once per request; handlers pass it on (e.g. to authenticate()) so logs, context and the
+    // response header carry the same ID.
     const requestId = requestIdFrom(request.headers);
     try {
-      const response = await handler(request);
+      const response = await handler(request, { requestId });
       response.headers.set('x-request-id', requestId);
       return response;
     } catch (error) {

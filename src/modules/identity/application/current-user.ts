@@ -31,13 +31,17 @@ export async function getCurrentUser(headers: Headers): Promise<CurrentUser | nu
 
 /**
  * Build the server-side request context for a protected operation (AGENTS.md §7, step 1: identity).
- * Throws UNAUTHENTICATED when there is no valid session.
+ * Throws UNAUTHENTICATED when there is no valid session. Pass the route's `requestId` to keep one ID per request.
  */
-export async function authenticate(request: Request): Promise<AuthenticatedContext> {
+export async function authenticate(
+  request: Request,
+  options: { requestId?: string } = {},
+): Promise<AuthenticatedContext> {
   const user = await getCurrentUser(request.headers);
   if (!user) throw new AppError('UNAUTHENTICATED', 'Sign in to continue.');
   return {
-    requestId: requestIdFrom(request.headers),
+    // Prefer the ID already resolved by the route wrapper so the whole request shares one ID.
+    requestId: options.requestId ?? requestIdFrom(request.headers),
     locale: resolveLocale(request.headers.get('accept-language')),
     user,
   };

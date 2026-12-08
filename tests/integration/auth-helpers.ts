@@ -6,9 +6,11 @@ import { uuidv7 } from '@/shared/ids';
 
 export const BASE_URL = 'http://localhost:3000';
 
-/** Point the app at the test database and capture outgoing emails instead of sending them. */
-export function useTestAuth(databaseUrl: string) {
-  const outbox: EmailMessage[] = [];
+/**
+ * Stub every required server variable (src/config/env.ts) so tests never depend on a developer's `.env`
+ * — CI provides only the database URLs.
+ */
+export function stubServerEnv(databaseUrl: string) {
   vi.stubEnv('DATABASE_URL', databaseUrl);
   vi.stubEnv('BETTER_AUTH_SECRET', 'integration-test-secret-0123456789abcdef');
   vi.stubEnv('BETTER_AUTH_URL', BASE_URL);
@@ -16,6 +18,12 @@ export function useTestAuth(databaseUrl: string) {
   vi.stubEnv('EMAIL_FROM', 'Aktiverno <test@example.com>');
   vi.stubEnv('NODE_ENV', 'test');
   resetServerEnvForTests();
+}
+
+/** Point the app at the test database and capture outgoing emails instead of sending them. */
+export function useTestAuth(databaseUrl: string) {
+  const outbox: EmailMessage[] = [];
+  stubServerEnv(databaseUrl);
   resetAuthForTests();
   setMailerForTests({ send: async (message) => void outbox.push(message) });
   return outbox;
