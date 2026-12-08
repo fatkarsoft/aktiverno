@@ -38,28 +38,52 @@ class RedisTimeoutError extends Error {
 }
 
 /**
- * Atomic consume (see WindowCounter): millisecond expiry (PTTL/PX) so a nearly expired window keeps exactly
- * its remaining lifetime; a missing or non-expiring key starts a full window (or the floor's window when
- * restoring known usage); a count below the floor is raised
- * to it and its expiry extended to at least the floor's.
- * KEYS[1] = key; ARGV = windowMs, floorCount, floorTtlMs.
+ * Atomic consume — same algorithm as `createMemoryCounter` (see rate-limit-store.ts). The key is a hash:
+ * `c` count, `w` window id, `m:<id>` windows whose usage is included, `p:<publisher>` offline usage published.
+ * Millisecond expiry (PTTL/PEXPIRE) keeps a nearly expired window exact.
+ * KEYS[1] = key; ARGV = windowMs, knownWindowId ('' = none), knownCount, knownTtlMs, publisher, offline.
  */
 const CONSUME_SCRIPT = `
-local count = tonumber(redis.call('GET', KEYS[1]) or '0')
-local ttl = redis.call('PTTL', KEYS[1])
-local floor = tonumber(ARGV[2])
-local floorTtl = tonumber(ARGV[3])
+local key = KEYS[1]
+local knownId = ARGV[2]
+local knownCount = tonumber(ARGV[3])
+local knownTtl = tonumber(ARGV[4])
+if knownTtl <= 0 then knownId = '' end
+local ttl = redis.call('PTTL', key)
+local id
 if ttl <= 0 then
-  count = 0
-  if floor > 0 and floorTtl > 0 then ttl = floorTtl else ttl = tonumber(ARGV[1]) end
+  redis.call('DEL', key)
+  if knownId ~= '' then
+    id = knownId
+    ttl = knownTtl
+    redis.call('HSET', key, 'c', knownCount, 'w', id)
+  else
+    local now = redis.call('TIME')
+    id = now[1] .. string.format('%06d', tonumber(now[2]))
+    ttl = tonumber(ARGV[1])
+    redis.call('HSET', key, 'c', 0, 'w', id)
+  end
+  redis.call('HSET', key, 'm:' .. id, 1)
+else
+  id = redis.call('HGET', key, 'w')
+  if knownId ~= '' and redis.call('HEXISTS', key, 'm:' .. knownId) == 0 then
+    redis.call('HINCRBY', key, 'c', knownCount)
+    redis.call('HSET', key, 'm:' .. knownId, 1)
+    if knownTtl > ttl then ttl = knownTtl end
+  end
 end
-if count < floor then
-  count = floor
-  if floorTtl > ttl then ttl = floorTtl end
+local field = 'p:' .. ARGV[5]
+local offline = tonumber(ARGV[6])
+local published = tonumber(redis.call('HGET', key, field) or '0')
+local delta = 0
+if offline > published then
+  delta = offline - published
+  published = offline
+  redis.call('HSET', key, field, offline)
 end
-count = count + 1
-redis.call('SET', KEYS[1], count, 'PX', ttl)
-return { count, ttl }
+local count = redis.call('HINCRBY', key, 'c', delta + 1)
+redis.call('PEXPIRE', key, ttl)
+return { count, ttl, id, published }
 `;
 
 export function createRedisCounter(url: string, options: RedisCounterOptions = {}): RedisCounter {
@@ -105,19 +129,26 @@ export function createRedisCounter(url: string, options: RedisCounterOptions = {
     return client;
   };
 
-  const counter: WindowCounter = async (key, windowMs, floor) => {
+  const counter: WindowCounter = async (key, request) => {
     const redis = connection();
     if (!redis?.isReady) throw new Error('redis not ready');
     try {
       const reply = await withTimeout(
         redis.eval(CONSUME_SCRIPT, {
           keys: [key],
-          arguments: [String(windowMs), String(floor.count), String(Math.max(0, Math.ceil(floor.ttlMs)))],
+          arguments: [
+            String(request.windowMs),
+            request.known?.windowId ?? '',
+            String(request.known?.count ?? 0),
+            String(Math.max(0, Math.floor(request.known?.ttlMs ?? 0))),
+            request.publisher,
+            String(request.offline),
+          ],
         }),
         commandTimeoutMs,
       );
-      const [count, ttlMs] = reply as [number, number];
-      return { count: Number(count), ttlMs: Number(ttlMs) };
+      const [count, ttlMs, windowId, published] = reply as [number, number, string, number];
+      return { count: Number(count), ttlMs: Number(ttlMs), windowId: String(windowId), published: Number(published) };
     } catch (error) {
       if (error instanceof RedisTimeoutError && client === redis) drop(); // releases pending commands
       throw error;

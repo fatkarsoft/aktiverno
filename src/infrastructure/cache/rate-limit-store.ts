@@ -1,56 +1,100 @@
+import { randomUUID } from 'node:crypto';
+
 /**
  * Fixed-window rate-limit counters (SPR-002-T004, docs/SECURITY.md §1).
  *
  * Each `consume` atomically counts one request for `key` and answers whether it is allowed.
  * - The shared (Redis) counter enforces limits across app instances; while it answers, its count decides.
- * - Every shared increment carries a floor: the usage this instance knows about for the key (the highest shared
- *   count it observed in the still-running window plus requests it served while Redis was unreachable). The
- *   counter raises itself to that floor atomically before counting. So a Redis restart/eviction never grants a
- *   fresh budget inside a known window, and usage served offline is published to all instances on recovery.
- *   The floor is idempotent (max, not add), so concurrent requests and retries never double-count.
+ * - Every shared window has an id. Each instance remembers, per key, the window it last observed (id, highest
+ *   count, expiry) and the requests it served while Redis was unreachable (cumulative per "offline epoch").
+ * - Every shared call carries that knowledge and the counter reconciles it atomically:
+ *   - offline usage is published exactly once: the counter stores, per instance epoch, how much was already
+ *     added, and adds only the difference (idempotent under concurrency and retries, and independent of how
+ *     far other instances advanced the count);
+ *   - a key lost inside a known, unexpired window (restart/eviction) is restored to the known usage with its
+ *     original expiry; a key recreated by an instance without that knowledge gets the known usage added once.
+ * - Replies from an older window never update the knowledge of a newer one.
  * - If the shared counter fails, the local knowledge alone decides (fail closed per instance). Requests seen
  *   only by other instances during an outage are not known locally — an accepted, documented limitation.
  * Redis is never a source of truth for business data; these counters are disposable.
  */
 export type RateLimitRule = { window: number; max: number };
 export type RateLimitDecision = { allowed: boolean; retryAfter: number | null };
-export type WindowCount = { count: number; ttlMs: number };
-/** Known usage the counter must not fall below, valid for `ttlMs` more milliseconds. */
-export type CounterFloor = { count: number; ttlMs: number };
 
-/**
- * Atomically: if the key is missing, start a window of `windowMs` (or of `floor.ttlMs` when restoring a floor); if its count is below `floor.count`, raise it
- * to the floor and extend its expiry to at least `floor.ttlMs`; then increment. Returns the new count and the
- * remaining window in milliseconds.
- */
-export type WindowCounter = (key: string, windowMs: number, floor: CounterFloor) => Promise<WindowCount>;
+/** What the calling instance knows about the key. */
+export type CounterRequest = {
+  windowMs: number;
+  /** Last observed shared window, if still running: its id, usage excluding this instance's offline publications, time left. */
+  known: { windowId: string; count: number; ttlMs: number } | null;
+  /** Identifies this instance's current offline epoch. */
+  publisher: string;
+  /** Requests served offline by this instance in the current epoch (cumulative). */
+  offline: number;
+};
+export type WindowCount = { count: number; ttlMs: number; windowId: string; published: number };
+
+/** Atomically reconcile `request` (see module doc) and count one request. */
+export type WindowCounter = (key: string, request: CounterRequest) => Promise<WindowCount>;
 
 export function decide(count: number, ttlMs: number, rule: RateLimitRule): RateLimitDecision {
   if (count <= rule.max) return { allowed: true, retryAfter: null };
   return { allowed: false, retryAfter: Math.max(1, Math.ceil(ttlMs / 1000)) };
 }
 
-/** In-process counter with the same contract as the Redis counter. Expired windows are pruned lazily. */
+/** In-process counter with the same contract (and algorithm) as the Redis script. */
 export function createMemoryCounter(now: () => number = Date.now): WindowCounter {
-  const windows = new Map<string, { count: number; resetAt: number }>();
+  type Window = {
+    count: number;
+    resetAt: number;
+    windowId: string;
+    merged: Set<string>;
+    published: Map<string, number>;
+  };
+  const windows = new Map<string, Window>();
   let operations = 0;
-  return async (key, windowMs, floor) => {
+  let created = 0;
+  return async (key, request) => {
     const at = now();
     if (++operations % 1000 === 0) {
       for (const [k, w] of windows) if (w.resetAt <= at) windows.delete(k);
     }
-    let entry = windows.get(key);
-    if (!entry || entry.resetAt <= at) {
-      // A key recreated only to restore known usage keeps that usage's window.
-      entry = { count: 0, resetAt: at + (floor.count > 0 && floor.ttlMs > 0 ? floor.ttlMs : windowMs) };
-      windows.set(key, entry);
+    const known = request.known && request.known.ttlMs > 0 ? request.known : null;
+    let w = windows.get(key);
+    if (!w || w.resetAt <= at) {
+      w = known
+        ? {
+            count: known.count,
+            resetAt: at + known.ttlMs,
+            windowId: known.windowId,
+            merged: new Set(),
+            published: new Map(),
+          }
+        : {
+            count: 0,
+            resetAt: at + request.windowMs,
+            windowId: `m${at}-${++created}`,
+            merged: new Set(),
+            published: new Map(),
+          };
+      w.merged.add(w.windowId);
+      windows.set(key, w);
+    } else if (known && !w.merged.has(known.windowId)) {
+      w.count += known.count;
+      w.merged.add(known.windowId);
+      w.resetAt = Math.max(w.resetAt, at + known.ttlMs);
     }
-    if (entry.count < floor.count) {
-      entry.count = floor.count;
-      entry.resetAt = Math.max(entry.resetAt, at + floor.ttlMs);
+    const published = w.published.get(request.publisher) ?? 0;
+    if (request.offline > published) {
+      w.count += request.offline - published;
+      w.published.set(request.publisher, request.offline);
     }
-    entry.count += 1;
-    return { count: entry.count, ttlMs: entry.resetAt - at };
+    w.count += 1;
+    return {
+      count: w.count,
+      ttlMs: w.resetAt - at,
+      windowId: w.windowId,
+      published: w.published.get(request.publisher) ?? 0,
+    };
   };
 }
 
@@ -63,22 +107,35 @@ export function createRateLimitStore(options: {
   now?: () => number;
 }): RateLimitStore {
   const now = options.now ?? Date.now;
-  /**
-   * Local knowledge per key, with explicit expiries:
-   * - shared: highest shared count observed, until the shared window ends (measured from before the call, so
-   *   it never outlives the real Redis window);
-   * - offline: requests served while Redis was unreachable and not yet published to it, in their own window.
-   */
-  type Entry = { shared: number; sharedResetAt: number; offline: number; offlineResetAt: number };
+  const instance = randomUUID();
+  type Entry = {
+    /** Last observed shared window (empty id = none). `shared`/`sharedPublished` come from one reply. */
+    windowId: string;
+    shared: number;
+    sharedPublished: number;
+    sharedResetAt: number;
+    /** Offline requests in the current epoch (cumulative until the epoch's window ends). */
+    epoch: number;
+    offline: number;
+    offlineResetAt: number;
+  };
   const entries = new Map<string, Entry>();
   let operations = 0;
 
-  const expire = (entry: Entry, at: number) => {
-    if (entry.sharedResetAt <= at) entry.shared = 0;
-    if (entry.offlineResetAt <= at) entry.offline = 0;
+  const expire = (e: Entry, at: number) => {
+    if (e.sharedResetAt <= at) {
+      e.windowId = '';
+      e.shared = 0;
+      e.sharedPublished = 0;
+    }
+    if (e.offline > 0 && e.offlineResetAt <= at) {
+      e.offline = 0;
+      e.epoch += 1;
+      e.sharedPublished = 0; // publications of the previous epoch are plain shared usage now
+    }
   };
-  const knownResetAt = (entry: Entry) =>
-    Math.max(entry.shared > 0 ? entry.sharedResetAt : 0, entry.offline > 0 ? entry.offlineResetAt : 0);
+  const unpublished = (e: Entry) => Math.max(0, e.offline - e.sharedPublished);
+  const knownResetAt = (e: Entry) => Math.max(e.windowId ? e.sharedResetAt : 0, e.offline > 0 ? e.offlineResetAt : 0);
 
   return {
     async consume(key, rule) {
@@ -88,32 +145,46 @@ export function createRateLimitStore(options: {
       if (++operations % 1000 === 0) {
         for (const [k, e] of entries) if (e.sharedResetAt <= at && e.offlineResetAt <= at) entries.delete(k);
       }
-      let entry = entries.get(fullKey);
-      if (!entry) {
-        entry = { shared: 0, sharedResetAt: 0, offline: 0, offlineResetAt: 0 };
-        entries.set(fullKey, entry);
+      let e = entries.get(fullKey);
+      if (!e) {
+        e = { windowId: '', shared: 0, sharedPublished: 0, sharedResetAt: 0, epoch: 0, offline: 0, offlineResetAt: 0 };
+        entries.set(fullKey, e);
       }
-      expire(entry, at);
+      expire(e, at);
 
       if (options.primary) {
-        const offline = entry.offline;
-        const known = entry.shared + offline;
-        const floor = { count: known, ttlMs: known > 0 ? knownResetAt(entry) - at : 0 };
         try {
-          const result = await options.primary(fullKey, windowMs, floor);
-          // The reply includes the floor, so offline usage counted so far is now published.
-          entry.offline = Math.max(0, entry.offline - offline);
-          entry.shared = Math.max(entry.shared, result.count);
-          entry.sharedResetAt = Math.max(entry.sharedResetAt, at + result.ttlMs);
-          return decide(result.count + entry.offline, result.ttlMs, rule);
+          const result = await options.primary(fullKey, {
+            windowMs,
+            known: e.windowId
+              ? { windowId: e.windowId, count: e.shared - e.sharedPublished, ttlMs: e.sharedResetAt - at }
+              : null,
+            publisher: `${instance}:${e.epoch}`,
+            offline: e.offline,
+          });
+          const resetAt = at + result.ttlMs; // measured from before the call: never later than the real expiry
+          if (result.windowId === e.windowId) {
+            if (result.count > e.shared) {
+              e.shared = result.count;
+              e.sharedPublished = result.published;
+            }
+            e.sharedResetAt = Math.max(e.sharedResetAt, resetAt);
+          } else if (resetAt > e.sharedResetAt) {
+            // a newer window; replies from an older one are ignored here
+            e.windowId = result.windowId;
+            e.shared = result.count;
+            e.sharedPublished = result.published;
+            e.sharedResetAt = resetAt;
+          }
+          return decide(result.count, result.ttlMs, rule);
         } catch (error) {
           options.onPrimaryError?.(error);
         }
       }
-      // Fallback: continue from the observed shared usage plus requests served offline.
-      if (entry.offline === 0) entry.offlineResetAt = at + windowMs;
-      entry.offline += 1;
-      return decide(entry.shared + entry.offline, knownResetAt(entry) - at, rule);
+      // Fallback: known shared usage plus offline requests not yet published.
+      if (e.offline === 0) e.offlineResetAt = at + windowMs;
+      e.offline += 1;
+      return decide(e.shared + unpublished(e), knownResetAt(e) - at, rule);
     },
   };
 }

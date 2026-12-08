@@ -8,12 +8,12 @@ Status: **[PROPOSED]**. Baseline: OWASP ASVS 4.x Level 2 as a guideline, OWASP T
 - Password hashing: Better Auth default (scrypt); minimum length 10, breached-password check considered later.
 - Sessions: HTTP-only, `Secure`, `SameSite=Lax` cookies; session expiry and rotation per Better Auth config; "sign out all sessions".
 - Brute-force protection (SPR-002-T004, `src/infrastructure/authentication/auth.ts`): Better Auth rate limiting on all `/api/auth/*` endpoints
-  per client IP, plus a per-email limit (any IP). Counters live in Redis (one atomic Lua script, millisecond expiry), keys are
+  per client IP, plus a per-email limit (any IP). Counters live in Redis (one atomic Lua script per request, millisecond expiry), keys are
   `akt:{env}:auth:rl:…` with **SHA-256-hashed emails** (no personal data in Redis). While Redis answers, its count decides (exact across
-  instances). Each increment carries a floor — the usage this instance knows for the key (highest shared count observed in the running
-  window plus requests it served while Redis was unreachable) — and Redis raises the counter to that floor atomically (max, not add, so
-  concurrency and retries never double-count). Lost keys (restart/eviction) and empty recoveries therefore never reopen a known window,
-  and usage served offline is published to all instances on recovery. If Redis is down the instance continues from its known usage
+  instances). Each shared window has an id; every request carries what the instance knows (last observed window and its usage, plus
+  requests served offline) and Redis reconciles it atomically: offline usage is published exactly once per instance (idempotent under
+  concurrency and retries, even if other instances advanced the count), a key lost inside a known window (restart/eviction) is restored
+  with its original expiry, and late replies from an older window are ignored. If Redis is down the instance continues from its known usage
   (fail closed per instance — usage by other instances that this instance never observed is not known locally). A Redis connection that
   stalls is destroyed on the first command timeout (500 ms) and recreated after a 5 s cooldown. Responses: 429 + `X-Retry-After`.
 
