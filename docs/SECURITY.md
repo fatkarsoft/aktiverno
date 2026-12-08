@@ -8,7 +8,12 @@ Status: **[PROPOSED]**. Baseline: OWASP ASVS 4.x Level 2 as a guideline, OWASP T
 - Password hashing: Better Auth default (scrypt); minimum length 10, breached-password check considered later.
 - Sessions: HTTP-only, `Secure`, `SameSite=Lax` cookies; session expiry and rotation per Better Auth config; "sign out all sessions".
 - Brute-force protection: Better Auth rate limiting + Redis-backed limiter on `/api/auth/*` (per IP and per email).
-- Email enumeration: sign-in/reset responses do not reveal whether an account exists.
+- Email enumeration: sign-up of an existing email returns the same success response and sends no new email; password-reset
+  responses are identical for known and unknown emails; emails are sent in the background so timing does not leak existence (tested).
+- CSRF: Better Auth validates `Origin` against `BETTER_AUTH_URL` for cookie-authenticated POSTs; forced on even when `NODE_ENV=test`.
+  Redirect/callback URLs outside the app are rejected (tested).
+- Implemented in Sprint 2 (`src/infrastructure/authentication/auth.ts`): verification required before sign-in, reset links valid 1 h and
+  single-use, password reset revokes all sessions, `isPlatformAdmin` cannot be set through auth endpoints.
 - 2FA (TOTP) — FUTURE, recommended for platform admins first.
 - Mobile (FUTURE, TD-006): Better Auth bearer/JWT plugin or Expo plugin; tokens stored in secure OS storage; short-lived access + refresh rotation.
 

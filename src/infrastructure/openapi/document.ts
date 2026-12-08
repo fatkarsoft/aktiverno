@@ -15,6 +15,16 @@ const readinessSchema = z.object({
 });
 
 // OpenAPI 3.1 schemas are JSON Schema 2020-12; the `$schema` keyword is dropped inside the document.
+const currentUserSchema = z.object({
+  user: z.object({
+    id: z.string(),
+    name: z.string(),
+    email: z.email(),
+    emailVerified: z.boolean(),
+    isPlatformAdmin: z.boolean(),
+  }),
+});
+
 const jsonSchema = (schema: z.ZodType) => {
   const { $schema: _dialect, ...rest } = z.toJSONSchema(schema, { target: 'draft-2020-12', io: 'output' });
   return rest;
@@ -65,6 +75,21 @@ export function buildOpenApiDocument(serverUrl = '/') {
           },
         },
       },
+      '/api/v1/me': {
+        get: {
+          operationId: 'getCurrentUser',
+          tags: ['identity'],
+          summary: 'The signed-in user',
+          description: 'Requires a session cookie from /api/auth/sign-in/email. Organizations are added in Sprint 3.',
+          responses: {
+            '200': {
+              description: 'Current user.',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/CurrentUser' } } },
+            },
+            '401': problemResponse('Not signed in (UNAUTHENTICATED).'),
+          },
+        },
+      },
       '/api/v1/openapi.json': {
         get: {
           operationId: 'getOpenApiDocument',
@@ -84,6 +109,7 @@ export function buildOpenApiDocument(serverUrl = '/') {
       schemas: {
         Problem: jsonSchema(problemSchema),
         Readiness: jsonSchema(readinessSchema),
+        CurrentUser: jsonSchema(currentUserSchema),
       },
     },
   };

@@ -13,6 +13,13 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: optional(z.url({ protocol: /^rediss?$/ })),
+  /** Better Auth signing/encryption secret; at least 32 characters (docs/SECURITY.md §5). */
+  BETTER_AUTH_SECRET: z.string().min(32),
+  /** Public origin of the app, e.g. https://app.aktiverno.com (used for links and trusted origins). */
+  BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }),
+  /** SMTP connection URL for transactional email (Mailpit locally: smtp://127.0.0.1:1025). */
+  SMTP_URL: z.url({ protocol: /^smtps?$/ }),
+  EMAIL_FROM: z.string().min(3),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;

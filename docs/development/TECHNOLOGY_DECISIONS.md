@@ -31,7 +31,7 @@ Versions below were checked on 2026-12-07 via official sites/release notes; exac
 | TD-006 | Mobile/API authentication | PENDING (future) | Better Auth bearer / JWT plugins or Expo plugin; decide before mobile work. Web uses cookies. |
 | TD-007 | BullMQ | DEFERRED | See ADR-0006. Revisit on job volume. |
 | TD-008 | Better Auth secondary storage in Redis | DEFERRED | Only if session lookups become a bottleneck. |
-| TD-009 | Email provider | PENDING | Candidates: Amazon SES, Resend, Postmark, SMTP. Requires owner choice (cost, KVKK). Dev: Mailpit container. |
+| TD-009 | Email provider | PENDING (transport decided) | Code sends via SMTP (nodemailer), so any provider with SMTP works (SES, Resend, Postmark…). Dev: Mailpit (`smtp://127.0.0.1:1025`, inbox http://127.0.0.1:8025). Production provider choice still open (cost, KVKK). |
 | TD-010 | dependency-cruiser | ADOPTED (Sprint 1) | 18.9.0, MIT. Rules in `.dependency-cruiser.cjs`; verified to fail on deliberate violations. |
 | TD-011 | ID strategy | ADOPTED (Sprint 1) | UUID v7 generated in app by `src/shared/ids.ts` (RFC 9562, monotonic, no dependency). |
 | TD-012 | i18n library | PROPOSED — needs approval (not in candidate list) | `next-intl` (MIT) — App Router support, ICU messages, locale routing. Alternative: minimal own dictionary loader (YAGNI-friendly but loses pluralization/ICU). |
@@ -71,6 +71,8 @@ Versions below were checked on 2026-12-07 via official sites/release notes; exac
 | prettier | 3.10.2 | |
 | dependency-cruiser | 18.9.0 | |
 | vitest | 5.1.2 | |
+| better-auth | 1.7.30 (MIT) | Sprint 2; schema generated with `auth@1.7.30 generate`; telemetry disabled |
+| nodemailer / @types/nodemailer | 10.6.4 (MIT-0) / 8.0.2 | Sprint 2; SMTP transport for transactional email (TD-009 provider still pending — any SMTP provider) |
 | @types/node | 24.19.4 | |
 | Docker images | `postgres:17-alpine`, `redis:8-alpine`, `axllent/mailpit:v1.32`, `node:24-alpine` | |
 | GitHub Actions | checkout@v7, setup-node@v7, pnpm/action-setup@v6 | |

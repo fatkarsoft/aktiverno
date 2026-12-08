@@ -9,7 +9,7 @@ machine-readable source of truth from Sprint 1 onward; this file keeps conventio
 |---|---|
 | Base path | `/api/v1` (Better Auth endpoints under `/api/auth/*`) |
 | Format | JSON, UTF-8. Field names `camelCase`. Dates ISO 8601 with offset (UTC `Z` in responses). Money `{ "amountMinor": 150000, "currency": "TRY" }`. |
-| Authentication | Web: Better Auth session cookie. Mobile/external (FUTURE): `Authorization: Bearer <token>` (TD-006). |
+| Authentication | Web: Better Auth session cookie `aktiverno.session_token` (HTTP-only, SameSite=Lax, Secure in production) via `/api/auth/*` (sign-up/email, sign-in/email, sign-out, verify-email, request-password-reset, reset-password, get-session). Mobile/external (FUTURE): `Authorization: Bearer <token>` (TD-006). |
 | Tenant | Active organization from session. Endpoints never accept a tenant ID to choose the acting organization; IDs in paths are validated for ownership/visibility. Switching org: `POST /api/v1/me/active-organization`. |
 | IDs | UUID strings. Booking also has human `reference`. |
 | Validation | Request schemas (Zod proposed) generate OpenAPI schemas. Unknown fields rejected. |
@@ -50,7 +50,7 @@ Capability column: O = operator, P = partner, A = platform admin, U = any authen
 
 | Method & path | Purpose | Cap. | Permission |
 |---|---|---|---|
-| `GET /me` | Current user, memberships, active organization, permissions | U | – |
+| `GET /me` | Current user (Sprint 2: `{ user: { id, name, email, emailVerified, isPlatformAdmin } }`); memberships, active organization, permissions added in Sprint 3 | U | – |
 | `POST /me/active-organization` | Switch active organization | U | membership |
 | `POST /organizations` | Create organization | U | verified email |
 | `GET/PATCH /organization` | Active organization profile | O/P | `organization:update` |

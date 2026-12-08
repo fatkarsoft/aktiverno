@@ -1,7 +1,7 @@
 # ADR-0008: Better Auth Organization Plugin and Code-Defined Permissions
 
 ## Status
-Proposed (2026-12-07) — to be validated by spike SPR-002-T001
+Proposed (2026-12-07); **validated by spike SPR-002-T001 (2026-12-08)** — awaiting owner acceptance
 
 ## Context
 Better Auth is approved. Its organization plugin provides organizations, members, invitations, active organization in session and an
@@ -24,3 +24,13 @@ We must avoid duplicating identity/organization data and must keep business auth
 + Less custom auth code, invitations and org switching out of the box.
 − Coupling to Better Auth's schema; mitigated by isolating it behind `identity`/`organizations` contracts.
 − Exact plugin capabilities and version must be verified in the spike before acceptance.
+
+## Spike Result (SPR-002-T001, 2026-12-08)
+`tests/spikes/better-auth-organization.test.ts` (Better Auth 1.7.30, in-memory adapter) confirms:
+- Custom resources (`booking`, `activity`, `availability`, `report`) merged with `defaultStatements`, and custom roles
+  (`owner`, `reservationStaff`, `operationsStaff`) created with `createAccessControl(...).newRole`.
+- Invitation with a custom role, acceptance, `setActiveOrganization` → `session.activeOrganizationId`.
+- `auth.api.hasPermission` grants/denies per role and per organization; a non-member cannot activate or query another organization.
+- Schema generation works with `npx auth@1.7.30 generate` (Prisma); tables are then mapped to snake_case by hand.
+Notes: Better Auth disables origin/CSRF checks when `NODE_ENV=test`; our config forces them on. The organization plugin itself is
+enabled in Sprint 3 together with `organization_profile`.

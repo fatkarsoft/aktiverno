@@ -26,7 +26,7 @@ Status: **[PROPOSED]** logical model. No migrations exist yet; the physical Pris
 
 | Module | Tables |
 |---|---|
-| identity (Better Auth) | `user`, `session`, `account`, `verification` (+ `jwks`/`apikey` later if needed) |
+| identity (Better Auth) | `user`, `session`, `account`, `verification` — implemented in migration `…_identity` (Sprint 2); snake_case columns, `timestamptz`, `user.is_platform_admin` |
 | organizations (Better Auth org plugin + own) | `organization`, `member`, `invitation` (Better Auth); `organization_profile` (own: capabilities, time zone, currency, locale, status) |
 | partnerships | `partnership`, `partnership_activity` |
 | catalog | `activity_type`, `activity`, `participant_category` |

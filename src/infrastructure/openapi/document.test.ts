@@ -7,7 +7,12 @@ describe('OpenAPI document', () => {
   it('is an OpenAPI 3.1 document with info and paths', () => {
     expect(doc.openapi).toBe('3.1.0');
     expect(doc.info.title).toBe('Aktiverno API');
-    expect(Object.keys(doc.paths)).toEqual(['/api/health/live', '/api/health/ready', '/api/v1/openapi.json']);
+    expect(Object.keys(doc.paths)).toEqual([
+      '/api/health/live',
+      '/api/health/ready',
+      '/api/v1/me',
+      '/api/v1/openapi.json',
+    ]);
   });
 
   it('exposes the Problem Details schema generated from Zod', () => {

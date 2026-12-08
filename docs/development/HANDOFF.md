@@ -1,21 +1,71 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 1
+Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 2
 
 ## Current Branch
-`main` at `101d247` — PR #2 (Sprint 1) squash-merged 2026-12-08. This closing note is on `docs/SPR-001-close`.
+`feature/SPR-002-auth` (based on `main` `3967245`) — PR A of Sprint 2 (authentication backend).
+
+## Working Agreement (owner, 2026-12-08)
+The agent does all development and local setup, opens PRs and merges them when CI (`verify`, `docker`) and both Inkspect reviews are clean;
+the owner is asked only for important decisions. The owner's local `.env` (`C:\Github Projects\aktiverno\.env`) was created by the agent;
+it needs `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `SMTP_URL`, `EMAIL_FROM` added for Sprint 2 (agent does this after merge).
 
 ## Last Completed Task
-SPR-001-T011 (Inkspect, merged in PR #1). Sprint 1 tasks T001–T010 implemented and verified as far as the sandbox allows → `IN_REVIEW`.
+Sprint 1 (all tasks DONE, PRs #2, #3).
 
 ## Current Task
+SPR-002-T001, T002, T003, T007, T008 → `IN_REVIEW` in PR A. Next: T004 (rate limiting, PR B), then T005/T006 (UI, PR C).
+
+## Summary of Changes (PR A)
+- Better Auth 1.7.30 (`src/infrastructure/authentication/auth.ts`): email/password, verification required, 1 h single-use reset links that
+  revoke sessions, 7-day sessions, UUIDv7 IDs, telemetry off, origin/CSRF checks forced on, `isPlatformAdmin` (input: false), emails sent in
+  the background (tr/en templates, `src/infrastructure/email/*`, nodemailer SMTP).
+- Route `/api/auth/[...all]` (lazy instance, no env at build time); `route()` wrapper → `x-request-id` + Problem Details.
+- `identity` module: `getCurrentUser`, `authenticate` (request context); `GET /api/v1/me`; OpenAPI updated.
+- Prisma `identity.prisma` + migration `20261208082201_identity` (user, session, account, verification).
+- Env: `BETTER_AUTH_SECRET` (≥ 32 chars), `BETTER_AUTH_URL`, `SMTP_URL`, `EMAIL_FROM` (validated); CI `docker` job generates a secret.
+- Spike test for the organization plugin; ADR-0008 updated (validated, still Proposed).
+
+## Commands Executed (sandbox: Node 22, PostgreSQL 16)
+- `pnpm check` ✓ (typecheck, lint, format, depcruise, unit 15 files / 66 tests)
+- `pnpm test:integration` ✓ 4 files / 22 tests (auth flows, health, probe, baseline)
+- `pnpm db:deploy` ✓; `pnpm build` ✓; standalone smoke: sign-up 200, `/api/v1/me` 401 problem+json with `x-request-id`; SMTP outage only logged.
+
+## Known Issues
+- Better Auth returns the created (unverified) user object on sign-up; acceptable (no session is issued).
+- Mailpit is not available in the sandbox; email delivery is covered by an in-memory mailer in tests.
+
+## Pending Decisions
+ADR-0001…0010 still `Proposed`; Q-01…Q-18; TD-009 (production email provider), TD-012 (i18n library), TD-014, TD-020, TD-032.
+
+## Next Action
+1. Push PR A, fix review findings, merge when clean; add the new auth variables to the owner's local `.env`.
+2. PR B: SPR-002-T004 rate limiting (Redis client choice + Better Auth `secondaryStorage`/rate limit config) with tests.
+3. PR C: Tailwind v4 + Untitled UI shell, i18n (tr/en), auth screens.
+
+---
+
+## History (previous handoffs)
+
+### Sprint 1 close (2026-12-08)
+
+### Last Agent
+Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 1
+
+### Current Branch
+`main` at `101d247` — PR #2 (Sprint 1) squash-merged 2026-12-08. This closing note is on `docs/SPR-001-close`.
+
+### Last Completed Task
+SPR-001-T011 (Inkspect, merged in PR #1). Sprint 1 tasks T001–T010 implemented and verified as far as the sandbox allows → `IN_REVIEW`.
+
+### Current Task
 None in progress. Waiting for the owner's local Docker verification (SPR-001-T003, T008) and approval of Sprint 2.
 
-## Task Status
+### Task Status
 Sprint 1: all tasks T001–T011 DONE (T003/T008 verified by CI job `docker` in PR #3).
 
-## Summary of Changes
+### Summary of Changes
 Next.js 16.5 + React 19.3 app skeleton (TypeScript 6.0 strict, pnpm 10.28), ESLint 10/Prettier/dependency-cruiser rules,
 Docker Compose (PostgreSQL 17, Redis 8, Mailpit), Prisma 7.10 with `pg` adapter, multi-file schema, baseline migration (`btree_gist`),
 shared kernel (`src/shared`: errors, RFC 9457 problem details, Money, UUIDv7, request context/locale, request ID, pagination),
@@ -23,42 +73,42 @@ env validation (`src/config/env.ts`), Pino logger with redaction, health endpoin
 Vitest unit + integration projects (integration resets a `*_test` DB and applies migrations), Dockerfile, GitHub Actions CI.
 Docs: AGENTS.md §4 fixed (`reservations` owns allocation, was `bookings`) and §13 commands; README getting started; TECHNOLOGY_DECISIONS versions/decisions; TASKS.
 
-## Modified Files
+### Modified Files
 New: `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`,
 `.dependency-cruiser.cjs`, `vitest.config.ts`, `prisma.config.ts`, `prisma/schema/schema.prisma`, `prisma/migrations/**`, `docker-compose.yml`,
 `Dockerfile`, `.dockerignore`, `.github/workflows/ci.yml`, `src/**`, `tests/integration/**`.
 Changed: `.env.example`, `.gitignore`, `AGENTS.md`, `README.md`, `docs/development/{TASKS,PROJECT_STATE,HANDOFF,CHANGELOG,TECHNOLOGY_DECISIONS}.md`.
 
-## Database Changes
+### Database Changes
 Migration `20261208000000_baseline`: `CREATE EXTENSION IF NOT EXISTS btree_gist`. No tables yet.
 
-## Commands Executed (agent sandbox: Node 22.23, pnpm 10.28, PostgreSQL 16.16 via apt; no Docker)
+### Commands Executed (agent sandbox: Node 22.23, pnpm 10.28, PostgreSQL 16.16 via apt; no Docker)
 - `pnpm install` (lockfile created), `pnpm db:generate` ✓, `pnpm db:deploy` ✓
 - `pnpm typecheck` ✓, `pnpm lint` ✓, `pnpm format:check` ✓, `pnpm depcruise` ✓ (26 modules, no violations)
 - `pnpm test` → 13 files, 61 tests ✓; `pnpm test:integration` → 3 files, 9 tests ✓ (after review round 2)
 - `TEST_DATABASE_URL=…/aktiverno_test pnpm test:integration` → 2 files, 5 tests ✓
 - `pnpm build` ✓; standalone `node server.js` smoke test: `/api/health/live` 200, `/api/health/ready` 200 (`database: up`), `/api/v1/openapi.json` 200; SIGTERM stops the server.
 
-## Build Results
+### Build Results
 Build ✓ in sandbox. Docker image **not built** (no Docker). CI not run yet.
 
-## Test Results
+### Test Results
 Unit 61/61 ✓, integration 9/9 ✓ (PostgreSQL 16 in sandbox). PR #2 CI run on `5374df1`: `verify` ✓ (Node 24, PostgreSQL 17).
 
-## Known Issues
+### Known Issues
 - `binaries.prisma.sh` had to be allowed in the agent's network settings for Prisma engines (done by owner 2026-12-08).
 - `prisma.config.ts` uses `env('DATABASE_URL')`, so `prisma generate` needs `DATABASE_URL` set (from `.env`, CI env or the Dockerfile dummy).
 - ESLint 10: `eslint-plugin-react` / `jsx-a11y` declare peer `eslint ≤ 9`; lint runs cleanly. Revisit when plugins update.
 - Prisma npm `latest` tag is an 8.0 RC; keep pinned to 7.10.1.
 - Worker entrypoint deferred to Sprint 3 (outbox).
 
-## Uncommitted Changes
+### Uncommitted Changes
 None in the sandbox branch after the Sprint 1 commit. The owner's PC checkout (`C:\Github Projects\aktiverno`) is on `main` and does not have this branch yet.
 
-## Pending Decisions
+### Pending Decisions
 ADR-0001…0010 still `Proposed`; Q-01…Q-18; TD-009 (email provider), TD-012 (i18n library), TD-014 (hosting), TD-020 (proxy), TD-032 (Pubb data location).
 
-## Review Round 1 (PR #2, commit `5374df1`)
+### Review Round 1 (PR #2, commit `5374df1`)
 CI ✓; local Inkspect: changes requested; Inkspect Cloud: changes requested; Codex: 1 finding. Fixed in the follow-up commit:
 - P0 committed PostgreSQL password → Compose reads `POSTGRES_PASSWORD` from the git-ignored `.env`; `.env.example` has placeholders only;
   CI uses a per-run password; integration tests require `TEST_DATABASE_URL`. Sandbox DB password rotated (old one verified rejected).
@@ -69,10 +119,10 @@ CI ✓; local Inkspect: changes requested; Inkspect Cloud: changes requested; Co
 - Readiness probes are bounded (3 s default); Redis probe settles on `end`/`close` + wall-clock deadline; pg pool `connectionTimeoutMillis` 5 s;
   test proves an unresponsive "PostgreSQL" yields `not_ready` quickly and leaves no open sockets.
 
-## Review Round 3 (PR #2, commit `fd9cb69`)
+### Review Round 3 (PR #2, commit `fd9cb69`)
 CI ✓; local Inkspect and Inkspect Cloud: "No blocking issues found" (0 new, 0 continuing); Codex: no findings. Merged by owner approval.
 
-## Review Round 2 (PR #2, commit `18e8570`)
+### Review Round 2 (PR #2, commit `18e8570`)
 CI ✓, both Inkspect checks ✓ (success) with 5 new P2 comments; Codex no new findings. Fixed in the follow-up commit:
 - Readiness no longer uses the shared Prisma pool: `src/infrastructure/database/probe.ts` opens a dedicated pg connection whose socket is
   destroyed at the deadline, so a query stalled after authentication is cancelled and cannot exhaust the app pool.
@@ -82,18 +132,16 @@ CI ✓, both Inkspect checks ✓ (success) with 5 new P2 comments; Codex no new 
 - Logger redacts top-level `accessToken`, `refreshToken`, `apiKey` (tests for six keys at two levels).
 - UUIDv7 tests use an explicit clock and reset generator state (no real-date or order dependence).
 
-## Working Agreement (owner, 2026-12-08)
+### Working Agreement (owner, 2026-12-08)
 - The owner does not run local setup steps; the agent does the development, creates local config and opens PRs (push + PR approved in general).
 - The agent created `C:\Github Projects\aktiverno\.env` from `.env.example` with a random local PostgreSQL password (git-ignored; value not recorded anywhere).
 - Docker verification (T003/T008) runs in CI job `docker` instead of on the owner's PC.
 
-## Next Action
+### Next Action
 1. Merge PR #3 (CI `verify` + `docker` green, both Inkspect reviews clean).
 3. Sprint 2 after approval: SPR-002-T001 Better Auth spike (validate ADR-0008), then T002–T008.
 
----
 
-## History (previous handoffs)
 ### Last Agent
 Claude Code (Claude Opus 5.5) — 2026-12-07
 
