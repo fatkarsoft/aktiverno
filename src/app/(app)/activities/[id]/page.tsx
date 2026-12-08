@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { ActivityEditor } from '@/features/activities/activity-editor';
 import { requireWorkspace } from '@/features/organizations/workspace';
-import { getCatalogSettings } from '@/modules/catalog';
+import { getCatalogSettings, getPrices } from '@/modules/catalog';
 import { getActivityDetail, listPools } from '@/modules/reservations';
 import { isAppError } from '@/shared/errors';
 import { isUuid } from '@/shared/ids';
@@ -23,9 +23,10 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
     throw error;
   });
   if (!detail) notFound();
-  const [pools, defaults] = await Promise.all([
+  const [pools, defaults, prices] = await Promise.all([
     listPools(active, { includeArchived: true }),
     getCatalogSettings(active),
+    getPrices(active, id),
   ]);
   return (
     <div className="max-w-5xl">
@@ -36,7 +37,9 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
         detail={detail}
         pools={pools}
         defaults={defaults}
+        prices={prices}
         canManage={active.permissions.includes('activity:manage')}
+        canManagePrices={active.permissions.includes('pricing:manage')}
       />
     </div>
   );

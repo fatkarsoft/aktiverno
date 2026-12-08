@@ -128,6 +128,13 @@ count take `quantity × booked units` of the pool (ADR-0011).
 Required units for a booking: `PER_PARTICIPANT: seats × quantity`; `PER_BOOKING: quantity`; `PER_GROUP: ceil(seats / group_size) × quantity`,
 where `seats = Σ(line.quantity × capacity_weight)`.
 
+### activity_price (catalog, S5)
+`id`, `organization_id`, `activity_id` (FK, cascade), `category_code?` (participant category **code**, so prices survive category edits;
+null = per resource), `valid_from?`, `valid_to?` (both null = default; both set = season, inclusive days), `amount_minor int ≥ 0`,
+`currency char(3) = 'TRY'`, timestamps. Partial unique index: one default per (activity, category); GiST exclusion: seasons of one
+category never overlap. Replaced as a whole by the provider (`PUT /activities/{id}/prices`). Implemented in catalog instead of a
+separate pricing module for the MVP (one price table for all agencies, owner decision 2026-12-08); agency price lists follow in S7.
+
 ### schedule
 `id`, `organization_id`, `activity_id` (no FK, cross-module), `name?`, `valid_from date`, `valid_to date?`, `weekdays smallint[]` (ISO 1–7),
 `start_times text[]` (`HH:mm`, Europe/Istanbul wall times), timestamps. CHECKs: validity order, non-empty weekdays (1–7) and times.

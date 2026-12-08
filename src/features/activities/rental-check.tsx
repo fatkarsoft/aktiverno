@@ -2,7 +2,7 @@
 
 import { SearchLg } from '@untitledui/icons';
 import { useTranslations } from 'next-intl';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { FormAlert } from '@/features/auth/auth-card';
 import { apiRequest } from '@/features/organizations/api-client';
 import type { RentalAvailability } from '@/modules/reservations/contracts/views';
@@ -28,9 +28,19 @@ export function RentalCheck({ activityId, unit }: { activityId: string; unit: 'P
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<RentalAvailability | null>(null);
   const [error, setError] = useState(false);
+  // Only the latest request may show its answer; editing the range clears an earlier answer.
+  const latest = useRef(0);
+  const edit = (setter: (value: string) => void) => (value: string) => {
+    latest.current++;
+    setResult(null);
+    setError(false);
+    setBusy(false);
+    setter(value);
+  };
 
   const check = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const request = ++latest.current;
     setBusy(true);
     setError(false);
     setResult(null);
@@ -42,12 +52,13 @@ export function RentalCheck({ activityId, unit }: { activityId: string; unit: 'P
         `/api/v1/activities/${activityId}/availability/rental?${query.toString()}`,
         { method: 'GET' },
       );
+      if (request !== latest.current) return;
       if (response.ok) setResult(response.data);
       else setError(true);
     } catch {
-      setError(true);
+      if (request === latest.current) setError(true);
     } finally {
-      setBusy(false);
+      if (request === latest.current) setBusy(false);
     }
   };
 
@@ -61,9 +72,16 @@ export function RentalCheck({ activityId, unit }: { activityId: string; unit: 'P
         <p className="text-sm text-tertiary">{t('hint')}</p>
       </div>
       <form onSubmit={(e) => void check(e)} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
-        <Input label={t('date')} type="date" value={date} onChange={setDate} isRequired hideRequiredIndicator />
-        <Input label={t('start')} type="time" value={start} onChange={setStart} isRequired hideRequiredIndicator />
-        <Input label={t('end')} type="time" value={end} onChange={setEnd} isRequired hideRequiredIndicator />
+        <Input label={t('date')} type="date" value={date} onChange={edit(setDate)} isRequired hideRequiredIndicator />
+        <Input
+          label={t('start')}
+          type="time"
+          value={start}
+          onChange={edit(setStart)}
+          isRequired
+          hideRequiredIndicator
+        />
+        <Input label={t('end')} type="time" value={end} onChange={edit(setEnd)} isRequired hideRequiredIndicator />
         <Button type="submit" size="md" color="secondary" iconLeading={SearchLg} isLoading={busy} showTextWhileLoading>
           {t('check')}
         </Button>

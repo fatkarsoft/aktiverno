@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pricesSchema } from '@/modules/catalog';
 import {
   ORGANIZATION_KINDS,
   ROLES,
@@ -518,6 +519,30 @@ export function buildOpenApiDocument(serverUrl = '/') {
             '200': { description: '`{ start, end, remaining, bookable, reasons[] }`.' },
             '409': problemResponse('Session activity (NOT_RENTAL_MODE).'),
             '422': problemResponse('Invalid range.'),
+          },
+        },
+      },
+      '/api/v1/activities/{id}/prices': {
+        parameters: [idParameter],
+        get: {
+          operationId: 'getPrices',
+          tags: ['prices'],
+          summary: 'Price table (TRY minor units): defaults and seasons; categories still without a default',
+          responses: {
+            '200': { description: '`{ currency, prices[], missing[] }`.' },
+            '404': problemResponse('Not found.'),
+          },
+        },
+        put: {
+          operationId: 'replacePrices',
+          tags: ['prices'],
+          summary: 'Replace the price table (pricing:manage)',
+          requestBody: jsonBody(pricesSchema),
+          responses: {
+            '200': { description: 'Price table.' },
+            '422': problemResponse(
+              'Row problems at /prices/{i}/…: CATEGORY_REQUIRED, CATEGORY_NOT_ALLOWED, UNKNOWN_CATEGORY, PERIOD_INCOMPLETE, PERIOD_REVERSED, DUPLICATE_DEFAULT, PERIOD_OVERLAP, DEFAULT_MISSING.',
+            ),
           },
         },
       },

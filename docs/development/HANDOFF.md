@@ -4,7 +4,7 @@
 Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4b (model correction)
 
 ## Current Branch
-`feature/SPR-005-availability` (based on `main` `fdf787f`, PR #14 merged).
+`feature/SPR-005-prices` (based on `main` `66fcf7b`, PR #15 merged).
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -13,12 +13,25 @@ Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4b (model correction)
 - The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it was preserved (stash/pop) when updating.
 
 ## Last Completed Task
-SPR-005-T001 (PR #14): plans and sessions.
+SPR-005-T002 (PR #15): availability.
 
 ## Current Task
-SPR-005-T002 → IN_REVIEW: availability.
+SPR-005-T003 → IN_REVIEW: base prices (last task of Sprint 5).
 
-## Summary of Changes (SPR-005-T002)
+## Summary of Changes (SPR-005-T003)
+- Migration `…_activity_prices`: `activity_price` (category code or null per resource, optional season dates, amount in kuruş),
+  CHECKs, partial unique default, GiST no-overlap per category.
+- `catalog/domain/pricing.ts` (table validation, `resolvePrice`, `missingDefaults`) + unit tests; `catalog/application/prices.ts`
+  (`getPrices`, `replacePrices` under the activity lock with audit, `priceOn` for S6/S7). Category replacement drops prices of
+  removed codes; a booking-unit change drops prices of the other unit.
+- API `GET/PUT /activities/{id}/prices` + OpenAPI. UI: "Fiyatlar (TL)" in the activity editor (defaults, seasons, TL parsing).
+- PR #15 P2s: 00:00 end only means midnight on the following day; rental check clears results on edit and ignores stale replies.
+- Incident (no impact): a `git rebase --onto origin/main` used a stale `origin/main` in the sandbox clone and landed on an old
+  commit; work was backed up to /tmp, the branch rebuilt on `FETCH_HEAD`, and `origin/main` updated. Use `git fetch origin main`
+  + `FETCH_HEAD` in this sandbox.
+- Commands: `pnpm check` ✓; `prices.int.test.ts` ✓ (4); full suite + build (see PR).
+
+## Previous summary (SPR-005-T002)
 - `reservations/domain/availability.ts`: occupancy (preparation/buffer), free units (peak over the range), sellable amount from
   requirements, session remaining, rental rule checks (opening ranges incl. until 24:00, duration, step) + unit tests.
 - `reservations/application/availability.ts`: `sessionAvailability` (per session: remaining, bookable, reason) and
@@ -108,8 +121,8 @@ SPR-005-T002 → IN_REVIEW: availability.
   opening hours; balloon session with categories + session capacity; active guard; booking rules saved.
 
 ## Next Action
-1. This PR: CI green and no P1/security finding → merge.
-2. SPR-005-T003 base prices (default + dated prices, per category or per resource, TRY minor units).
+1. This PR: CI green and no P1/security finding → merge. Sprint 5 complete.
+2. Sprint 6 (booking engine): ask the owner the open booking questions first (hold time for pending bookings, guest data).
 
 ---
 

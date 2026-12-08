@@ -66,6 +66,11 @@ describe('availability', () => {
     expect(rentalIssues(rules, '2026-12-14T13:00', '2026-12-14T17:00', 1)).toEqual(['DURATION_TOO_LONG']);
     expect(rentalIssues(rules, '2026-12-15T10:00', '2026-12-15T11:00', 2)).toEqual(['OUTSIDE_OPENING_HOURS']);
     expect(rentalIssues(rules, '2026-12-14T22:00', '2026-12-15T00:00', 1)).toEqual([]); // until midnight
+    // 00:00 two days later is a multi-day range, not "until midnight"
+    expect(rentalIssues(rules, '2026-12-14T22:00', '2026-12-16T00:00', 1)).toEqual([
+      'DURATION_TOO_LONG',
+      'OUTSIDE_OPENING_HOURS',
+    ]);
     expect(rentalIssues({ ...rules, stepMinutes: null }, '2026-12-14T13:00', '2026-12-14T14:00', 1)).toEqual([
       'RENTAL_RULES_MISSING',
     ]);

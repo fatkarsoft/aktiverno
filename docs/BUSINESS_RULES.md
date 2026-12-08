@@ -111,7 +111,9 @@ stateDiagram-v2
 
 - BR-PRC-01 Prices are integers in minor units with an ISO 4217 currency.
 - BR-PRC-02 A booking stores a price snapshot; later price changes do not affect existing bookings.
-- BR-PRC-03 Price resolution order: partner-specific price list → activity base price list. [PENDING Q-04]
+- BR-PRC-03 Price resolution (S5): a season covering the day → the default price of that participant category (or per resource).
+  The provider enters all prices; every agency sees the same table for now; agency-specific prices later (Q-04).
+- BR-PRC-05 An activity can be activated without prices; a booking (S6/S7) needs a price for every booked category/resource.
 - BR-PRC-04 Multi-currency: price list currency fixed per list; no FX conversion in MVP. [ASSUMPTION]
 
 ## 7. Time
