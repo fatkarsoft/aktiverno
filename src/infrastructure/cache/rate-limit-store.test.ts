@@ -19,12 +19,13 @@ const req = (over: Partial<CounterRequest> = {}): CounterRequest => ({
 
 /** A primary that can be switched off, swapped, or made to hold its replies until released. */
 function controllable(initial: WindowCounter) {
-  const state = { counter: initial as WindowCounter | null, hold: false };
+  const state = { counter: initial as WindowCounter | null, hold: false, failHeld: false };
   const held: Array<() => void> = [];
   const primary: WindowCounter = async (key, request) => {
     if (!state.counter) throw new Error('redis down');
     const result: WindowCount = await state.counter(key, request); // counted now…
     if (state.hold) await new Promise<void>((release) => held.push(release)); // …reply delivered later
+    if (state.failHeld) throw new Error('reply lost'); // …or never (e.g. timeout)
     return result;
   };
   return { state, primary, held };
@@ -318,6 +319,20 @@ describe('backend transitions never grant a fresh budget inside a window', () =>
     c.held.shift()?.();
     await delayed;
     expect((await store.consume('k', six)).allowed).toBe(false); // shared 5 + 2 unpublished in epoch 1 = 7
+  });
+
+  it('keeps one entry per key while primary calls are in flight (no eviction mid-burst)', async () => {
+    const c = controllable(createMemoryCounter());
+    c.state.hold = true;
+    const store = createRateLimitStore({ keyPrefix: '', primary: c.primary });
+    const big = { window: 60, max: 1000 };
+    const burst = Array.from({ length: 1500 }, () => store.consume('k', big)); // crosses the 1000-op cleanup
+    await tick();
+    c.state.failHeld = true; // replies fail: every request falls back to the same entry
+    c.state.counter = null;
+    c.held.forEach((release) => release());
+    await Promise.all(burst);
+    expect((await store.consume('k', { window: 60, max: 1500 })).allowed).toBe(false); // 1501 known, one budget
   });
 
   it('ignores a late reply from an expired window', async () => {

@@ -123,6 +123,8 @@ export function createRateLimitStore(options: {
     epoch: number;
     offline: number;
     offlineResetAt: number;
+    /** Primary calls in flight; an entry is never evicted while it has any. */
+    pending: number;
   };
   const entries = new Map<string, Entry>();
   let operations = 0;
@@ -148,17 +150,28 @@ export function createRateLimitStore(options: {
       const windowMs = rule.window * 1000;
       const at = now();
       if (++operations % 1000 === 0) {
-        for (const [k, e] of entries) if (e.sharedResetAt <= at && e.offlineResetAt <= at) entries.delete(k);
+        for (const [k, e] of entries)
+          if (e.pending === 0 && e.sharedResetAt <= at && e.offlineResetAt <= at) entries.delete(k);
       }
       let e = entries.get(fullKey);
       if (!e) {
-        e = { windowId: '', shared: 0, sharedPublished: 0, sharedResetAt: 0, epoch: 0, offline: 0, offlineResetAt: 0 };
+        e = {
+          windowId: '',
+          shared: 0,
+          sharedPublished: 0,
+          sharedResetAt: 0,
+          epoch: 0,
+          offline: 0,
+          offlineResetAt: 0,
+          pending: 0,
+        };
         entries.set(fullKey, e);
       }
       expire(e, at);
 
       if (options.primary) {
         const epoch = e.epoch;
+        e.pending += 1;
         try {
           const result = await options.primary(fullKey, {
             windowMs,
@@ -188,6 +201,8 @@ export function createRateLimitStore(options: {
           return decide(result.count, result.ttlMs, rule);
         } catch (error) {
           options.onPrimaryError?.(error);
+        } finally {
+          e.pending -= 1;
         }
       }
       // Fallback: known shared usage plus offline requests not yet published.
