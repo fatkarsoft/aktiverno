@@ -177,9 +177,9 @@ aktiverno/
 │   └── migrations/
 ├── src/
 │   ├── app/
-│   │   ├── [locale]/(auth)/    # sign-in, sign-up, reset
-│   │   ├── [locale]/(app)/     # authenticated workspace (operator/partner by capability)
-│   │   ├── [locale]/admin/     # platform administration
+│   │   ├── (auth)/             # sign-in, sign-up, password reset, email verification
+│   │   ├── (app)/              # authenticated workspace (operator/partner by capability)
+│   │   ├── admin/              # platform administration
 │   │   └── api/
 │   │       ├── auth/[...all]/  # Better Auth handler
 │   │       ├── v1/             # versioned REST API
@@ -200,7 +200,7 @@ aktiverno/
 ```
 
 Differences from the initial proposal: `components/` + `hooks/` + `providers/` + `styles/` consolidated into `ui/` and `features/`
-until there is enough code to justify more folders; `[locale]` segment for tr/en routing; `worker/` added; `scheduling`,
+until there is enough code to justify more folders; no locale URL segment — the language comes from a cookie/`Accept-Language` (TD-012); `worker/` added; `scheduling`,
 `resources`, `bookings` merged into `reservations`; `activities` named `catalog`.
 
 ## 5. Consistency and Concurrency (summary)

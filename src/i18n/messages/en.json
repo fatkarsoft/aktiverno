@@ -1,0 +1,104 @@
+{
+  "common": {
+    "appName": "Aktiverno",
+    "tagline": "Powering every experience.",
+    "language": "Language",
+    "languages": {
+      "tr": "Türkçe",
+      "en": "English"
+    },
+    "theme": {
+      "toggle": "Toggle theme",
+      "light": "Light theme",
+      "dark": "Dark theme"
+    },
+    "signOut": "Sign out",
+    "signOutFailed": "Could not sign out. Please try again."
+  },
+  "auth": {
+    "email": "Email",
+    "emailPlaceholder": "you@company.com",
+    "password": "Password",
+    "passwordPlaceholder": "••••••••••",
+    "passwordHint": "At least {min} characters.",
+    "signIn": {
+      "title": "Sign in to your account",
+      "subtitle": "Welcome back! Please enter your details.",
+      "forgot": "Forgot password",
+      "submit": "Sign in",
+      "noAccount": "Don't have an account?",
+      "signUpLink": "Sign up"
+    },
+    "signUp": {
+      "title": "Create an account",
+      "subtitle": "Sign up to start using Aktiverno.",
+      "name": "Full name",
+      "namePlaceholder": "Your full name",
+      "submit": "Create account",
+      "haveAccount": "Already have an account?",
+      "signInLink": "Sign in"
+    },
+    "checkEmail": {
+      "title": "Check your email",
+      "body": "We sent a verification link to {email}. Click the link to activate your account.",
+      "resend": "Resend email",
+      "resent": "Verification email sent again.",
+      "back": "Back to sign in"
+    },
+    "notVerified": {
+      "message": "Your email address is not verified yet. Please check your inbox.",
+      "resend": "Resend verification email"
+    },
+    "forgot": {
+      "title": "Forgot password?",
+      "subtitle": "No worries, we'll send you reset instructions.",
+      "submit": "Send reset link",
+      "sentTitle": "Check your email",
+      "sentBody": "If {email} is registered, we sent a password reset link. The link is valid for 1 hour.",
+      "back": "Back to sign in"
+    },
+    "reset": {
+      "title": "Set new password",
+      "subtitle": "Your new password must be different from previously used passwords.",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm new password",
+      "mismatch": "Passwords do not match.",
+      "submit": "Reset password",
+      "doneTitle": "Password reset",
+      "doneBody": "For your security, all your sessions were signed out. You can now sign in with your new password.",
+      "invalidTitle": "Invalid link",
+      "invalidBody": "This reset link has expired or has already been used.",
+      "requestNew": "Request a new link",
+      "continue": "Sign in"
+    },
+    "verify": {
+      "doneTitle": "Email verified",
+      "doneBody": "Your account is now active.",
+      "continue": "Continue",
+      "invalidTitle": "Invalid verification link",
+      "invalidBody": "The link has expired or has already been used. Try signing in; you can request a new verification email if needed.",
+      "back": "Back to sign in"
+    },
+    "errors": {
+      "invalidCredentials": "Incorrect email or password.",
+      "rateLimited": "Too many attempts. Please try again in {seconds} seconds.",
+      "passwordTooShort": "Password must be at least {min} characters.",
+      "passwordTooLong": "Password can be at most {max} characters.",
+      "invalidEmail": "Enter a valid email address.",
+      "required": "This field is required.",
+      "generic": "Something went wrong. Please try again."
+    }
+  },
+  "app": {
+    "nav": {
+      "home": "Home"
+    },
+    "userMenu": "Account menu",
+    "home": {
+      "title": "Welcome, {name}",
+      "subtitle": "Your Aktiverno workspace is being prepared.",
+      "emptyTitle": "You don't have an organization yet",
+      "emptyBody": "Creating an operator or agency organization comes in the next step."
+    }
+  }
+}

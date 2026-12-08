@@ -14,8 +14,8 @@ Versions below were checked on 2026-12-07 via official sites/release notes; exac
 | Redis | APPROVED | Use official `redis` image; license of Redis ≥ 7.4 (RSALv2/SSPLv1, and AGPL option since Redis 8) acceptable for self-hosted internal use — confirm (TD-030). Valkey is a BSD drop-in alternative if licensing is a concern. |
 | Pubb (pubb.io) | APPROVED (owner, 2026-12-07) | "Pub.io" in the original brief = **Pubb**. Hosted realtime service: WebSocket clients (`wss://ws.pubb.io`), HTTP publish `POST https://api.pubb.io/api/apps/{APP_ID}/events` (Bearer app secret, 202 = accepted), public/private/presence channels, `Idempotency-Key` on publish, 10 KiB payload, up to 100 channels per publish. **No message history; delivery only to connected subscribers; no delivery receipt.** JS SDK `@pubb/sdk` 0.3.0 on npm, MIT, zero runtime deps, ESM+CJS, Node ≥ 22, server entry `@pubb/sdk/server` (pubbio/sdk-js). Plans: Free (100 connections, 1M msgs/mo), Starter $9 (500), Pro $29 (2,000), Scale $79 (10,000). Not stated publicly: data location, SLA, self-hosting — see TD-032. Design: ADR-0010. |
 | Inkspect | APPROVED (owner, 2026-12-07) | Self-hosted AI pull-request code review (github.com/inkspect-code-review/inkspect, MIT). Docker Compose stack: dashboard, API, Rust review engine, workers, PostgreSQL, Qdrant. Needs a GitHub App + webhook, model access (AWS credentials/region by default, or Inkspect's own provider via `INKSPECT_API_KEY`), model + budget config, HTTPS origin, SMTP or GitHub OAuth. Dev-tooling only — not part of the Aktiverno runtime. See TD-031. |
-| Untitled UI React (free) | APPROVED | Open-source components MIT-licensed; copy-in components via CLI; React 19.2, Tailwind CSS v4.3, TypeScript 5.9, React Aria. PRO components/pages are separately licensed → not used. |
-| Tailwind CSS | APPROVED | v4.x (match Untitled UI). |
+| Untitled UI React (free) | APPROVED — in use (Sprint 2) | Open-source components MIT-licensed. Copied from `github.com/untitleduico/react` @ `bff7606` into `src/ui/` (license in `src/ui/LICENSE-untitledui.txt`): buttons, input, checkbox, dropdown, avatar, radio, toggle, tooltip, featured icon, theme CSS. Runtime deps: react-aria-components 1.23.0 (Apache-2.0), tailwind-merge 3.7.3 (MIT), @untitledui/icons 0.0.23 (MIT), next-themes 0.4.6 (MIT, light/dark), @fontsource-variable/inter 5.3.1 (OFL-1.1, self-hosted Inter, no Google Fonts request). Dev: tailwindcss-react-aria-components 2.2.0 (Apache-2.0), tailwindcss-animate 1.0.7 (MIT). PRO components/pages are separately licensed → not used. |
+| Tailwind CSS | APPROVED — in use (Sprint 2) | 4.3.5 with `@tailwindcss/postcss` 4.3.5 (MIT). |
 | Docker | APPROVED | Compose for local and VPS (ADR-0007). |
 | REST + OpenAPI | APPROVED | OpenAPI 3.1 generated from schemas (TD-029). |
 
@@ -34,7 +34,7 @@ Versions below were checked on 2026-12-07 via official sites/release notes; exac
 | TD-009 | Email provider | PENDING (transport decided) | Code sends via SMTP (nodemailer), so any provider with SMTP works (SES, Resend, Postmark…). Dev: Mailpit (`smtp://127.0.0.1:1025`, inbox http://127.0.0.1:8025). Production provider choice still open (cost, KVKK). |
 | TD-010 | dependency-cruiser | ADOPTED (Sprint 1) | 18.9.0, MIT. Rules in `.dependency-cruiser.cjs`; verified to fail on deliberate violations. |
 | TD-011 | ID strategy | ADOPTED (Sprint 1) | UUID v7 generated in app by `src/shared/ids.ts` (RFC 9562, monotonic, no dependency). |
-| TD-012 | i18n library | PROPOSED — needs approval (not in candidate list) | `next-intl` (MIT) — App Router support, ICU messages, locale routing. Alternative: minimal own dictionary loader (YAGNI-friendly but loses pluralization/ICU). |
+| TD-012 | i18n library | ADOPTED (Sprint 2, owner approved 2026-12-08) | `next-intl` 4.16.4 (MIT), ICU messages in `src/i18n/messages/{tr,en}.json`, type-checked keys. **No locale in URLs** (owner decision): language = `NEXT_LOCALE` cookie (switcher) → `Accept-Language` → Turkish. Account emails use the same rule. |
 | TD-013 | DB roles and RLS | PROPOSED / DEFERRED | Separate migration vs app roles; revoke UPDATE/DELETE on `audit_log` for app role. RLS deferred (ADR-0003). |
 | TD-014 | Hosting provider & region | PENDING — owner | KVKK cross-border transfer implications (Turkey vs EU). |
 | TD-015 | Calendar / scheduler UI | PROPOSED — later sprint | FullCalendar **standard (MIT) plugins only**; its resource-timeline/scheduler plugins are commercially licensed → do not use without approval. Alternative: custom day/week grid on Untitled UI. Decide at Sprint 13. |
@@ -45,7 +45,7 @@ Versions below were checked on 2026-12-07 via official sites/release notes; exac
 | TD-020 | Reverse proxy | PENDING | Caddy (automatic HTTPS, small config) vs Nginx (in the prompt's list, widely known). Recommendation: Caddy for MVP simplicity. |
 | TD-021 | Pino | ADOPTED (Sprint 1) | pino 10.4.0, MIT. Redaction list in `src/infrastructure/logging/logger.ts`. |
 | TD-022 | TanStack Query | PROPOSED — when client data fetching starts | Polling/refetch for availability, cache invalidation. MIT. |
-| TD-023 | React Hook Form | PROPOSED — first forms | With Zod resolver. MIT. Alternative: React 19 form actions only. |
+| TD-023 | React Hook Form | DEFERRED | Auth forms are small and use native forms + React Aria validation; revisit for large business forms. MIT. |
 | TD-024 | TanStack Table | PROPOSED — first data tables | Headless; pairs with Untitled UI table styles. MIT. |
 | TD-025 | Zustand | DEFERRED | No global client state need identified. |
 | TD-026 | Recharts | DEFERRED → Reporting sprint | Check whether Untitled UI free charts (built on Recharts) suffice. MIT. |

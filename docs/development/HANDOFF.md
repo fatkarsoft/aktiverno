@@ -4,20 +4,57 @@
 Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 2
 
 ## Current Branch
-`feature/SPR-002-rate-limit` (based on `main` `cdb268d`, PR #4 merged) — PR B of Sprint 2 (auth rate limiting).
+`feature/SPR-002-ui-auth` (based on `main` `dfdbc5e`, PR #5 merged) — PR C of Sprint 2 (UI shell, i18n, auth screens).
 
 ## Working Agreement (owner, 2026-12-08 — "Seçenek A", confirmed explicitly)
 The agent does all development and local setup, opens PRs and merges them when CI (`verify`, `docker`) and both Inkspect reviews are clean;
-the owner is asked only for important decisions (technology changes, scope, destructive actions, production). The owner's local `.env` (`C:\Github Projects\aktiverno\.env`) was created by the agent;
-auth/email variables were added after PR #4; `TEST_REDIS_URL` is added after the rate-limit PR.
+the owner is asked only for important decisions (technology changes, scope, destructive actions, production). The owner's local `.env`
+(`C:\Github Projects\aktiverno\.env`) was created by the agent and has `TEST_REDIS_URL` since PR #5.
 
 ## Last Completed Task
-Sprint 1 (all tasks DONE, PRs #2, #3).
+SPR-002-T004 / T008 (PR #5, merged). The owner accepted three open Inkspect findings about **over-counting** in rare Redis fault cases
+as the documented fail-closed trade-off (docs/SECURITY.md §1 "Accounting bias under faults") and said Redis is not needed for now
+(the app runs without `REDIS_URL` using in-process limits).
 
 ## Current Task
-T001–T003, T007 DONE (PR #4). T004 + T008 rate-limit tests → IN_REVIEW in PR B. Next: T005/T006 (UI, PR C).
+SPR-002-T005 (i18n + app shell, light/dark) and T006 (auth screens) → IN_REVIEW in PR C.
 
-## Summary of Changes (PR A)
+## PR C — summary
+- Owner decisions: TD-012 `next-intl` adopted; **no locale in URLs** (cookie `NEXT_LOCALE` → `Accept-Language` → Turkish).
+- Tailwind 4.3.5 + Untitled UI free components copied into `src/ui/` (pinned commit and licenses in TECHNOLOGY_DECISIONS.md);
+  self-hosted Inter; light/dark via next-themes (`.dark-mode`); React Aria `RouterProvider` for client navigation.
+- Screens (`src/app/(auth)`, forms in `src/features/auth`): sign-in (unverified → resend), sign-up → check email (+ resend),
+  forgot password, reset password (token / invalid link / mismatch), verify-email landing (success / invalid link).
+  Signed-in users are redirected away from sign-in/up/forgot; `?next=` is restricted to same-origin paths (`safeNextPath`).
+- Workspace shell `src/app/(app)` (session required → `/sign-in`): header with nav, language switcher, theme toggle, user menu + sign out;
+  placeholder home (organizations come in Sprint 3).
+- `localeFromHeaders` (shared) used by request context and account emails; password policy moved to `src/shared/password-policy.ts`.
+
+## Commands Executed (sandbox: Node 22, PostgreSQL 16)
+- `pnpm check` ✓; `pnpm build` ✓; `pnpm test:integration` ✓.
+- Browser run (Playwright + Chrome against `next start`): wrong password message, sign-up → check email, unverified sign-in → resend
+  notice, sign-in → home (tr), switch to English, dark mode, user menu sign-out, forgot password, invalid reset token, mismatch then
+  valid reset, `?next=//evil.example` → `/`, signed-in `/sign-in` → `/`, mobile layout. Found and fixed: the confirm field stayed
+  invalid after a mismatch and blocked resubmission.
+
+## Known Issues
+- Mailpit is not available in the sandbox; email links were exercised via the database (reset token) and integration tests.
+- Only a placeholder logo/brand colour (Untitled UI default purple) until the owner provides a brand.
+
+## Pending Decisions
+ADR-0001…0010 still `Proposed`; Q-01…Q-18; TD-009 (production email provider), TD-014, TD-020, TD-032.
+
+## Next Action
+1. PR C: CI + Inkspect clean → merge.
+2. Sprint 3: organizations (Better Auth organization plugin per ADR-0008, organization profile, permissions, tenant isolation, audit).
+
+---
+
+## History (previous handoffs)
+
+### Sprint 2 PR A/B (auth backend, rate limiting)
+
+#### Summary of Changes (PR A)
 - Better Auth 1.7.30 (`src/infrastructure/authentication/auth.ts`): email/password, verification required, 1 h single-use reset links that
   revoke sessions, 7-day sessions, UUIDv7 IDs, telemetry off, origin/CSRF checks forced on, `isPlatformAdmin` (input: false), emails sent in
   the background (tr/en templates, `src/infrastructure/email/*`, nodemailer SMTP).
@@ -27,19 +64,19 @@ T001–T003, T007 DONE (PR #4). T004 + T008 rate-limit tests → IN_REVIEW in PR
 - Env: `BETTER_AUTH_SECRET` (≥ 32 chars), `BETTER_AUTH_URL`, `SMTP_URL`, `EMAIL_FROM` (validated); CI `docker` job generates a secret.
 - Spike test for the organization plugin; ADR-0008 updated (validated, still Proposed).
 
-## Commands Executed (sandbox: Node 22, PostgreSQL 16)
+#### Commands Executed (sandbox: Node 22, PostgreSQL 16)
 - `pnpm check` ✓ (typecheck, lint, format, depcruise, unit 15 files / 66 tests)
 - `pnpm test:integration` ✓ 4 files / 22 tests (auth flows, health, probe, baseline)
 - `pnpm db:deploy` ✓; `pnpm build` ✓; standalone smoke: sign-up 200, `/api/v1/me` 401 problem+json with `x-request-id`; SMTP outage only logged.
 
-## Known Issues
+#### Known Issues
 - Better Auth returns the created (unverified) user object on sign-up; acceptable (no session is issued).
 - Mailpit is not available in the sandbox; email delivery is covered by an in-memory mailer in tests.
 
-## Pending Decisions
+#### Pending Decisions
 ADR-0001…0010 still `Proposed`; Q-01…Q-18; TD-009 (production email provider), TD-012 (i18n library), TD-014, TD-020, TD-032.
 
-## PR B (rate limiting) — summary
+#### PR B (rate limiting) — summary
 - `src/infrastructure/cache/rate-limit-store.ts` (fixed-window store; Redis count decides when available, plus requests served offline;
   fallback continues from the last observed shared count),
   `redis.ts` (`createRedisCounter`: atomic Lua counter with window ids, idempotent offline publication, lost-key restore and millisecond expiry, 500 ms command deadline, stalled connection destroyed, 5 s reconnect cooldown);
@@ -49,13 +86,10 @@ ADR-0001…0010 still `Proposed`; Q-01…Q-18; TD-009 (production email provider
 - Integration tests need `TEST_REDIS_URL` (CI: redis service; global setup deletes only `akt:test:*` keys).
 - Sandbox run: unit 17 files / 78 tests ✓, integration 5 files / 29 tests ✓ (also without a developer `.env`).
 
-## Next Action
+#### Next Action
 1. PR B: CI + Inkspect clean → merge; add `TEST_REDIS_URL=redis://127.0.0.1:6379/1` to the owner's `.env`.
 2. PR C: Tailwind v4 + Untitled UI shell, i18n (tr/en), auth screens (SPR-002-T005, T006).
 
----
-
-## History (previous handoffs)
 
 ### Sprint 1 close (2026-12-08)
 
