@@ -1,5 +1,5 @@
 import { headers } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getCurrentSession, type AuthenticatedContext } from '@/modules/identity';
 import { listMemberships, resolveOrganizationContext } from '@/modules/organizations';
 import { requestIdFrom } from '@/shared/request-id';
@@ -30,6 +30,14 @@ export async function getWorkspace() {
 export async function requireWorkspace() {
   const workspace = await getWorkspace();
   if (!workspace) redirect('/sign-in');
-  if (!workspace.active) redirect('/onboarding');
+  if (!workspace.active) redirect(workspace.user.isPlatformAdmin ? '/admin' : '/no-organization');
   return { ...workspace, active: workspace.active };
+}
+
+/** Platform admin pages (ADR-0012): anyone else gets a 404, so the area is not advertised. */
+export async function requirePlatformAdminPage() {
+  const ctx = await getWorkspaceContext();
+  if (!ctx) redirect('/sign-in');
+  if (!ctx.user.isPlatformAdmin) notFound();
+  return ctx;
 }

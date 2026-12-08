@@ -4,7 +4,13 @@ Status: **[PROPOSED]**. Baseline: OWASP ASVS 4.x Level 2 as a guideline, OWASP T
 
 ## 1. Authentication (Better Auth)
 
-- Email + password with email verification required before creating/joining an organization.
+- Email + password. **No public sign-up** (ADR-0012; Better Auth `disableSignUp`): accounts are created by a platform admin (with a
+  new organization or agency) or by an organization owner/manager (`member:invite`), created as verified.
+- **Set-password links**: a one-time Better Auth reset token (`verification` row), valid 7 days, issued only while the account has no
+  password (409 `PASSWORD_ALREADY_SET` afterwards — whoever issues links cannot take over an account that is in use; such users use
+  "forgot password"). Issuing a new link invalidates earlier ones; links are shown once to the issuer (emailed in a later sprint) and
+  never logged. Setting the password goes through Better Auth `/reset-password` (hashing, rate limits, session revocation).
+- Platform admin bootstrap: `pnpm admin:create --email … --name …` (CLI on the server, ADR-0012); there is no UI or API to grant the flag.
 - Password hashing: Better Auth default (scrypt); minimum length 10, breached-password check considered later.
 - Sessions: HTTP-only, `Secure`, `SameSite=Lax` cookies; session expiry and rotation per Better Auth config; "sign out all sessions".
 - Brute-force protection (SPR-002-T004, `src/infrastructure/authentication/auth.ts`): Better Auth rate limiting on all `/api/auth/*` endpoints
@@ -27,7 +33,6 @@ Status: **[PROPOSED]**. Baseline: OWASP ASVS 4.x Level 2 as a guideline, OWASP T
   | Endpoint | Per IP | Per email |
   |---|---|---|
   | `/sign-in/email` | 10 / 1 min | 10 / 15 min |
-  | `/sign-up/email` | 20 / 1 h | – |
   | `/request-password-reset` | 5 / 15 min | 3 / 15 min |
   | `/send-verification-email` | 5 / 15 min | 3 / 15 min |
   | `/reset-password` | 10 / 15 min | – |
@@ -35,8 +40,7 @@ Status: **[PROPOSED]**. Baseline: OWASP ASVS 4.x Level 2 as a guideline, OWASP T
 
   The client IP is read from `X-Forwarded-For`; the production reverse proxy must overwrite (not append to) this header
   (docs/DEPLOYMENT.md). Without a trusted IP, Better Auth falls back to one shared bucket per path.
-- Email enumeration: sign-up of an existing email returns the same success response and sends no new email; password-reset
-  responses are identical for known and unknown emails; emails are sent in the background so timing does not leak existence (tested).
+- Email enumeration: there is no sign-up endpoint; password-reset responses are identical for known and unknown emails; emails are sent in the background so timing does not leak existence (tested).
 - CSRF: Better Auth validates `Origin` against `BETTER_AUTH_URL` for cookie-authenticated POSTs; forced on even when `NODE_ENV=test`.
   `/api/v1` writes (POST/PUT/PATCH/DELETE) apply the same rule in `authenticate()` (`Origin` must equal the app origin, or
   `Sec-Fetch-Site: same-origin` when Origin is absent); session cookies are also `SameSite=Lax`.
@@ -58,7 +62,8 @@ Order of checks for every protected use case (implemented once in an `authorize(
 6. Active partnership for cross-organization actions (partner reading availability / booking).
 
 - Never trust client-supplied organization IDs, roles or permissions.
-- Platform admin actions are separate endpoints, require the user-level admin flag and are always audited.
+- Platform admin actions are separate endpoints (`/api/v1/admin/*`), require the user-level admin flag (others get 404) and are always
+  audited on the target organization. Platform admins are not members of the tenants they manage.
 - Enumeration safety: invisible resources return 404.
 
 ## 3. Tenant Isolation (multi-tenancy risks)

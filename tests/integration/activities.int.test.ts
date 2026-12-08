@@ -25,7 +25,7 @@ describe('activities', () => {
 
   const operator = async () => {
     const user = await verifiedUser(outbox);
-    return { ...user, ...(await createOrganization(user.jar)) };
+    return { ...user, ...(await createOrganization(user)) };
   };
   type Jar = Parameters<typeof call>[1];
   const create = async (jar: Jar, body: Record<string, unknown>) => {
@@ -302,7 +302,7 @@ describe('activities', () => {
     expect(foreign.status).toBe(404);
     expect((await (await call(listActivities, b.jar)).json()).data).toEqual([]);
     const partner = await verifiedUser(outbox);
-    await createOrganization(partner.jar, { kind: 'AGENCY' });
+    await createOrganization(partner, { kind: 'AGENCY' });
     expect((await call(listActivities, partner.jar)).status).toBe(403);
   });
 });

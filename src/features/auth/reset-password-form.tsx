@@ -10,9 +10,21 @@ import { authClient, toFailure, withRetryAfter } from './auth-client';
 import { AuthHeading, FormAlert } from './auth-card';
 import { useAuthForm } from './use-auth-form';
 
-/** Reset with the token from the email link (`/reset-password?token=…`, or `?error=INVALID_TOKEN`). */
-export function ResetPasswordForm({ token, linkError }: { token: string | undefined; linkError: boolean }) {
+/**
+ * Choose a new password with a one-time token: `reset` from the forgot-password email (`/reset-password?token=…`, or
+ * `?error=INVALID_TOKEN`), `setup` from the set-password link of a new account (`/set-password?token=…`, ADR-0012).
+ */
+export function ResetPasswordForm({
+  token,
+  linkError,
+  mode = 'reset',
+}: {
+  token: string | undefined;
+  linkError: boolean;
+  mode?: 'reset' | 'setup';
+}) {
   const t = useTranslations('auth');
+  const k = mode === 'setup' ? ('setup' as const) : ('reset' as const);
   const form = useAuthForm();
   const [done, setDone] = useState(false);
   const [mismatch, setMismatch] = useState(false);
@@ -20,11 +32,11 @@ export function ResetPasswordForm({ token, linkError }: { token: string | undefi
   if (done) {
     return (
       <div className="flex flex-col gap-8">
-        <AuthHeading icon={CheckCircle} color="success" title={t('reset.doneTitle')}>
-          {t('reset.doneBody')}
+        <AuthHeading icon={CheckCircle} color="success" title={t(`${k}.doneTitle`)}>
+          {t(`${k}.doneBody`)}
         </AuthHeading>
         <Button size="lg" href="/sign-in">
-          {t('reset.continue')}
+          {t(`${k}.continue`)}
         </Button>
       </div>
     );
@@ -33,11 +45,11 @@ export function ResetPasswordForm({ token, linkError }: { token: string | undefi
   if (linkError || !token || form.error?.kind === 'invalidToken') {
     return (
       <div className="flex flex-col gap-8">
-        <AuthHeading icon={AlertCircle} color="error" title={t('reset.invalidTitle')}>
-          {t('reset.invalidBody')}
+        <AuthHeading icon={AlertCircle} color="error" title={t(`${k}.invalidTitle`)}>
+          {t(`${k}.invalidBody`)}
         </AuthHeading>
-        <Button size="lg" href="/forgot-password">
-          {t('reset.requestNew')}
+        <Button size="lg" href={mode === 'setup' ? '/sign-in' : '/forgot-password'}>
+          {t(`${k}.requestNew`)}
         </Button>
       </div>
     );
@@ -59,14 +71,14 @@ export function ResetPasswordForm({ token, linkError }: { token: string | undefi
 
   return (
     <div className="flex flex-col gap-8">
-      <AuthHeading icon={Lock01} title={t('reset.title')}>
-        {t('reset.subtitle')}
+      <AuthHeading icon={Lock01} title={t(`${k}.title`)}>
+        {t(`${k}.subtitle`)}
       </AuthHeading>
       <form onSubmit={submit} className="flex flex-col gap-6">
         {form.errorText && <FormAlert>{form.errorText}</FormAlert>}
         <div className="flex flex-col gap-5">
           <Input
-            label={t('reset.newPassword')}
+            label={t(`${k}.newPassword`)}
             name="password"
             type="password"
             autoComplete="new-password"
@@ -79,7 +91,7 @@ export function ResetPasswordForm({ token, linkError }: { token: string | undefi
             onChange={() => setMismatch(false)}
           />
           <Input
-            label={t('reset.confirmPassword')}
+            label={t(`${k}.confirmPassword`)}
             name="confirm"
             type="password"
             autoComplete="new-password"
@@ -93,7 +105,7 @@ export function ResetPasswordForm({ token, linkError }: { token: string | undefi
           />
         </div>
         <Button type="submit" size="lg" isLoading={form.pending} showTextWhileLoading>
-          {t('reset.submit')}
+          {t(`${k}.submit`)}
         </Button>
       </form>
     </div>

@@ -13,6 +13,11 @@ describe('OpenAPI document', () => {
       '/api/v1/me',
       '/api/v1/me/active-organization',
       '/api/v1/organizations',
+      '/api/v1/admin/organizations',
+      '/api/v1/admin/organizations/{id}',
+      '/api/v1/admin/organizations/{id}/members/{memberId}/set-password-link',
+      '/api/v1/members',
+      '/api/v1/members/{id}/set-password-link',
       '/api/v1/organization',
       '/api/v1/resource-pools',
       '/api/v1/resource-pools/{id}',
@@ -37,10 +42,14 @@ describe('OpenAPI document', () => {
     for (const ref of refs) expect(doc.components.schemas).toHaveProperty(ref!);
   });
 
-  it('declares the path parameter of every templated path', () => {
+  it('declares the path parameters of every templated path', () => {
     for (const [path, item] of Object.entries(doc.paths)) {
-      if (path.includes('{id}'))
-        expect(item, path).toHaveProperty('parameters', [expect.objectContaining({ name: 'id', in: 'path' })]);
+      const names = [...path.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+      if (names.length > 0)
+        expect(item, path).toHaveProperty(
+          'parameters',
+          names.map((name) => expect.objectContaining({ name, in: 'path' })),
+        );
     }
   });
 

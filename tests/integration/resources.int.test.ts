@@ -23,7 +23,7 @@ describe('resources', () => {
 
   const operator = async () => {
     const user = await verifiedUser(outbox);
-    const org = await createOrganization(user.jar);
+    const org = await createOrganization(user);
     return { ...user, ...org };
   };
   const pool = async (jar: Parameters<typeof call>[1], body: Record<string, unknown>) => {
@@ -50,7 +50,7 @@ describe('resources', () => {
 
   it('is provider-only and permission-gated', async () => {
     const partner = await verifiedUser(outbox);
-    await createOrganization(partner.jar, { kind: 'AGENCY' });
+    await createOrganization(partner, { kind: 'AGENCY' });
     const denied = await call(listPools, partner.jar);
     expect(denied.status).toBe(403);
     expect(await denied.json()).toMatchObject({ reason: 'KIND_REQUIRED' });

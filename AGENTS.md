@@ -118,7 +118,8 @@ pnpm install               # install dependencies
 pnpm db:generate           # generate the Prisma client (src/generated, not committed)
 pnpm db:migrate            # create/apply migrations in development (prisma migrate dev)
 pnpm dev                   # dev server on http://localhost:3000
-pnpm worker                # background worker (outbox: invitation emails); run beside pnpm dev
+pnpm worker                # background worker (outbox events); run beside pnpm dev
+pnpm admin:create --email <e> --name "<n>"  # create a platform admin; prints a set-password link (ADR-0012)
 pnpm typecheck             # tsc --noEmit
 pnpm lint                  # ESLint (incl. raw-SQL safety rule)
 pnpm format:check          # Prettier

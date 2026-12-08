@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { GET as getMe } from '@/app/api/v1/me/route';
-import { db } from '@/infrastructure/database/client';
-import { setMailerForTests } from '@/infrastructure/email/mailer';
+import { db, inTransaction } from '@/infrastructure/database/client';
+import { findOrCreateUser, issueSetPasswordLink } from '@/modules/identity';
+import { setPassword, signIn } from './api-client';
 import { authRequest, BASE_URL, CookieJar, linkFrom, restoreAuth, uniqueEmail, useTestAuth } from './auth-helpers';
 
-/** Identity flows against the real database (SPR-002-T002, T003, T007, T008). */
+/** Identity flows against the real database (SPR-002-T002, T003, T007, T008; platform-managed accounts, ADR-0012). */
 describe('email + password authentication', () => {
   let outbox: Awaited<ReturnType<typeof useTestAuth>>;
   const password = 'correct-horse-battery';
@@ -20,44 +21,49 @@ describe('email + password authentication', () => {
   const me = (jar?: CookieJar) =>
     getMe(new Request(`${BASE_URL}/api/v1/me`, { headers: jar?.size ? { cookie: jar.header() } : {} }));
 
+  /** A platform-created account with a password (ADR-0012: no public sign-up). */
   async function signUpAndVerify(email = uniqueEmail()) {
-    const jar = new CookieJar();
-    await authRequest('/api/auth/sign-up/email', { body: { name: 'Ayşe Yılmaz', email, password } });
-    const message = outbox.findLast((m) => m.to === email);
-    await authRequest(linkFrom(message), { jar });
-    return { email, jar };
+    const { userId } = await inTransaction((tx) => findOrCreateUser(tx, { name: 'Ayşe Yılmaz', email }));
+    await setPassword((await issueSetPasswordLink(userId)).url, password);
+    return { email, userId, jar: await signIn(email, password) };
   }
 
-  it('signs up without a session and sends a verification email', async () => {
+  it('has no public sign-up', async () => {
     const email = uniqueEmail();
-    const jar = new CookieJar();
-    const response = await authRequest('/api/auth/sign-up/email', {
-      body: { name: 'Ayşe Yılmaz', email, password },
-      jar,
-    });
-    expect(response.status).toBe(200);
-    expect(jar.size).toBe(0);
-    const message = outbox.findLast((m) => m.to === email);
-    expect(message?.subject).toContain('doğrulayın');
-    expect(linkFrom(message)).toMatch(/^http:\/\/localhost:3000\/api\/auth\/verify-email\?token=/);
+    const response = await authRequest('/api/auth/sign-up/email', { body: { name: 'Ayşe Yılmaz', email, password } });
+    expect(response.status).toBe(400);
+    expect(await db().user.count({ where: { email } })).toBe(0);
+    expect(outbox.some((m) => m.to === email)).toBe(false);
+  });
 
-    const user = await db().user.findUniqueOrThrow({ where: { email } });
-    expect(user.emailVerified).toBe(false);
-    expect(user.isPlatformAdmin).toBe(false);
+  it('lets a created account choose its password once through the set-password link', async () => {
+    const email = uniqueEmail();
+    const { userId } = await inTransaction((tx) =>
+      findOrCreateUser(tx, { name: 'Yeni Kişi', email: ` ${email.toUpperCase()} ` }),
+    );
+    const user = await db().user.findUniqueOrThrow({ where: { id: userId } });
+    expect(user).toMatchObject({ email, emailVerified: true, isPlatformAdmin: false });
     expect(user.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/); // UUIDv7
+    // no password yet: sign-in fails
+    expect((await authRequest('/api/auth/sign-in/email', { body: { email, password } })).status).toBe(401);
+
+    const first = await issueSetPasswordLink(userId);
+    expect(first.url).toMatch(/^http:\/\/localhost:3000\/set-password\?token=[\w-]{43}$/);
+    const second = await issueSetPasswordLink(userId);
+    expect((await setPassword(first.url, password)).status).toBe(400); // replaced by the newer link
+    expect((await setPassword(second.url, 'short1')).status).toBe(400); // password policy applies
+    expect((await setPassword(second.url, password)).status).toBe(200);
+    expect((await setPassword(second.url, 'another-passphrase-1')).status).toBe(400); // used once
+    expect((await authRequest('/api/auth/sign-in/email', { body: { email, password } })).status).toBe(200);
+    // an account with a password cannot get a new link (no takeover by whoever issues links)
+    await expect(issueSetPasswordLink(userId)).rejects.toMatchObject({
+      code: 'CONFLICT',
+      extensions: { reason: 'PASSWORD_ALREADY_SET' },
+    });
   });
 
-  it('refuses sign-in until the email is verified', async () => {
-    const email = uniqueEmail();
-    await authRequest('/api/auth/sign-up/email', { body: { name: 'Ali', email, password } });
-    const response = await authRequest('/api/auth/sign-in/email', { body: { email, password } });
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({ code: 'EMAIL_NOT_VERIFIED' });
-  });
-
-  it('verifies the email, signs the user in and exposes them on /api/v1/me', async () => {
+  it('exposes the signed-in user on /api/v1/me', async () => {
     const { email, jar } = await signUpAndVerify();
-    expect(jar.size).toBeGreaterThan(0);
     const response = await me(jar);
     expect(response.status).toBe(200);
     expect(response.headers.get('x-request-id')).toBeTruthy();
@@ -120,40 +126,10 @@ describe('email + password authentication', () => {
     ).toBe(400);
   });
 
-  it('still signs up when email delivery fails (the user can request a new link)', async () => {
-    setMailerForTests({ send: async () => Promise.reject(new Error('SMTP down')) });
-    try {
-      const email = uniqueEmail();
-      const response = await authRequest('/api/auth/sign-up/email', { body: { name: 'Offline', email, password } });
-      expect(response.status).toBe(200);
-      expect(await db().user.count({ where: { email } })).toBe(1);
-    } finally {
-      setMailerForTests({ send: async (message) => void outbox.push(message) });
-    }
-  });
-
-  it('rejects passwords shorter than 10 characters', async () => {
-    const response = await authRequest('/api/auth/sign-up/email', {
-      body: { name: 'Short', email: uniqueEmail(), password: 'short1' },
-    });
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ code: 'PASSWORD_TOO_SHORT' });
-  });
-
   it('ignores attempts to self-assign the platform admin flag', async () => {
-    const email = uniqueEmail();
-    await authRequest('/api/auth/sign-up/email', { body: { name: 'Mallory', email, password, isPlatformAdmin: true } });
-    const user = await db().user.findUnique({ where: { email } });
-    expect(user?.isPlatformAdmin ?? false).toBe(false);
-  });
-
-  it('does not reveal whether an email is already registered on sign-up', async () => {
-    const { email } = await signUpAndVerify();
-    const before = outbox.length;
-    const response = await authRequest('/api/auth/sign-up/email', { body: { name: 'Someone', email, password } });
-    expect(response.status).toBe(200);
-    expect(outbox.length).toBe(before); // no new verification email for an existing, verified account
-    expect(await db().user.count({ where: { email } })).toBe(1);
+    const { userId, jar } = await signUpAndVerify();
+    await authRequest('/api/auth/update-user', { body: { name: 'Mallory', isPlatformAdmin: true }, jar });
+    expect((await db().user.findUniqueOrThrow({ where: { id: userId } })).isPlatformAdmin).toBe(false);
   });
 
   it('does not reveal whether an email exists on password reset requests', async () => {

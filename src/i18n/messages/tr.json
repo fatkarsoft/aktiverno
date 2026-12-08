@@ -22,24 +22,10 @@
       "subtitle": "Tekrar hoş geldiniz! Lütfen bilgilerinizi girin.",
       "forgot": "Şifremi unuttum",
       "submit": "Giriş yap",
-      "noAccount": "Hesabınız yok mu?",
-      "signUpLink": "Kayıt olun"
-    },
-    "signUp": {
-      "title": "Hesap oluşturun",
-      "subtitle": "Aktiverno'yu kullanmaya başlamak için kayıt olun.",
-      "name": "Ad soyad",
-      "namePlaceholder": "Adınız ve soyadınız",
-      "submit": "Hesap oluştur",
-      "haveAccount": "Zaten hesabınız var mı?",
-      "signInLink": "Giriş yapın"
+      "noAccount": "Hesaplar Aktiverno yönetimi tarafından açılır."
     },
     "checkEmail": {
-      "title": "E-postanızı kontrol edin",
-      "body": "{email} adresine bir doğrulama bağlantısı gönderdik. Hesabınızı etkinleştirmek için bağlantıya tıklayın.",
-      "resend": "E-postayı tekrar gönder",
-      "resent": "Doğrulama e-postası tekrar gönderildi.",
-      "back": "Girişe dön"
+      "resent": "Doğrulama e-postası tekrar gönderildi."
     },
     "notVerified": {
       "message": "E-posta adresiniz henüz doğrulanmadı. Gelen kutunuzu kontrol edin.",
@@ -65,6 +51,19 @@
       "invalidTitle": "Bağlantı geçersiz",
       "invalidBody": "Bu sıfırlama bağlantısının süresi dolmuş veya daha önce kullanılmış.",
       "requestNew": "Yeni bağlantı iste",
+      "continue": "Giriş yap"
+    },
+    "setup": {
+      "title": "Şifrenizi belirleyin",
+      "subtitle": "Aktiverno hesabınız oluşturuldu. Giriş yapmak için bir şifre belirleyin.",
+      "newPassword": "Şifre",
+      "confirmPassword": "Şifre (tekrar)",
+      "submit": "Şifreyi kaydet",
+      "doneTitle": "Şifreniz kaydedildi",
+      "doneBody": "Artık e-posta adresiniz ve şifrenizle giriş yapabilirsiniz.",
+      "invalidTitle": "Bağlantı geçersiz",
+      "invalidBody": "Bu bağlantının süresi dolmuş veya daha önce kullanılmış. Yeni bir bağlantı için yöneticinize başvurun.",
+      "requestNew": "Girişe dön",
       "continue": "Giriş yap"
     },
     "verify": {
@@ -100,7 +99,6 @@
   },
   "org": {
     "switcher": "Organizasyon değiştir",
-    "create": "Yeni organizasyon",
     "kinds": {
       "PROVIDER": "Organizasyon",
       "AGENCY": "Acente"
@@ -128,12 +126,6 @@
       "kind": "Tür",
       "kindFixed": "Tür, hesap oluşturulduktan sonra değiştirilemez."
     },
-    "onboarding": {
-      "title": "Organizasyonunuzu oluşturun",
-      "subtitle": "Aktiverno'yu kullanmak için şirketinizi tanımlayın. Bilgileri daha sonra değiştirebilirsiniz.",
-      "submit": "Organizasyonu oluştur",
-      "cancel": "Vazgeç"
-    },
     "settings": {
       "title": "Organizasyon ayarları",
       "subtitle": "Şirket bilgileri ve varsayılanlar.",
@@ -146,11 +138,12 @@
       "validation": "Lütfen işaretli alanları düzeltin.",
       "forbidden": "Bu işlem için yetkiniz yok.",
       "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
-      "organizationChanged": "Aktif organizasyon başka bir sekmede değişti. Sayfa yenilendi; lütfen tekrar deneyin."
+      "organizationChanged": "Aktif organizasyon başka bir sekmede değişti. Sayfa yenilendi; lütfen tekrar deneyin.",
+      "userHasOrganization": "Bu e-posta adresi başka bir organizasyona kayıtlı."
     },
     "team": {
       "title": "Ekip",
-      "subtitle": "Organizasyonunuzun üyeleri ve davetleri.",
+      "subtitle": "Organizasyonunuzun üyeleri. Yeni kişileri buradan ekleyebilirsiniz.",
       "member": "Üye",
       "role": "Rol",
       "joined": "Katılım",
@@ -160,44 +153,43 @@
       "changeRole": "{name} için rol",
       "removeConfirm": "{name} organizasyondan çıkarılsın mı?",
       "leaveConfirm": "Bu organizasyondan ayrılmak istediğinize emin misiniz?",
-      "invite": {
-        "title": "Üye davet et",
+      "passwordPending": "Şifre belirlenmedi",
+      "newLink": "Yeni bağlantı",
+      "add": {
+        "title": "Kişi ekle",
+        "hint": "Hesap oluşturulur ve kişinin şifresini belirlemesi için bir bağlantı verilir. Bağlantıyı kişiye siz iletin.",
+        "name": "Ad soyad",
         "email": "E-posta",
-        "submit": "Davet gönder",
-        "sent": "{email} adresine davet gönderildi."
-      },
-      "pending": {
-        "title": "Bekleyen davetler",
-        "empty": "Bekleyen davet yok.",
-        "expires": "Son geçerlilik: {date}",
-        "invitedBy": "Davet eden: {name}",
-        "cancel": "İptal et"
+        "submit": "Ekle",
+        "done": "{name} eklendi."
       },
       "errors": {
         "LAST_OWNER": "Organizasyonda en az bir sahip kalmalıdır.",
         "OWNER_ROLE_RESERVED": "Sahip rolünü yalnızca sahipler verebilir veya değiştirebilir.",
         "ALREADY_MEMBER": "Bu kişi zaten ekipte.",
         "forbidden": "Bu işlem için yetkiniz yok.",
-        "validation": "Lütfen geçerli bir e-posta adresi girin.",
+        "validation": "Lütfen ad ve geçerli bir e-posta adresi girin.",
         "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
-        "organizationChanged": "Aktif organizasyon başka bir sekmede değişti. Sayfa yenilendi; lütfen tekrar deneyin."
-      }
-    },
-    "invitation": {
-      "title": "Ekibe katılma daveti",
-      "body": "{inviter}, sizi {organization} organizasyonuna \"{role}\" rolüyle davet etti.",
-      "accept": "Daveti kabul et",
-      "decline": "Reddet",
-      "declined": "Davet reddedildi.",
-      "notFoundTitle": "Davet bulunamadı",
-      "notFoundBody": "Davetin süresi dolmuş, iptal edilmiş veya başka bir e-posta adresine gönderilmiş olabilir. Davet edilen adresle giriş yaptığınızdan emin olun.",
-      "home": "Ana sayfaya dön",
-      "pendingTitle": "Size gelen davetler",
-      "or": "veya yeni bir organizasyon oluşturun"
+        "organizationChanged": "Aktif organizasyon başka bir sekmede değişti. Sayfa yenilendi; lütfen tekrar deneyin.",
+        "USER_HAS_ORGANIZATION": "Bu e-posta adresi başka bir organizasyona kayıtlı.",
+        "PASSWORD_ALREADY_SET": "Bu kişi şifresini zaten belirlemiş. Şifresini unuttuysa giriş ekranındaki \"Şifremi unuttum\" bağlantısını kullanabilir."
+      },
+      "cancel": "Vazgeç"
     },
     "settingsNav": {
       "organization": "Organizasyon",
       "team": "Ekip"
+    },
+    "setPassword": {
+      "title": "{name} için şifre belirleme bağlantısı",
+      "hint": "Bu bağlantıyı kişiye iletin. Bağlantı {date} tarihine kadar geçerlidir ve yalnızca bir kez kullanılabilir.",
+      "label": "Şifre belirleme bağlantısı",
+      "copy": "Kopyala",
+      "copied": "Kopyalandı"
+    },
+    "noOrganization": {
+      "title": "Hesabınız bir organizasyona bağlı değil",
+      "body": "{email} hesabı şu anda hiçbir organizasyonun veya acentenin üyesi değil. Erişim için organizasyon yöneticinize ya da Aktiverno yönetimine başvurun."
     }
   },
   "resources": {
@@ -427,6 +419,59 @@
       "POOL_IN_USE": "Bu havuz satıştaki bir aktivitede kullanılıyor.",
       "validation": "Lütfen alanları kontrol edin.",
       "forbidden": "Bu işlem için yetkiniz yok.",
+      "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+    }
+  },
+  "admin": {
+    "nav": "Organizasyonlar",
+    "title": "Aktiverno Yönetim",
+    "list": {
+      "title": "Organizasyonlar ve acenteler",
+      "subtitle": "Sistemdeki tüm hesaplar. Yeni hesapları yalnızca Aktiverno yönetimi açar.",
+      "create": "Yeni hesap",
+      "empty": "Henüz hesap yok.",
+      "name": "Ad",
+      "kind": "Tür",
+      "status": "Durum",
+      "owners": "Sahip",
+      "members": "Üye",
+      "created": "Oluşturulma"
+    },
+    "status": {
+      "ACTIVE": "Aktif",
+      "SUSPENDED": "Askıda"
+    },
+    "create": {
+      "title": "Yeni organizasyon veya acente",
+      "subtitle": "Hesabı ve ilk kullanıcısını (sahip) oluşturun. Kullanıcıya şifre belirleme bağlantısı verilir.",
+      "owner": "İlk kullanıcı (sahip)",
+      "ownerName": "Ad soyad",
+      "ownerEmail": "E-posta",
+      "submit": "Hesabı oluştur",
+      "cancel": "Vazgeç",
+      "done": "{name} oluşturuldu.",
+      "existingOwner": "{email} zaten şifresini belirlemiş; mevcut şifresiyle giriş yapabilir.",
+      "open": "Hesaba git",
+      "another": "Yeni hesap daha oluştur"
+    },
+    "detail": {
+      "back": "Organizasyonlar",
+      "profile": "Bilgiler",
+      "legalName": "Ticari unvan",
+      "taxNumber": "Vergi numarası",
+      "contactEmail": "İletişim e-postası",
+      "contactPhone": "İletişim telefonu",
+      "members": "Üyeler",
+      "suspend": "Askıya al",
+      "reactivate": "Yeniden etkinleştir",
+      "suspendConfirm": "Askıya alınan hesabın kullanıcıları hiçbir işlem yapamaz. Devam edilsin mi?",
+      "suspended": "Hesap askıya alındı.",
+      "reactivated": "Hesap yeniden etkinleştirildi.",
+      "passwordPending": "Şifre belirlenmedi",
+      "newLink": "Yeni bağlantı"
+    },
+    "errors": {
+      "PASSWORD_ALREADY_SET": "Bu kullanıcı şifresini zaten belirlemiş.",
       "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
     }
   }

@@ -51,6 +51,8 @@ Configuration via environment variables documented in `.env.example` (Sprint 1):
 ## 4. Database Operations
 
 - Migrations: dedicated `migrate` one-off container running `prisma migrate deploy` before the new `web`/`worker` start. Backup first.
+- First platform admin (ADR-0012, no public sign-up): `docker compose run --rm web node create-platform-admin.mjs --email … --name …`
+  prints a one-time set-password link (7 days). Locally: `pnpm admin:create --email … --name …`.
 - Backups: nightly `pg_dump` (custom format) + WAL archiving considered later; encrypted and copied off-site; 7 daily / 4 weekly / 6 monthly retention [PROPOSED].
 - Restore procedure documented and **tested quarterly** (restore into a scratch container and run smoke queries).
 - Never run destructive commands on production without explicit owner approval.

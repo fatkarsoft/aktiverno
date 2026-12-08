@@ -1,25 +1,26 @@
 import { z } from 'zod';
-import { serverEnv } from '@/config/env';
 import { Prisma } from '@/generated/prisma/client';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
-import { invitationEmail } from '@/infrastructure/email/auth-emails';
-import { mailer } from '@/infrastructure/email/mailer';
-import { logger } from '@/infrastructure/logging/logger';
-import { enqueueEvent } from '@/infrastructure/outbox/outbox';
 import { recordAudit } from '@/modules/audit';
-import type { AuthenticatedContext } from '@/modules/identity';
+import {
+  findOrCreateUser,
+  hasPassword,
+  issueSetPasswordLink,
+  usersWithoutPassword,
+  type AuthenticatedContext,
+  type SetPasswordLink,
+} from '@/modules/identity';
 import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
-import { checkRoleChange, normalizeEmail, type MembershipViolation } from '../domain/membership-rules';
-import { ROLES, effectivePermissions, isRole, parseRoles, type Permission, type Role } from '../domain/permissions';
+import { checkRoleChange, type MembershipViolation } from '../domain/membership-rules';
+import { ROLES, effectivePermissions, parseRoles, type Permission, type Role } from '../domain/permissions';
 import { authorize, type OrganizationContext } from './organization-context';
-import { setActiveOrganization } from './manage-organization';
+import type { AddMemberInput } from './organization-input';
 
-/** Members and invitations of the active organization (FR-ORG-04/05, SPR-003-T007). */
-export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-export const MEMBER_INVITED = 'MemberInvited';
-
-export const inviteMemberSchema = z.object({ email: z.email().max(254), role: z.enum(ROLES) }).strict();
+/**
+ * Members of the active organization (FR-ORG-04/05). Since ADR-0012 there is no public sign-up and no email invitation:
+ * an owner or manager adds a person directly and hands over a set-password link (emailed in a later sprint).
+ */
 export const updateMemberSchema = z.object({ role: z.enum(ROLES) }).strict();
 
 const violationError = (violation: MembershipViolation) =>
@@ -96,6 +97,8 @@ export type MemberView = {
   role: Role | null;
   joinedAt: string;
   isYou: boolean;
+  /** False until the person opens their set-password link. */
+  passwordSet: boolean;
 };
 
 export async function listMembers(ctx: AuthenticatedContext): Promise<MemberView[]> {
@@ -105,6 +108,7 @@ export async function listMembers(ctx: AuthenticatedContext): Promise<MemberView
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     select: { id: true, role: true, createdAt: true, user: { select: { id: true, name: true, email: true } } },
   });
+  const withoutPassword = await usersWithoutPassword(rows.map((row) => row.user.id));
   return rows.map((row) => ({
     memberId: row.id,
     userId: row.user.id,
@@ -113,6 +117,7 @@ export async function listMembers(ctx: AuthenticatedContext): Promise<MemberView
     role: primaryRole(row.role),
     joinedAt: row.createdAt.toISOString(),
     isYou: row.user.id === ctx.user.id,
+    passwordSet: !withoutPassword.has(row.user.id),
   }));
 }
 
@@ -178,42 +183,28 @@ export async function removeMember(ctx: AuthenticatedContext, memberId: string) 
   });
 }
 
-export type InvitationView = {
-  invitationId: string;
-  email: string;
-  role: Role | null;
-  expiresAt: string;
-  invitedBy: string;
-};
-
-const pendingWhere = (now = new Date()) => ({ status: 'pending', expiresAt: { gt: now } });
-
-export async function listInvitations(ctx: AuthenticatedContext): Promise<InvitationView[]> {
-  const orgCtx = await authorize(ctx, 'member:invite');
-  const rows = await db().invitation.findMany({
-    where: { organizationId: orgCtx.organization.organizationId, ...pendingWhere() },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    select: { id: true, email: true, role: true, expiresAt: true, inviter: { select: { name: true } } },
-  });
-  return rows.map((row) => ({
-    invitationId: row.id,
-    email: row.email,
-    role: row.role && isRole(row.role) ? row.role : null,
-    expiresAt: row.expiresAt.toISOString(),
-    invitedBy: row.inviter.name,
-  }));
+/** One organization per user for now (ADR-0012); the data model itself allows several. */
+export async function assertWithoutOrganization(tx: TransactionClient, userId: string): Promise<void> {
+  const membership = await tx.member.findFirst({ where: { userId }, select: { id: true } });
+  if (membership) {
+    throw new AppError('CONFLICT', 'This person already belongs to an organization.', {
+      extensions: { reason: 'USER_HAS_ORGANIZATION' },
+    });
+  }
 }
 
-/** FR-ORG-04: invite by email with a role. Re-inviting the same address replaces the pending invitation. */
-export async function inviteMember(ctx: AuthenticatedContext, input: z.infer<typeof inviteMemberSchema>) {
+/**
+ * Add a person to the active organization (`member:invite`). Creates the user account when the address is new; an
+ * existing user without an organization is attached. Returns a set-password link while the person has no password.
+ */
+export async function addMember(
+  ctx: AuthenticatedContext,
+  input: AddMemberInput,
+): Promise<{ member: MemberView; setPasswordLink: SetPasswordLink | null }> {
   const orgCtx = await authorize(ctx, 'member:invite');
   const organizationId = orgCtx.organization.organizationId;
-  const email = normalizeEmail(input.email);
-  return inTransaction(async (tx) => {
-    // Serialize invitations per organization + address (replacement below) and re-check the inviter under lock.
-    await tx.$executeRaw(
-      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`invitation:${organizationId}:${email}`}))`,
-    );
+  const member = await inTransaction(async (tx) => {
+    await lockMembers(tx, organizationId);
     const actorRoles = await revalidateActor(tx, orgCtx, 'member:invite');
     const violation = checkRoleChange({
       actorRoles,
@@ -222,172 +213,62 @@ export async function inviteMember(ctx: AuthenticatedContext, input: z.infer<typ
       ownerCount: 1,
     });
     if (violation) throw violationError(violation);
-    const existing = await tx.member.findFirst({ where: { organizationId, user: { email } }, select: { id: true } });
-    if (existing)
-      throw new AppError('CONFLICT', 'This person is already a member.', { extensions: { reason: 'ALREADY_MEMBER' } });
-    await tx.invitation.updateMany({
-      where: { organizationId, email, status: 'pending' },
-      data: { status: 'canceled' },
+    const user = await findOrCreateUser(tx, input);
+    if (!user.created) {
+      const here = await tx.member.findFirst({ where: { organizationId, userId: user.userId }, select: { id: true } });
+      if (here) {
+        throw new AppError('CONFLICT', 'This person is already a member.', {
+          extensions: { reason: 'ALREADY_MEMBER' },
+        });
+      }
+      await assertWithoutOrganization(tx, user.userId);
+    }
+    const memberId = uuidv7();
+    const row = await tx.member.create({
+      data: { id: memberId, organizationId, userId: user.userId, role: input.role },
+      select: { createdAt: true, user: { select: { name: true, email: true } } },
     });
-    const invitationId = uuidv7();
-    const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
-    await tx.invitation.create({
-      data: { id: invitationId, organizationId, email, role: input.role, expiresAt, inviterId: ctx.user.id },
-    });
-    await audit(tx, orgCtx, 'member.invited', { type: 'invitation', id: invitationId }, { email, role: input.role });
-    await enqueueEvent(tx, {
-      type: MEMBER_INVITED,
-      organizationId,
-      aggregate: { type: 'invitation', id: invitationId },
-      payload: { invitationId },
-    });
-    return { invitationId, email, role: input.role, expiresAt: expiresAt.toISOString() };
+    await audit(
+      tx,
+      orgCtx,
+      'member.added',
+      { type: 'member', id: memberId },
+      { userId: user.userId, role: input.role, newAccount: user.created },
+    );
+    return {
+      memberId,
+      userId: user.userId,
+      name: row.user.name,
+      email: row.user.email,
+      role: input.role,
+      joinedAt: row.createdAt.toISOString(),
+      isYou: false,
+      passwordSet: false,
+    } satisfies MemberView;
   });
+  const passwordSet = await hasPassword(member.userId);
+  return {
+    member: { ...member, passwordSet },
+    setPasswordLink: passwordSet ? null : await issueSetPasswordLink(member.userId),
+  };
 }
 
-export async function cancelInvitation(ctx: AuthenticatedContext, invitationId: string) {
+/** A new set-password link for a member who has not chosen a password yet (`member:invite`). */
+export async function issueMemberSetPasswordLink(
+  ctx: AuthenticatedContext,
+  memberId: string,
+): Promise<SetPasswordLink> {
   const orgCtx = await authorize(ctx, 'member:invite');
-  await inTransaction(async (tx) => {
-    await revalidateActor(tx, orgCtx, 'member:invite');
-    const updated = await tx.invitation.updateMany({
-      where: { id: invitationId, organizationId: orgCtx.organization.organizationId, status: 'pending' },
-      data: { status: 'canceled' },
-    });
-    if (updated.count === 0) throw new AppError('NOT_FOUND', 'Invitation not found.');
-    await audit(tx, orgCtx, 'member.invitation_canceled', { type: 'invitation', id: invitationId });
+  const member = await db().member.findFirst({
+    where: { id: memberId, organizationId: orgCtx.organization.organizationId },
+    select: { userId: true, role: true },
   });
-}
-
-/* ---------- Invitee side: the signed-in user whose email matches the invitation ---------- */
-
-export type ReceivedInvitation = {
-  invitationId: string;
-  organizationName: string;
-  inviterName: string;
-  role: Role | null;
-  expiresAt: string;
-};
-
-async function findReceived(ctx: AuthenticatedContext, where: Prisma.InvitationWhereInput) {
-  const rows = await db().invitation.findMany({
-    where: { ...where, email: normalizeEmail(ctx.user.email), ...pendingWhere() },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    select: {
-      id: true,
-      role: true,
-      expiresAt: true,
-      organization: { select: { name: true } },
-      inviter: { select: { name: true } },
-    },
-  });
-  return rows.map((row): ReceivedInvitation => ({
-    invitationId: row.id,
-    organizationName: row.organization.name,
-    inviterName: row.inviter.name,
-    role: row.role && isRole(row.role) ? row.role : null,
-    expiresAt: row.expiresAt.toISOString(),
-  }));
-}
-
-/** Pending invitations addressed to the signed-in user's (verified) email. */
-export async function listMyInvitations(ctx: AuthenticatedContext): Promise<ReceivedInvitation[]> {
-  if (!ctx.user.emailVerified) return [];
-  return findReceived(ctx, {});
-}
-
-/** One invitation for the signed-in user; anything else (other address, expired, answered) is not found. */
-export async function getMyInvitation(ctx: AuthenticatedContext, invitationId: string): Promise<ReceivedInvitation> {
-  const [invitation] = ctx.user.emailVerified ? await findReceived(ctx, { id: invitationId }) : [];
-  if (!invitation) throw new AppError('NOT_FOUND', 'Invitation not found.');
-  return invitation;
-}
-
-export async function respondToInvitation(ctx: AuthenticatedContext, invitationId: string, accept: boolean) {
-  if (!ctx.user.emailVerified) throw new AppError('NOT_FOUND', 'Invitation not found.');
-  const organizationId = await inTransaction(async (tx) => {
-    await tx.$queryRaw(Prisma.sql`SELECT id FROM invitation WHERE id = ${invitationId} FOR UPDATE`);
-    const invitation = await tx.invitation.findFirst({
-      where: { id: invitationId, email: normalizeEmail(ctx.user.email), ...pendingWhere() },
-    });
-    if (!invitation) throw new AppError('NOT_FOUND', 'Invitation not found.');
-    const actor = { type: 'USER' as const, userId: ctx.user.id };
-    if (!accept) {
-      await tx.invitation.update({ where: { id: invitationId }, data: { status: 'rejected' } });
-      await recordAudit(tx, {
-        actor,
-        organizationId: invitation.organizationId,
-        action: 'member.invitation_declined',
-        target: { type: 'invitation', id: invitationId },
-        requestId: ctx.requestId,
-        ...clientInfo(ctx),
-      });
-      return null;
-    }
-    const profile = await tx.organizationProfile.findUnique({
-      where: { organizationId: invitation.organizationId },
-      select: { status: true },
-    });
-    if (profile?.status !== 'ACTIVE') throw new AppError('NOT_FOUND', 'Invitation not found.'); // suspended organizations take no new members
-    const role = invitation.role && isRole(invitation.role) ? invitation.role : 'reservationStaff';
-    const already = await tx.member.findFirst({
-      where: { organizationId: invitation.organizationId, userId: ctx.user.id },
-      select: { id: true },
-    });
-    const memberId = already?.id ?? uuidv7();
-    if (!already)
-      await tx.member.create({
-        data: { id: memberId, organizationId: invitation.organizationId, userId: ctx.user.id, role },
-      });
-    await tx.invitation.update({ where: { id: invitationId }, data: { status: 'accepted' } });
-    await recordAudit(tx, {
-      actor,
-      organizationId: invitation.organizationId,
-      action: 'member.joined',
-      target: { type: 'member', id: memberId },
-      changes: { invitationId, role },
-      requestId: ctx.requestId,
-      ...clientInfo(ctx),
-    });
-    return invitation.organizationId;
-  });
-  if (organizationId) {
-    try {
-      await setActiveOrganization(ctx, organizationId);
-    } catch (error) {
-      logger.warn(
-        { event: 'organization.activate_failed', requestId: ctx.requestId, err: error },
-        'could not activate joined organization',
-      );
-    }
+  if (!member) throw new AppError('NOT_FOUND', 'Member not found.');
+  // Managers cannot hand out access to an owner account.
+  if (primaryRole(member.role) === 'owner' && !orgCtx.organization.roles.includes('owner')) {
+    throw violationError('OWNER_ROLE_RESERVED');
   }
-  return { organizationId };
-}
-
-/* ---------- Outbox handler (worker) ---------- */
-
-const ROLE_LABELS: Record<Role, string> = {
-  owner: 'Sahip',
-  manager: 'Yönetici',
-  reservationStaff: 'Rezervasyon personeli',
-  salesStaff: 'Satış personeli',
-  operationsStaff: 'Operasyon personeli',
-};
-
-/** Sends the invitation email for a `MemberInvited` event; skipped when the invitation is no longer pending. */
-export async function sendInvitationEmail(invitationId: string): Promise<void> {
-  const invitation = await db().invitation.findFirst({
-    where: { id: invitationId, ...pendingWhere() },
-    include: { organization: { include: { profile: true } }, inviter: { select: { name: true } } },
-  });
-  if (!invitation) return;
-  const role = invitation.role && isRole(invitation.role) ? invitation.role : 'reservationStaff';
-  const url = new URL(`/invitations/${invitation.id}`, serverEnv().BETTER_AUTH_URL).toString();
-  await mailer().send(
-    invitationEmail(invitation.email, {
-      inviterName: invitation.inviter.name,
-      organizationName: invitation.organization.name,
-      roleLabel: ROLE_LABELS[role],
-      url,
-    }),
-  );
+  const link = await issueSetPasswordLink(member.userId);
+  await inTransaction((tx) => audit(tx, orgCtx, 'member.set_password_link_issued', { type: 'member', id: memberId }));
+  return link;
 }
