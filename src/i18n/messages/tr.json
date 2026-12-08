@@ -477,8 +477,7 @@
         "CLOSED": "Satışa kapalı",
         "CANCELLED": "İptal"
       },
-      "capacity": "{booked} / {cap} kişi",
-      "capacityByResources": "Kapasite kaynaklara göre",
+      "capacity": "{booked}/{cap} kişi dolu",
       "manual": "Tek seferlik",
       "close": "Satışa kapat",
       "reopen": "Yeniden aç",
@@ -504,6 +503,34 @@
         "validation": "Lütfen alanları kontrol edin (tarih, gün ve saatler).",
         "forbidden": "Bu işlem için yetkiniz yok.",
         "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+      },
+      "remainingPeople": "{count} kişilik yer kaldı",
+      "remainingUnits": "{count} adet kaldı",
+      "unlimited": "Sınırsız (kaynak tanımlı değil)",
+      "notActive": "Aktivite satışta değil; seanslar hazırlanabilir ama satılamaz. Aktivite sayfasından satışa açın."
+    },
+    "availability": {
+      "title": "Uygunluk kontrolü",
+      "hint": "Bir gün ve saat aralığı seçin; o aralıkta kaç tane kiralanabileceğini görün (bakımdakiler, hazırlık ve ara süreler dahil).",
+      "date": "Tarih",
+      "start": "Başlangıç",
+      "end": "Bitiş",
+      "check": "Kontrol et",
+      "freeUnits": "Bu aralıkta {count} adet kiralanabilir.",
+      "freePeople": "Bu aralıkta {count} kişilik yer var.",
+      "unlimited": "Kaynak sınırı yok.",
+      "full": "Bu aralıkta boş yok.",
+      "notBookable": "Bu aralık satılamaz.",
+      "error": "Kontrol yapılamadı. Lütfen alanları kontrol edin.",
+      "reasons": {
+        "NOT_ACTIVE": "Aktivite satışta değil.",
+        "CUTOFF_PASSED": "Satış kapanış süresi geçmiş veya geçmiş bir saat.",
+        "BEYOND_HORIZON": "En fazla 3 ay sonrası için satış yapılabilir.",
+        "RENTAL_RULES_MISSING": "Kiralama kuralları eksik.",
+        "DURATION_TOO_SHORT": "Süre, en kısa kiralama süresinden az.",
+        "DURATION_TOO_LONG": "Süre, en uzun kiralama süresinden fazla.",
+        "OUTSIDE_OPENING_HOURS": "Çalışma saatleri dışında.",
+        "START_NOT_ON_STEP": "Başlangıç saati, başlangıç adımına uymuyor."
       }
     }
   },

@@ -140,47 +140,80 @@ async function lockSessionActivity(tx: TransactionClient, organizationId: string
 }
 
 /**
- * Bring one schedule's future sessions in line with its rule up to the horizon: create the missing ones and remove
- * future OPEN sessions without bookings that the rule no longer produces. Closed or cancelled sessions and sessions with
- * bookings are left alone (an operator decision or a customer depends on them). Runs inside the activity lock.
+ * Bring an activity's future plan-generated sessions in line with all its plans up to the horizon. Several plans may
+ * produce the same start; one session serves them all (unique per activity and start), owned by one of them.
+ * - A session whose owning plan still produces it is kept as is (identity, cap and status preserved).
+ * - A session still produced by another plan is handed over to that plan.
+ * - A future OPEN session without bookings that no plan produces any more is removed. Closed, cancelled or booked
+ *   sessions stay (an operator decision or a customer depends on them); stand-alone sessions are never touched.
+ * - Missing starts are created. Runs inside the activity lock.
  */
-async function syncSchedule(
+async function syncActivity(
   tx: TransactionClient,
   organizationId: string,
   activityId: string,
   durationMinutes: number,
-  schedule: { id: string; rule: ScheduleRule } | { id: string; rule: null },
+  plans: { id: string; rule: ScheduleRule }[],
 ) {
   const now = new Date();
-  const desired = new Map<number, Date>();
-  if (schedule.rule) {
-    for (const wall of occurrences(schedule.rule, today(), addDays(today(), SESSION_HORIZON_DAYS))) {
+  const from = today();
+  const to = addDays(from, SESSION_HORIZON_DAYS);
+  const producedBy = new Map<string, Set<number>>();
+  const desired = new Map<number, { startsAt: Date; planId: string }>();
+  for (const plan of plans) {
+    const starts = new Set<number>();
+    for (const wall of occurrences(plan.rule, from, to)) {
       const startsAt = wallTimeToUtc(wall, TIME_ZONE);
-      if (startsAt && startsAt > now) desired.set(startsAt.getTime(), startsAt);
+      if (!startsAt || startsAt <= now) continue;
+      starts.add(startsAt.getTime());
+      if (!desired.has(startsAt.getTime())) desired.set(startsAt.getTime(), { startsAt, planId: plan.id });
     }
+    producedBy.set(plan.id, starts);
   }
   const existing = await tx.activitySession.findMany({
-    where: { scheduleId: schedule.id, startsAt: { gt: now } },
-    select: { id: true, startsAt: true, status: true, bookedSeats: true },
+    where: { organizationId, activityId, startsAt: { gt: now } },
+    select: { id: true, startsAt: true, status: true, bookedSeats: true, scheduleId: true },
   });
-  const stale = existing.filter(
-    (s) => !desired.has(s.startsAt.getTime()) && s.status === 'OPEN' && s.bookedSeats === 0,
-  );
-  if (stale.length > 0) await tx.activitySession.deleteMany({ where: { id: { in: stale.map((s) => s.id) } } });
+  const stale: string[] = [];
+  let reassigned = 0;
+  for (const session of existing) {
+    if (session.scheduleId === null) continue;
+    const time = session.startsAt.getTime();
+    if (producedBy.get(session.scheduleId)?.has(time)) continue;
+    const owner = desired.get(time);
+    if (owner) {
+      await tx.activitySession.update({ where: { id: session.id }, data: { scheduleId: owner.planId } });
+      reassigned++;
+    } else if (session.status === 'OPEN' && session.bookedSeats === 0) {
+      stale.push(session.id);
+    }
+  }
+  if (stale.length > 0) await tx.activitySession.deleteMany({ where: { id: { in: stale } } });
+  const taken = new Set(existing.map((s) => s.startsAt.getTime()));
   const result = await tx.activitySession.createMany({
-    data: [...desired.values()].map((startsAt) => ({
-      id: uuidv7(),
-      organizationId,
-      activityId,
-      scheduleId: schedule.id,
-      startsAt,
-      endsAt: new Date(startsAt.getTime() + durationMinutes * 60_000),
-    })),
-    // A session at the same start already exists (manual, or from another schedule): keep it.
+    data: [...desired.values()]
+      .filter((d) => !taken.has(d.startsAt.getTime()))
+      .map(({ startsAt, planId }) => ({
+        id: uuidv7(),
+        organizationId,
+        activityId,
+        scheduleId: planId,
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + durationMinutes * 60_000),
+      })),
     skipDuplicates: true,
   });
-  return { created: result.count, removed: stale.length };
+  return { created: result.count, removed: stale.length, reassigned };
 }
+
+/** All plans of an activity (oldest first: the oldest producing plan owns a shared session). */
+const plansOf = async (tx: TransactionClient, organizationId: string, activityId: string, except?: string) =>
+  (
+    await tx.schedule.findMany({
+      where: { organizationId, activityId, ...(except ? { id: { not: except } } : {}) },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    })
+  ).map((row) => ({ id: row.id, rule: ruleOf(row) }));
 
 const ruleOf = (row: { validFrom: Date; validTo: Date | null; weekdays: number[]; startTimes: string[] }) => ({
   validFrom: fromDate(row.validFrom),
@@ -218,7 +251,13 @@ export async function createSchedule(ctx: AuthenticatedContext, activityId: stri
         startTimes: rule.startTimes,
       },
     });
-    const sync = await syncSchedule(tx, organizationId, activityId, activity.durationMinutes, { id: row.id, rule });
+    const sync = await syncActivity(
+      tx,
+      organizationId,
+      activityId,
+      activity.durationMinutes,
+      await plansOf(tx, organizationId, activityId),
+    );
     await audit(tx, orgCtx, 'schedule.created', { type: 'schedule', id: row.id }, { activityId, ...rule, ...sync });
     return { schedule: scheduleView(row), ...sync };
   });
@@ -247,10 +286,13 @@ export async function updateSchedule(ctx: AuthenticatedContext, scheduleId: stri
         startTimes: rule.startTimes,
       },
     });
-    const sync = await syncSchedule(tx, organizationId, found.activityId, activity.durationMinutes, {
-      id: scheduleId,
-      rule,
-    });
+    const sync = await syncActivity(
+      tx,
+      organizationId,
+      found.activityId,
+      activity.durationMinutes,
+      await plansOf(tx, organizationId, found.activityId),
+    );
     await audit(
       tx,
       orgCtx,
@@ -275,10 +317,14 @@ export async function deleteSchedule(ctx: AuthenticatedContext, scheduleId: stri
     const activity = await lockActivity(tx, organizationId, found.activityId);
     const before = await tx.schedule.findFirst({ where: { id: scheduleId, organizationId } });
     if (!before) throw new AppError('NOT_FOUND', 'Schedule not found.');
-    const sync = await syncSchedule(tx, organizationId, found.activityId, activity.durationMinutes ?? 60, {
-      id: scheduleId,
-      rule: null,
-    });
+    // Reconcile against the remaining plans before the row goes (its sessions are then still recognizable).
+    const sync = await syncActivity(
+      tx,
+      organizationId,
+      found.activityId,
+      activity.durationMinutes ?? 60,
+      await plansOf(tx, organizationId, found.activityId, scheduleId),
+    );
     await tx.schedule.delete({ where: { id: scheduleId } });
     await audit(tx, orgCtx, 'schedule.deleted', { type: 'schedule', id: scheduleId }, { ...ruleOf(before), ...sync });
     return { removed: sync.removed };
@@ -482,17 +528,14 @@ export async function rollSessionsForward(): Promise<{ activities: number; creat
       created += await inTransaction(async (tx) => {
         const activity = await lockActivity(tx, organizationId, activityId);
         if (activity.status === 'ARCHIVED' || activity.bookingMode !== 'SESSION' || !activity.durationMinutes) return 0;
-        const schedules = await tx.schedule.findMany({ where: { organizationId, activityId } });
-        let count = 0;
-        for (const schedule of schedules) {
-          count += (
-            await syncSchedule(tx, organizationId, activityId, activity.durationMinutes, {
-              id: schedule.id,
-              rule: ruleOf(schedule),
-            })
-          ).created;
-        }
-        return count;
+        const sync = await syncActivity(
+          tx,
+          organizationId,
+          activityId,
+          activity.durationMinutes,
+          await plansOf(tx, organizationId, activityId),
+        );
+        return sync.created;
       });
     } catch (error) {
       logger.error({ event: 'sessions.roll_failed', activityId, err: error }, 'session roll-forward failed');

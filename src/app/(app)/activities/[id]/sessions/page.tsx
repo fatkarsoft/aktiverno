@@ -5,7 +5,14 @@ import { ProviderOnlyNotice } from '@/features/organizations/provider-only-notic
 import { requireWorkspace } from '@/features/organizations/workspace';
 import { SessionsManager } from '@/features/sessions/sessions-manager';
 import { getActivity } from '@/modules/catalog';
-import { addDays, isDate, listSchedules, listSessions, SESSION_HORIZON_DAYS } from '@/modules/reservations';
+import {
+  addDays,
+  isDate,
+  listSchedules,
+  listSessions,
+  SESSION_HORIZON_DAYS,
+  sessionAvailability,
+} from '@/modules/reservations';
 import { isAppError } from '@/shared/errors';
 import { isUuid } from '@/shared/ids';
 import { TIME_ZONE } from '@/shared/locale';
@@ -38,13 +45,24 @@ export default async function ActivitySessionsPage({
   const today = utcToWallTime(new Date(), TIME_ZONE).slice(0, 10);
   const from = typeof query.from === 'string' && isDate(query.from) ? query.from : today;
   const to = addDays(from, WEEK - 1);
-  const [schedules, sessions] = await Promise.all([listSchedules(active, id), listSessions(active, id, { from, to })]);
+  const [schedules, sessions, availability] = await Promise.all([
+    listSchedules(active, id),
+    listSessions(active, id, { from, to }),
+    sessionAvailability(active, id, { from, to }),
+  ]);
   return (
     <div className="max-w-5xl">
       <SessionsManager
         key={`${active.organization.organizationId}:${id}:${from}`}
         organizationId={active.organization.organizationId}
-        activity={{ id: activity.id, name: activity.name, durationMinutes: activity.durationMinutes }}
+        activity={{
+          id: activity.id,
+          name: activity.name,
+          durationMinutes: activity.durationMinutes,
+          bookingUnit: activity.bookingUnit,
+          status: activity.status,
+        }}
+        availability={availability}
         schedules={schedules}
         sessions={sessions}
         week={{ from, to, today, horizonEnd: addDays(today, SESSION_HORIZON_DAYS) }}

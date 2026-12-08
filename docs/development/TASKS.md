@@ -141,6 +141,6 @@ Owner decisions (2026-12-08): booking horizon 3 months; several dated session pl
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| SPR-005-T001 | Session plans (schedules) and sessions: generation for 90 days, hourly roll-forward in the worker, stand-alone sessions, close/reopen/cancel, cap; duration changes move future sessions; sessions page | IN_REVIEW | `sessions.int.test.ts` ✓ (7 incl. concurrency, tenant isolation); `schedule.test.ts` ✓; browser run ✓ |
-| SPR-005-T002 | Availability: remaining capacity per session; free resources for a rental time range (pools − unavailability, preparation/buffer) | TODO | – |
+| SPR-005-T001 | Session plans (schedules) and sessions: generation for 90 days, hourly roll-forward in the worker, stand-alone sessions, close/reopen/cancel, cap; duration changes move future sessions; sessions page | DONE (PR #14) | `sessions.int.test.ts` ✓ (7 incl. concurrency, tenant isolation); `schedule.test.ts` ✓; browser run ✓ |
+| SPR-005-T002 | Availability: remaining people/resources per session (cap, booked seats, pools − unavailability over the occupied range) and rental range checks (opening ranges, duration, step, cut-off, horizon); rental check on the activity page, remaining places on the sessions page. PR #14 P2s: plans reconciled together (shared sessions kept), OpenAPI query parameters | IN_REVIEW | `availability.test.ts` ✓; `availability.int.test.ts` ✓ (3); `sessions.int.test.ts` ✓ (8); browser run ✓ |
 | SPR-005-T003 | Base prices: per participant category or per resource, default + dated prices, TRY minor units; screens | TODO | – |

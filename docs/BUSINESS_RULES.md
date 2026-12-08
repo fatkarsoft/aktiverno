@@ -67,6 +67,17 @@ Rules:
   cancelled here (bulk-cancel flow, BR-BKG-11). A session cap below the booked seats is rejected (BR-CAP-06).
 - BR-SCH-04 A new activity duration moves the end of future sessions without bookings; sessions with bookings keep their times.
 
+### Availability (S5)
+
+- BR-AVL-01 Free units of a pool for a range = quantity − (unavailable + allocated) at the busiest instant of the **occupied** range
+  (start − preparation … end + buffer). Archived pools count as 0.
+- BR-AVL-02 Sellable amount: activities booked by people → min over PER_PARTICIPANT (free ÷ quantity) and PER_GROUP
+  (free ÷ quantity × group size); by resource count → PER_UNIT (free ÷ quantity); an unmet PER_BOOKING requirement makes it 0.
+  Sessions additionally respect their cap minus booked seats.
+- BR-AVL-03 A session is bookable when the activity is ACTIVE, the session OPEN, its start after the booking cut-off and
+  something remains. A rental range must also fit one opening range of that day, the minimum/maximum duration and the start step,
+  and lie within the 90-day horizon.
+
 ## 5. Booking State Machine
 
 ```mermaid

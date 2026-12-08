@@ -43,3 +43,10 @@ export {
 } from '../application/sessions';
 export type { ScheduleView, SessionView } from '../application/sessions';
 export { addDays, isDate, SESSION_HORIZON_DAYS } from '../domain/schedule';
+export {
+  availabilityRangeSchema,
+  rentalAvailability,
+  rentalQuerySchema,
+  sessionAvailability,
+} from '../application/availability';
+export type { RentalAvailability, SessionAvailability } from '../application/availability';

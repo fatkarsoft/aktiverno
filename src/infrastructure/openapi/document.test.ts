@@ -29,6 +29,8 @@ describe('OpenAPI document', () => {
       '/api/v1/schedules/{id}',
       '/api/v1/activities/{id}/sessions',
       '/api/v1/sessions/{id}',
+      '/api/v1/activities/{id}/availability/sessions',
+      '/api/v1/activities/{id}/availability/rental',
       '/api/v1/openapi.json',
     ]);
   });

@@ -6,7 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { FormAlert } from '@/features/auth/auth-card';
 import { apiRequest } from '@/features/organizations/api-client';
 import { useApiAction } from '@/features/shared/use-api-action';
-import type { ScheduleView, SessionView } from '@/modules/reservations/contracts/views';
+import type { ScheduleView, SessionAvailability, SessionView } from '@/modules/reservations/contracts/views';
 import { Badge } from '@/ui/components/base/badges/badges';
 import { Button } from '@/ui/components/base/buttons/button';
 import { Checkbox } from '@/ui/components/base/checkbox/checkbox';
@@ -39,13 +39,21 @@ type Week = { from: string; to: string; today: string; horizonEnd: string };
 export function SessionsManager({
   organizationId,
   activity,
+  availability,
   schedules,
   sessions,
   week,
   canManage,
 }: {
   organizationId: string;
-  activity: { id: string; name: string; durationMinutes: number | null };
+  activity: {
+    id: string;
+    name: string;
+    durationMinutes: number | null;
+    bookingUnit: 'PARTICIPANT' | 'RESOURCE';
+    status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+  };
+  availability: SessionAvailability[];
   schedules: ScheduleView[];
   sessions: SessionView[];
   week: Week;
@@ -73,7 +81,16 @@ export function SessionsManager({
         </div>
       </div>
       <Schedules activityId={activity.id} schedules={schedules} headers={headers} canManage={canManage} week={week} />
-      <WeekSessions activityId={activity.id} sessions={sessions} headers={headers} canManage={canManage} week={week} />
+      {activity.status !== 'ACTIVE' && <FormAlert tone="info">{t('notActive')}</FormAlert>}
+      <WeekSessions
+        activityId={activity.id}
+        unit={activity.bookingUnit}
+        sessions={sessions}
+        availability={availability}
+        headers={headers}
+        canManage={canManage}
+        week={week}
+      />
     </div>
   );
 }
@@ -361,13 +378,17 @@ function ScheduleForm({
 
 function WeekSessions({
   activityId,
+  unit,
   sessions,
+  availability,
   headers,
   canManage,
   week,
 }: {
   activityId: string;
+  unit: 'PARTICIPANT' | 'RESOURCE';
   sessions: SessionView[];
+  availability: SessionAvailability[];
   headers: Record<string, string>;
   canManage: boolean;
   week: Week;
@@ -398,6 +419,19 @@ function WeekSessions({
   const statusColor = (status: SessionView['status']) =>
     status === 'OPEN' ? 'success' : status === 'CLOSED' ? 'warning' : 'error';
   const time = (iso: string) => format.dateTime(new Date(iso), { hour: '2-digit', minute: '2-digit' });
+  const remainingOf = new Map(availability.map((a) => [a.sessionId, a]));
+  const remainingText = (session: SessionView) => {
+    const a = remainingOf.get(session.id);
+    const left =
+      a?.remaining == null
+        ? t('unlimited')
+        : t(unit === 'PARTICIPANT' ? 'remainingPeople' : 'remainingUnits', { count: a.remaining });
+    const cap =
+      session.effectiveCap === null
+        ? ''
+        : ` · ${t('capacity', { booked: session.bookedSeats, cap: session.effectiveCap })}`;
+    return `${left}${cap}`;
+  };
 
   return (
     <Section title={t('week.title')} hint={t('week.hint')}>
@@ -448,11 +482,7 @@ function WeekSessions({
                           <Badge color={statusColor(session.status)} size="sm">
                             {t(`status.${session.status}`)}
                           </Badge>
-                          <span className="text-sm text-tertiary">
-                            {session.effectiveCap === null
-                              ? t('capacityByResources')
-                              : t('capacity', { booked: session.bookedSeats, cap: session.effectiveCap })}
-                          </span>
+                          <span className="text-sm text-tertiary">{remainingText(session)}</span>
                           {session.scheduleId === null && (
                             <Badge color="gray" size="sm">
                               {t('manual')}
