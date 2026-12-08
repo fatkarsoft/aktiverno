@@ -4,16 +4,16 @@
 Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 1
 
 ## Current Branch
-`feature/SPR-001-foundation`, based on `main` `4f0d279`. Committed in the agent's cloud sandbox; **not pushed yet** (owner requires approval before every push).
+`main` at `101d247` — PR #2 (Sprint 1) squash-merged 2026-12-08. This closing note is on `docs/SPR-001-close`.
 
 ## Last Completed Task
 SPR-001-T011 (Inkspect, merged in PR #1). Sprint 1 tasks T001–T010 implemented and verified as far as the sandbox allows → `IN_REVIEW`.
 
 ## Current Task
-Sprint 1 PR: push `feature/SPR-001-foundation`, open PR, let CI + Inkspect run, merge after owner approval.
+None in progress. Waiting for the owner's local Docker verification (SPR-001-T003, T008) and approval of Sprint 2.
 
 ## Task Status
-See TASKS.md Sprint 1 table (all `IN_REVIEW`).
+Sprint 1: all tasks T001–T011 DONE (T003/T008 verified by CI job `docker` in PR #3).
 
 ## Summary of Changes
 Next.js 16.5 + React 19.3 app skeleton (TypeScript 6.0 strict, pnpm 10.28), ESLint 10/Prettier/dependency-cruiser rules,
@@ -69,6 +69,9 @@ CI ✓; local Inkspect: changes requested; Inkspect Cloud: changes requested; Co
 - Readiness probes are bounded (3 s default); Redis probe settles on `end`/`close` + wall-clock deadline; pg pool `connectionTimeoutMillis` 5 s;
   test proves an unresponsive "PostgreSQL" yields `not_ready` quickly and leaves no open sockets.
 
+## Review Round 3 (PR #2, commit `fd9cb69`)
+CI ✓; local Inkspect and Inkspect Cloud: "No blocking issues found" (0 new, 0 continuing); Codex: no findings. Merged by owner approval.
+
 ## Review Round 2 (PR #2, commit `18e8570`)
 CI ✓, both Inkspect checks ✓ (success) with 5 new P2 comments; Codex no new findings. Fixed in the follow-up commit:
 - Readiness no longer uses the shared Prisma pool: `src/infrastructure/database/probe.ts` opens a dedicated pg connection whose socket is
@@ -79,11 +82,14 @@ CI ✓, both Inkspect checks ✓ (success) with 5 new P2 comments; Codex no new 
 - Logger redacts top-level `accessToken`, `refreshToken`, `apiKey` (tests for six keys at two levels).
 - UUIDv7 tests use an explicit clock and reset generator state (no real-date or order dependence).
 
+## Working Agreement (owner, 2026-12-08)
+- The owner does not run local setup steps; the agent does the development, creates local config and opens PRs (push + PR approved in general).
+- The agent created `C:\Github Projects\aktiverno\.env` from `.env.example` with a random local PostgreSQL password (git-ignored; value not recorded anywhere).
+- Docker verification (T003/T008) runs in CI job `docker` instead of on the owner's PC.
+
 ## Next Action
-1. Owner approves pushing the round-2 fix commit; reply on the five threads.
-2. Fix CI/Inkspect findings; owner merges.
-3. Owner pulls on Windows and verifies: `corepack enable`, copy `.env.example` → `.env` and set `POSTGRES_PASSWORD` + URLs, `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:migrate`, `pnpm dev`, `pnpm test:integration`, optionally `docker build .`.
-4. Start Sprint 2 (SPR-002-T001 Better Auth spike) after approval.
+1. Merge PR #3 (CI `verify` + `docker` green, both Inkspect reviews clean).
+3. Sprint 2 after approval: SPR-002-T001 Better Auth spike (validate ADR-0008), then T002–T008.
 
 ---
 

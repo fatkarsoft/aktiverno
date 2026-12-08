@@ -50,3 +50,49 @@ jobs:
         run: pnpm db:deploy
       - run: pnpm test:integration
       - run: pnpm build
+
+  # Verifies docker-compose.yml (SPR-001-T003) and the production image (SPR-001-T008) end to end:
+  # local infrastructure starts healthy, the image builds, runs as non-root against it, reports ready,
+  # becomes healthy and stops gracefully.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create .env from the template (per-run password)
+        run: |
+          pw="ci-${{ github.run_id }}-${{ github.run_attempt }}"
+          sed -e "s#^POSTGRES_PASSWORD=.*#POSTGRES_PASSWORD=$pw#" -e "s#<POSTGRES_PASSWORD>#$pw#g" .env.example > .env
+      - name: Start local infrastructure
+        run: docker compose up -d --wait
+      - name: Build production image
+        run: docker build -t aktiverno:ci .
+      - name: Image runs as a non-root user
+        run: test "$(docker inspect -f '{{.Config.User}}' aktiverno:ci)" = "app"
+      - name: Run image against the compose services
+        run: |
+          set -a; . ./.env; set +a
+          docker run -d --name app --network host -e DATABASE_URL -e REDIS_URL -e PORT=3000 aktiverno:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/api/health/live >/dev/null 2>&1 && break; sleep 2; done
+          curl -fsS http://127.0.0.1:3000/api/health/ready | tee ready.json; echo
+          grep -q '"status":"ready"' ready.json
+          grep -q '"database":"up"' ready.json
+          grep -q '"redis":"up"' ready.json
+      - name: Container becomes healthy and stops gracefully
+        run: |
+          for i in $(seq 1 40); do [ "$(docker inspect -f '{{.State.Health.Status}}' app)" = healthy ] && break; sleep 2; done
+          docker inspect -f '{{.State.Health.Status}}' app | grep -qx healthy
+          test "$(docker inspect -f '{{.State.Running}}' app)" = true
+          start=$(date +%s); docker stop -t 15 app; elapsed=$(( $(date +%s) - start ))
+          code=$(docker inspect -f '{{.State.ExitCode}}' app); oom=$(docker inspect -f '{{.State.OOMKilled}}' app)
+          echo "stopped in ${elapsed}s, exit code ${code}, OOMKilled ${oom}"
+          # Next.js runs its SIGTERM cleanup handler and then exits with 143 (128 + SIGTERM) by design
+          # (next/dist/server/lib/start-server.js). Any other code means a crash or a forced kill.
+          test "$elapsed" -lt 15
+          test "$code" = 143
+          test "$oom" = false
+      - name: Logs on failure
+        if: failure()
+        run: |
+          docker logs app || true
+          docker compose logs || true
