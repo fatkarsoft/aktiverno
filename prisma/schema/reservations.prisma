@@ -169,6 +169,15 @@ enum BookingStatus {
 
 /// A booking (UI: "randevu") of an activity: a session (SESSION mode) or a time range (RENTAL mode). Prices are a snapshot
 /// (BR-PRC-02). Owned by the provider organization; `agencyOrganizationId` is set for agency bookings (S7).
+enum BookingCancelSource {
+  PROVIDER_CANCELLED
+  PROVIDER_REJECTED
+  AGENCY_CANCELLED
+  HOLD_EXPIRED
+
+  @@map("booking_cancel_source")
+}
+
 model Booking {
   id                   String               @id @db.Uuid
   reference            String               @unique
@@ -195,6 +204,8 @@ model Booking {
   totalMinor           Int                  @map("total_minor")
   holdExpiresAt        DateTime?            @map("hold_expires_at") @db.Timestamptz(3)
   cancelReason         String?              @map("cancel_reason")
+  /// Who or what cancelled the booking (S7): provider cancel/reject, agency cancel, or hold expiry.
+  cancelSource         BookingCancelSource? @map("cancel_source")
   cancelledAt          DateTime?            @map("cancelled_at") @db.Timestamptz(3)
   createdByUserId      String               @map("created_by_user_id")
   idempotencyKey       String?              @map("idempotency_key")
@@ -210,6 +221,7 @@ model Booking {
   @@index([organizationId, status])
   @@index([sessionId])
   @@index([agencyOrganizationId, createdAt])
+  @@index([agencyOrganizationId, startsAt])
   @@map("booking")
 }
 

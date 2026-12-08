@@ -57,7 +57,9 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `GET /members`, `PATCH/DELETE /members/{id}` | Members (GET: any member; PATCH `{role}`; DELETE also = leave). Owner role only granted/changed by owners; last owner protected (409 `LAST_OWNER`) | O/P | `member:update` / `member:remove` |
 | `GET /members`, `POST /members` | Members (with `passwordSet`); add `{name, email, role}` → `{member, setPasswordLink}` (new addresses only: 409 `ALREADY_MEMBER` / `EMAIL_IN_USE`) | O/P | GET: any member; POST: `member:invite` |
 | `POST /members/{id}/set-password-link` | New set-password link while the member has no password (409 `PASSWORD_ALREADY_SET`) | O/P | `member:invite` |
-| `GET /providers` (planned) | Agency: browse all active providers and their activities (replaces partnerships, ADR-0012) | P | `activity:read` |
+| `GET /providers`, `GET /providers/{providerId}/activities[/{id}]` | Agency: all active providers; a provider's activities on sale with today's prices (S7; replaces partnerships, ADR-0012) | P | `availability:read` |
+| `GET /providers/{providerId}/activities/{id}/availability/sessions?from&to`, `…/availability/rental?start&end` | Agency availability: open times only; same counts as the provider sees, no booking details (S7) | P | `availability:read` |
+| `POST /providers/{providerId}/bookings`, `POST /providers/{providerId}/bookings/quote` | Agency booking request: `PENDING`, capacity held 24 h or until the cut-off; no manual total; optional `Idempotency-Key` (namespaced per agency); 404 if the provider is not active (S7) | P | `booking:create` |
 | `GET/POST /activity-types`, `GET/PATCH /activity-types/{id}` | Activity types | O | `activity:manage` |
 | `GET/POST /activities`, `GET/PATCH /activities/{id}`, `POST /activities/{id}:archive` | Activities incl. participant categories | O (P read via partnership) | `activity:*` |
 | `PUT /activities/{id}/resource-requirements` | Replace requirements (modes PER_PARTICIPANT/PER_BOOKING/PER_GROUP, or PER_UNIT for activities booked by resource count, ADR-0011) | O | `activity:manage` |
@@ -71,9 +73,10 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `GET /activities/{id}/availability/sessions?from&to`, `GET /activities/{id}/availability/rental?start&end` | Remaining people/resources per session; rental range check with reasons (`OUTSIDE_OPENING_HOURS`, `START_NOT_ON_STEP`, `DURATION_TOO_SHORT/LONG`, `CUTOFF_PASSED`, `BEYOND_HORIZON`, `NOT_ACTIVE`, `FULL`) (S5) | O (P in S7) | `activity:read` |
 | `GET/PUT /activities/{id}/prices` | Base price table in TRY minor units: `{categoryCode|null, validFrom|null, validTo|null, amountMinor}` rows (default + seasons); 422 row pointers (S5) | O | GET `activity:read`; PUT `pricing:manage` |
 | `GET /availability?activityId&from&to` | Remaining capacity per session | O/P | `availability:read` |
-| `GET /bookings?from&to[&status][&activityId]`, `GET /bookings/{id}` | List/detail of the provider's bookings (S6; agencies in S7) | O | `booking:read` |
+| `GET /bookings?from&to[&status][&activityId][&limit][&cursor]`, `GET /bookings/{id}` | List (`{ data, nextCursor }`, 50 per page, max 200) / detail: the provider's bookings incl. agency requests, or an agency's own bookings at any provider; others → 404 (S6/S7) | O/P | `booking:read` |
 | `POST /bookings`, `POST /bookings/quote` | Create a confirmed booking (provider staff; optional `Idempotency-Key`; manual `totalMinor` needs `booking:update`); quote without booking. 409 `CAPACITY_EXCEEDED`, `CUTOFF_PASSED`, `SESSION_NOT_BOOKABLE`, `CONFLICT` (`PRICE_MISSING`, `ACTIVITY_NOT_ACTIVE`) | O | `booking:create` |
-| `POST /bookings/{id}/cancel` | Cancel `{reason}`; releases seats and allocations (S6) | O | `booking:cancel` |
+| `POST /bookings/{id}/cancel` | Cancel `{reason}`; releases seats and allocations (S6). Agencies: own bookings, pending until the start, confirmed until the cancellation cut-off (409 `CANCELLATION_CUTOFF_PASSED`) (S7) | O/P | `booking:cancel` |
+| `POST /bookings/{id}/confirm`, `POST /bookings/{id}/reject` `{reason}` | Provider decides on a pending agency booking; 409 `NOT_PENDING`, `HOLD_EXPIRED` (S7) | O | `booking:update` / `booking:cancel` |
 | `PATCH /bookings/{id}` | Modify session/participants/guest data | O/P | `booking:update` |
 | `POST /bookings/{id}:confirm|cancel|complete|no-show` | State transitions | O (cancel: O/P) | per transition |
 | `PUT /bookings/{id}/unit-assignments` | Assign specific units | O | `resource:assign` |

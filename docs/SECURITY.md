@@ -59,8 +59,10 @@ Order of checks for every protected use case (implemented once in an `authorize(
 2. Active organization present and membership `ACTIVE`; organization not `SUSPENDED`.
 3. Required organization kind (`PROVIDER`/`AGENCY`, ADR-0012).
 4. Required permission (`resource:action`) from the member's role(s).
-5. Resource ownership: target belongs to the active organization **or** is visible through a relationship (partner's own booking).
-6. Active partnership for cross-organization actions (partner reading availability / booking).
+5. Resource ownership: target belongs to the active organization, **or** for an agency the booking was made by that agency
+   (`agency_organization_id`).
+6. Cross-organization actions (agency reading a provider's offers/availability or booking): the target provider must be `ACTIVE`
+   (share-locked inside the booking transaction); there are no partnerships (ADR-0012, owner decision 2026-12-09).
 
 - Never trust client-supplied organization IDs, roles or permissions.
 - Platform admin actions are separate endpoints (`/api/v1/admin/*`), require the user-level admin flag (others get 404) and are always
@@ -73,8 +75,8 @@ Order of checks for every protected use case (implemented once in an `authorize(
 | Risk | Mitigation |
 |---|---|
 | Missing `organization_id` filter in a query (IDOR) | Repository functions require `RequestContext`; Prisma extension asserts tenant filter in tests; tenant-isolation API test suite for every endpoint. |
-| Partner sees other partners' bookings or prices | Partner queries filter by `partner_organization_id = ctx.organizationId`; price lists resolved server-side; tests. |
-| Partner sees guest data of operator's direct bookings | Availability endpoints return counts only, never booking details. |
+| Agency sees other agencies' bookings | Agency queries filter by `agency_organization_id = ctx.organizationId`; other IDs → 404; tests (`agency-bookings.int.test.ts`). |
+| Agency sees guest data of the provider's direct bookings | Availability endpoints return counts only; agencies see only activities on sale and a reduced activity view (no internal times, resources or manual prices). |
 | Cache key collision across tenants | All tenant keys include `organizationId`; no shared caching of user-specific responses. |
 | Realtime channel leakage | Tenant events only on Pubb `private-org-{id}` channels (public `notifications` carries platform announcements only, published by platform admins); `/api/realtime/auth` signs only after verifying session + membership of that org; payloads carry IDs only (no guest data, prices or capacity); `PUBB_APP_SECRET` server-only. |
 | Third-party processing (Pubb, Inkspect model provider) | Pubb receives only IDs/event names; Inkspect sends source code (not customer data) to the configured model provider — confirm provider/region (TD-031). |

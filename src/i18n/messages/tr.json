@@ -94,7 +94,13 @@
       "title": "Hoş geldiniz, {name}",
       "subtitle": "{organization} çalışma alanınız.",
       "emptyTitle": "Kurulum devam ediyor",
-      "emptyBody": "Randevular ve raporlar sonraki adımlarda eklenecek."
+      "emptyBody": "Randevular ve raporlar sonraki adımlarda eklenecek.",
+      "pendingTitle": "{count, plural, =0 {Onay bekleyen talep yok} other {# onay bekleyen talep}}",
+      "pendingBody": "Acentelerden gelen randevu talepleri 24 saat içinde onaylanmazsa düşer.",
+      "pendingLink": "Talepleri gör",
+      "agencyTitle": "Randevu almaya başlayın",
+      "agencyBody": "Organizasyonları inceleyin, uygun saati seçin ve randevu talebi gönderin.",
+      "agencyLink": "Organizasyonlar"
     }
   },
   "org": {
@@ -609,7 +615,7 @@
   "bookings": {
     "nav": "Randevular",
     "title": "Randevular",
-    "subtitle": "Organizasyonunuzun randevuları, başlangıç saatine göre.",
+    "subtitle": "Organizasyonunuzun randevuları, başlangıç saatine göre. Acentelerden gelen talepleri buradan onaylayın.",
     "new": "Yeni randevu",
     "newSubtitle": "Telefonla ya da kapıdan gelen müşteri için randevu girin; doğrudan onaylanır.",
     "range": "{from} – {to}",
@@ -626,7 +632,9 @@
       "amount": "Kişi/adet",
       "total": "Tutar",
       "status": "Durum",
-      "reference": "Randevu no"
+      "reference": "Randevu no",
+      "source": "Acente",
+      "provider": "Organizasyon"
     },
     "status": {
       "PENDING": "Onay bekliyor",
@@ -681,7 +689,11 @@
         "validation": "Lütfen alanları kontrol edin (ad, telefon).",
         "forbidden": "Bu işlem için yetkiniz yok.",
         "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
-      }
+      },
+      "agencyReference": "Acente referans no (isteğe bağlı)",
+      "submitRequest": "Randevu talebi gönder",
+      "requestHint": "Talep organizasyonun onayına gider. Yer 24 saat (ya da satış kapanana kadar) sizin için ayrılır.",
+      "activityLabel": "Aktivite"
     },
     "detail": {
       "when": "Tarih ve saat",
@@ -696,7 +708,61 @@
       "cancel": "Randevuyu iptal et",
       "reason": "İptal nedeni",
       "reasonRequired": "İptal nedenini yazın.",
-      "cancelledBecause": "İptal edildi: {reason}"
-    }
+      "cancelledBecause": "İptal edildi: {reason}",
+      "provider": "Organizasyon",
+      "agency": "Acente",
+      "agencyReference": "Acente referans no",
+      "holdUntil": "Organizasyonun onayı bekleniyor. Yer {until} saatine kadar ayrıldı; bu saate kadar onaylanmazsa talep düşer.",
+      "providerHoldUntil": "Acente talebi. {until} saatine kadar onaylanmazsa talep düşer ve yer serbest kalır.",
+      "confirm": "Onayla",
+      "reject": "Reddet",
+      "rejectReason": "Ret nedeni (acente görecek)",
+      "reasonRequiredReject": "Ret nedenini yazın.",
+      "cancelSource": {
+        "PROVIDER_CANCELLED": "Organizasyon iptal etti",
+        "PROVIDER_REJECTED": "Organizasyon reddetti",
+        "AGENCY_CANCELLED": "Acente iptal etti",
+        "HOLD_EXPIRED": "Süresi içinde onaylanmadığı için düştü"
+      },
+      "errors": {
+        "HOLD_EXPIRED": "Onay süresi doldu; talep düşürüldü.",
+        "CANCELLATION_CUTOFF_PASSED": "İptal süresi geçti. İptal için organizasyonla iletişime geçin.",
+        "NOT_PENDING": "Bu randevu artık onay beklemiyor. Sayfayı yenileyin.",
+        "BOOKING_ENDED": "Randevu zaten sona ermiş."
+      }
+    },
+    "agencySubtitle": "Acentenizin aldığı randevular, başlangıç saatine göre.",
+    "agencyNew": "Randevu al",
+    "filters": {
+      "all": "Tümü",
+      "PENDING": "Onay bekleyen",
+      "CONFIRMED": "Onaylı",
+      "CANCELLED": "İptal"
+    },
+    "morePage": "Sonraki sayfa",
+    "firstPage": "İlk sayfa",
+    "direct": "Direkt"
+  },
+  "providers": {
+    "nav": "Organizasyonlar",
+    "title": "Organizasyonlar",
+    "subtitle": "Randevu alabileceğiniz organizasyonlar.",
+    "empty": "Henüz satışta organizasyon yok.",
+    "activities": "Aktiviteler",
+    "noActivities": "Bu organizasyonun satışta aktivitesi yok.",
+    "book": "Randevu al",
+    "today": "Bugünkü fiyat",
+    "perUnit": "adet başı",
+    "noPrice": "Fiyat girilmemiş",
+    "session": "Randevu saatleriyle",
+    "rental": "Saatlik kiralama",
+    "duration": "{minutes} dk",
+    "meetingPoint": "Buluşma noktası",
+    "cancellation": "İptal: başlangıçtan {hours, plural, =0 {} other {# saat }}{minutes, plural, =0 {} other {# dakika }}öncesine kadar",
+    "bookTitle": "Randevu talebi",
+    "bookSubtitle": "{provider} — talebiniz organizasyonun onayına gider.",
+    "back": "Organizasyonlar",
+    "contact": "İletişim",
+    "cancellationUntilStart": "İptal: başlangıca kadar"
   }
 }

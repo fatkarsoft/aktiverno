@@ -14,7 +14,7 @@ Testing, security and tenant isolation are part of every sprint, not only S13.
 | S5 | Scheduling, availability, base pricing | Schedules + exceptions, session materialization job, manual sessions, close/cancel session (no bookings yet), availability query; base price lists | S4 |
 | S6 | **Booking engine core** | Direct (operator) booking create with pool locking, idempotency, price snapshot, history, outbox events; **concurrency test suite**; booking list/detail | S5 |
 | S7 | Agency booking | Agency browses all providers → activity → people/vehicles → `PENDING` booking (capacity held); provider approves/rejects; agency workspace and booking history (ADR-0012, no partnerships) | S6 |
-| S8 | Booking lifecycle | Modify, cancel, pending/confirm + hold expiry job, complete/no-show, unit assignment (exclusion constraint), capacity-reduction conflicts; extended concurrency tests | S7 |
+| S8 | Booking lifecycle | Modify (staff and agency), complete/no-show (pending/confirm, hold expiry and agency cancel done in S7), unit assignment (exclusion constraint), capacity-reduction conflicts; extended concurrency tests | S7 |
 | S9 | Notifications & realtime refresh | Email provider adapter + templates (tr/en), outbox consumers, Pubb realtime adapter + `/api/realtime/auth` + client refetch (ADR-0010), polling fallback | S8 |
 | S10 | Dashboards & calendar | Operator dashboard, partner dashboard, booking calendar (TD-015), filters | S8 |
 | S11 | Platform administration | (basic admin panel moved to S4b) Admin user management, manual subscriptions/plans, audit viewer, support access | S3 (can run parallel after S8) |

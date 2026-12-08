@@ -208,7 +208,10 @@ describe('schedules and sessions', () => {
     expect(await tooSmall.json()).toMatchObject({ reason: 'CAPACITY_CONFLICT', bookedSeats: 5 });
     const withBookings = await patch({ status: 'CANCELLED' });
     expect(await withBookings.json()).toMatchObject({ reason: 'SESSION_HAS_BOOKINGS' });
-    await db().booking.update({ where: { id: booking.id }, data: { status: 'CANCELLED' } });
+    await db().booking.update({
+      where: { id: booking.id },
+      data: { status: 'CANCELLED', cancelSource: 'PROVIDER_CANCELLED' },
+    });
     await db().activitySession.update({ where: { id: session.id }, data: { bookedSeats: 0 } });
     expect((await patch({ status: 'CANCELLED' })).status).toBe(200);
     expect(await (await patch({ status: 'OPEN' })).json()).toMatchObject({ reason: 'SESSION_CANCELLED' });

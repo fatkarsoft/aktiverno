@@ -7,10 +7,13 @@ import { AppError } from '@/shared/errors';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-/** GET /api/v1/bookings?from&to[&status][&activityId] — bookings starting on those days (`booking:read`). */
+/**
+ * GET /api/v1/bookings?from&to[&status][&activityId][&limit][&cursor] — bookings starting on those days, a page at a
+ * time (`booking:read`): a provider's bookings, or an agency's own bookings at any provider. `{ data, nextCursor }`.
+ */
 export const GET = route(async (request, { requestId }) => {
   const ctx = await authenticate(request, { requestId });
-  return json({ data: await listBookings(ctx, readQuery(request, bookingListSchema)) });
+  return json(await listBookings(ctx, readQuery(request, bookingListSchema)));
 });
 
 /**

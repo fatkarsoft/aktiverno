@@ -3,21 +3,29 @@ import { z } from 'zod';
 import { Prisma } from '@/generated/prisma/client';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
 import { recordAudit } from '@/modules/audit';
-import {
-  listActivities,
-  priceTableInTx,
-  readActivityForBooking,
-  resolvePrice,
-  type ActivityView,
-} from '@/modules/catalog';
+import { activityNames, priceTableInTx, readActivityForBooking, resolvePrice } from '@/modules/catalog';
 import type { AuthenticatedContext } from '@/modules/identity';
-import { authorizeForKind, type OrganizationContext } from '@/modules/organizations';
+import {
+  activeProvider,
+  authorize,
+  authorizeForKind,
+  organizationNames,
+  type OrganizationContext,
+} from '@/modules/organizations';
 import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
 import { CURRENCY, TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime, wallTimeToUtc } from '@/shared/zoned-time';
 import { freeUnits, occupancy, rentalIssues } from '../domain/availability';
-import { bookingReference, participantsOf, participantsWithinLimits, seatsOf, unitsNeeded } from '../domain/booking';
+import {
+  agencyMayCancel,
+  bookingReference,
+  holdExpiry,
+  participantsOf,
+  participantsWithinLimits,
+  seatsOf,
+  unitsNeeded,
+} from '../domain/booking';
 import { addDays, isoWeekday, SESSION_HORIZON_DAYS } from '../domain/schedule';
 import { busyWindows, lockPools } from './busy';
 
@@ -26,7 +34,9 @@ import { busyWindows, lockPools } from './busy';
  * activity share-locked → session row locked → required pool rows locked (stable order) → free units recomputed from
  * unavailability and active allocations → booking, lines, allocations and session seats written → audit.
  * PostgreSQL is the only source of truth; nothing is cached or pre-reserved elsewhere (ADR-0004).
- * Direct bookings by the provider's staff are CONFIRMED (owner decision 2026-12-08); agency bookings follow in S7.
+ * Direct bookings by the provider's staff are CONFIRMED (owner decision 2026-12-08). Agency bookings (S7) start PENDING,
+ * hold their capacity for 24 h (or until the cut-off) and are confirmed or rejected by the provider; the worker cancels
+ * expired holds. Agencies see every active provider (ADR-0012) but only their own bookings.
  */
 
 const WALL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -71,6 +81,9 @@ export const createBookingSchema = z
   })
   .strict();
 
+/** Agency booking request: as above, without a manual total (agencies book at the list price, BR-BKG-13). */
+export const agencyBookingSchema = createBookingSchema.omit({ totalMinor: true });
+
 export const cancelBookingSchema = z.object({ reason: z.string().trim().min(2).max(500) }).strict();
 
 export const bookingListSchema = z.object({
@@ -78,6 +91,9 @@ export const bookingListSchema = z.object({
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   status: z.enum(['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']).optional(),
   activityId: z.uuid().optional(),
+  /** Opaque `nextCursor` of the previous page. */
+  cursor: z.string().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 
 export type QuoteLine = {
@@ -122,10 +138,21 @@ export type BookingView = {
   createdAt: string;
   cancelReason: string | null;
   cancelledAt: string | null;
+  cancelSource: 'PROVIDER_CANCELLED' | 'PROVIDER_REJECTED' | 'AGENCY_CANCELLED' | 'HOLD_EXPIRED' | null;
+  /** The provider that runs the activity. */
+  providerId: string;
+  providerName: string;
+  /** The agency that made the booking; null for the provider's own bookings. */
+  agencyId: string | null;
+  agencyName: string | null;
+  /** Pending bookings: when the hold lapses (wall time in the organization's time zone). */
+  holdExpiresAt: string | null;
 };
 
+export type BookingPage = { data: BookingView[]; nextCursor: string | null };
+
 const bookingError = (
-  code: 'CONFLICT' | 'CAPACITY_EXCEEDED' | 'CUTOFF_PASSED' | 'SESSION_NOT_BOOKABLE',
+  code: 'CONFLICT' | 'CAPACITY_EXCEEDED' | 'CUTOFF_PASSED' | 'SESSION_NOT_BOOKABLE' | 'INVALID_STATE_TRANSITION',
   message: string,
   reason: string,
   extra: Record<string, unknown> = {},
@@ -321,11 +348,11 @@ class RollbackWith<T> extends Error {
 }
 
 /** Price and feasibility of a booking right now, without booking (locks are taken and released at once). */
-export async function quoteBooking(ctx: AuthenticatedContext, input: SlotInput): Promise<Quote> {
-  const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:create');
+async function quoteAt(providerId: string, forAgency: boolean, input: SlotInput): Promise<Quote> {
   try {
     await inTransaction(async (tx) => {
-      throw new RollbackWith(quoteOf(await plan(tx, orgCtx.organization.organizationId, input)));
+      if (forAgency) await activeProvider(providerId, tx);
+      throw new RollbackWith(quoteOf(await plan(tx, providerId, input)));
     });
   } catch (error) {
     if (error instanceof RollbackWith) return error.value as Quote;
@@ -334,7 +361,26 @@ export async function quoteBooking(ctx: AuthenticatedContext, input: SlotInput):
   throw new Error('unreachable');
 }
 
+/** Quote for the provider's own staff (`booking:create`). */
+export async function quoteBooking(ctx: AuthenticatedContext, input: SlotInput): Promise<Quote> {
+  const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:create');
+  return quoteAt(orgCtx.organization.organizationId, false, input);
+}
+
+/** Quote for an agency booking at an active provider (`booking:create`, agencies only). */
+export async function quoteAgencyBooking(
+  ctx: AuthenticatedContext,
+  providerId: string,
+  input: SlotInput,
+): Promise<Quote> {
+  await authorizeForKind(ctx, 'AGENCY', 'booking:create');
+  return quoteAt(providerId, true, input);
+}
+
 const hashOf = (input: unknown) => createHash('sha256').update(JSON.stringify(input)).digest('hex');
+
+type Party = { orgCtx: OrganizationContext; providerId: string; agencyId: string | null };
+type CreateInput = z.infer<typeof createBookingSchema>;
 
 /**
  * Create a confirmed booking entered by the provider's staff (`booking:create`; a manual total needs `booking:update`).
@@ -343,24 +389,51 @@ const hashOf = (input: unknown) => createHash('sha256').update(JSON.stringify(in
  */
 export async function createDirectBooking(
   ctx: AuthenticatedContext,
-  input: z.infer<typeof createBookingSchema>,
+  input: CreateInput,
   idempotencyKey?: string,
 ): Promise<{ booking: BookingView; replayed: boolean }> {
   const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:create');
-  const organizationId = orgCtx.organization.organizationId;
   if (input.totalMinor != null && !orgCtx.permissions.includes('booking:update')) {
     throw new AppError('FORBIDDEN', 'You may not change the price.', { extensions: { permission: 'booking:update' } });
   }
+  return createAs({ orgCtx, providerId: orgCtx.organization.organizationId, agencyId: null }, input, idempotencyKey);
+}
+
+/**
+ * An agency's booking request at an active provider (`booking:create`, agencies only): PENDING, capacity held until the
+ * provider confirms or rejects it, or until the hold lapses (BR-BKG-02/03). Same idempotency contract as above.
+ */
+export async function createAgencyBooking(
+  ctx: AuthenticatedContext,
+  providerId: string,
+  input: z.infer<typeof agencyBookingSchema>,
+  idempotencyKey?: string,
+): Promise<{ booking: BookingView; replayed: boolean }> {
+  const orgCtx = await authorizeForKind(ctx, 'AGENCY', 'booking:create');
+  return createAs({ orgCtx, providerId, agencyId: orgCtx.organization.organizationId }, input, idempotencyKey);
+}
+
+async function createAs(
+  { orgCtx, providerId, agencyId }: Party,
+  input: CreateInput,
+  idempotencyKey: string | undefined,
+): Promise<{ booking: BookingView; replayed: boolean }> {
+  // Keys are unique per provider; agencies get their own namespace so they never collide with each other or the staff.
+  const storedKey = idempotencyKey
+    ? agencyId
+      ? `agency:${agencyId}:${idempotencyKey}`
+      : `own:${idempotencyKey}`
+    : null;
   const requestHash = hashOf(input);
   const result = await inTransaction(async (tx) => {
-    if (idempotencyKey) {
+    if (storedKey) {
       // Serialize requests with the same key: a concurrent retry waits here and then sees the committed booking,
       // instead of failing capacity checks against it.
       await tx.$executeRaw(
-        Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`booking-idempotency:${organizationId}:${idempotencyKey}`}))`,
+        Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`booking-idempotency:${providerId}:${storedKey}`}))`,
       );
       const existing = await tx.booking.findUnique({
-        where: { organizationId_idempotencyKey: { organizationId, idempotencyKey } },
+        where: { organizationId_idempotencyKey: { organizationId: providerId, idempotencyKey: storedKey } },
         select: { id: true, requestHash: true },
       });
       if (existing) {
@@ -370,19 +443,26 @@ export async function createDirectBooking(
         return { id: existing.id, replayed: true };
       }
     }
-    const p = await plan(tx, organizationId, input);
+    // Agencies: the provider must be active, and stay so until commit (a suspension waits for this transaction).
+    if (agencyId) await activeProvider(providerId, tx);
+    const p = await plan(tx, providerId, input);
     const bookingId = uuidv7();
     const totalMinor = input.totalMinor ?? p.listTotalMinor;
+    const holdExpiresAt = agencyId
+      ? new Date(holdExpiry(Date.now(), p.startsAt.getTime(), p.activity.effectiveBookingCutoffMinutes))
+      : null;
     await tx.booking.create({
       data: {
         id: bookingId,
         reference: bookingReference((n) => randomBytes(n)),
-        organizationId,
+        organizationId: providerId,
+        agencyOrganizationId: agencyId,
         activityId: p.activity.id,
         sessionId: p.session?.id ?? null,
         startsAt: p.startsAt,
         endsAt: p.endsAt,
-        status: 'CONFIRMED',
+        status: agencyId ? 'PENDING' : 'CONFIRMED',
+        holdExpiresAt,
         seats: p.seats,
         units: p.units,
         participants: p.participants || (input.participants ?? 0),
@@ -394,9 +474,9 @@ export async function createDirectBooking(
         currency: CURRENCY,
         listTotalMinor: p.listTotalMinor,
         totalMinor,
-        createdByUserId: ctx.user.id,
-        idempotencyKey: idempotencyKey ?? null,
-        requestHash: idempotencyKey ? requestHash : null,
+        createdByUserId: orgCtx.user.id,
+        idempotencyKey: storedKey,
+        requestHash: storedKey ? requestHash : null,
         lines: {
           create: p.lines.map((l) => ({
             id: uuidv7(),
@@ -410,7 +490,7 @@ export async function createDirectBooking(
         allocations: {
           create: p.allocations.map((a) => ({
             id: uuidv7(),
-            organizationId,
+            organizationId: providerId,
             poolId: a.poolId,
             quantity: a.quantity,
             startsAt: new Date(p.range.start),
@@ -422,60 +502,195 @@ export async function createDirectBooking(
     if (p.session && p.seats > 0) {
       await tx.activitySession.update({ where: { id: p.session.id }, data: { bookedSeats: { increment: p.seats } } });
     }
-    await audit(tx, orgCtx, 'booking.created', bookingId, {
-      activityId: p.activity.id,
-      start: utcToWallTime(p.startsAt, TIME_ZONE),
-      seats: p.seats,
-      units: p.units,
-      listTotalMinor: p.listTotalMinor,
-      totalMinor,
-      ...(input.totalMinor != null ? { priceOverridden: true } : {}),
-    });
+    await audit(
+      tx,
+      orgCtx,
+      { organizationId: providerId, agencyOrganizationId: agencyId },
+      'booking.created',
+      bookingId,
+      {
+        activityId: p.activity.id,
+        start: utcToWallTime(p.startsAt, TIME_ZONE),
+        status: agencyId ? 'PENDING' : 'CONFIRMED',
+        seats: p.seats,
+        units: p.units,
+        listTotalMinor: p.listTotalMinor,
+        totalMinor,
+        ...(agencyId ? { agencyOrganizationId: agencyId, holdExpiresAt: holdExpiresAt!.toISOString() } : {}),
+        ...(input.totalMinor != null ? { priceOverridden: true } : {}),
+      },
+    );
     return { id: bookingId, replayed: false };
   });
-  return { booking: await getBooking(orgCtx, result.id), replayed: result.replayed };
+  return { booking: await readOne(orgCtx, result.id), replayed: result.replayed };
 }
 
-/** Cancel a booking (`booking:cancel`): resources and seats are released at once (BR-BKG-07). */
+/* ---------- state changes ---------- */
+
+type LockedBooking = NonNullable<Awaited<ReturnType<typeof lockBooking>>>;
+
+/** Lock a booking the acting organization may see: the provider's bookings, or the agency's own (404 otherwise). */
+async function lockBooking(tx: TransactionClient, orgCtx: OrganizationContext, bookingId: string) {
+  const own = orgCtx.organization.organizationId;
+  const scope =
+    orgCtx.organization.kind === 'AGENCY'
+      ? Prisma.sql`agency_organization_id = ${own}`
+      : Prisma.sql`organization_id = ${own}`;
+  await tx.$queryRaw(Prisma.sql`SELECT id FROM booking WHERE id = ${bookingId}::uuid AND ${scope} FOR UPDATE`);
+  const booking = await tx.booking.findFirst({ where: { id: bookingId, ...scopeOf(orgCtx) } });
+  if (!booking) throw new AppError('NOT_FOUND', 'Booking not found.');
+  return booking;
+}
+
+/** Give back what a booking holds: its resource allocations and session seats (BR-BKG-07). Booking row is locked. */
+async function release(tx: TransactionClient, booking: LockedBooking, now: Date) {
+  await tx.resourceAllocation.updateMany({
+    where: { bookingId: booking.id, releasedAt: null },
+    data: { releasedAt: now },
+  });
+  if (booking.sessionId && booking.seats > 0) {
+    await tx.$queryRaw(Prisma.sql`SELECT id FROM activity_session WHERE id = ${booking.sessionId}::uuid FOR UPDATE`);
+    await tx.activitySession.update({
+      where: { id: booking.sessionId },
+      data: { bookedSeats: { decrement: booking.seats } },
+    });
+  }
+}
+
+const notInState = (status: string, reason = 'INVALID_STATE') =>
+  bookingError('INVALID_STATE_TRANSITION', 'This booking cannot be changed this way.', reason, { status });
+
+/**
+ * Cancel a booking (`booking:cancel`); resources and seats are released at once (BR-BKG-07). Providers may cancel any
+ * pending or confirmed booking until it ends; agencies only their own, a pending request until the start and a confirmed
+ * booking until the activity's cancellation cut-off (BR-BKG-08).
+ */
 export async function cancelBooking(
   ctx: AuthenticatedContext,
   bookingId: string,
   reason: string,
 ): Promise<BookingView> {
-  const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:cancel');
-  const organizationId = orgCtx.organization.organizationId;
+  const orgCtx = await authorize(ctx, 'booking:cancel');
+  const byAgency = orgCtx.organization.kind === 'AGENCY';
   await inTransaction(async (tx) => {
-    await tx.$queryRaw(
-      Prisma.sql`SELECT id FROM booking WHERE id = ${bookingId}::uuid AND organization_id = ${organizationId} FOR UPDATE`,
-    );
-    const booking = await tx.booking.findFirst({ where: { id: bookingId, organizationId } });
-    if (!booking) throw new AppError('NOT_FOUND', 'Booking not found.');
-    if (booking.status !== 'CONFIRMED' && booking.status !== 'PENDING') {
-      throw new AppError('INVALID_STATE_TRANSITION', 'This booking cannot be cancelled.', {
-        extensions: { reason: 'NOT_CANCELLABLE', status: booking.status },
-      });
-    }
-    if (booking.endsAt <= new Date()) {
-      throw new AppError('INVALID_STATE_TRANSITION', 'This booking is already over.', {
-        extensions: { reason: 'BOOKING_ENDED' },
-      });
-    }
+    const booking = await lockBooking(tx, orgCtx, bookingId);
+    if (booking.status !== 'CONFIRMED' && booking.status !== 'PENDING')
+      throw notInState(booking.status, 'NOT_CANCELLABLE');
     const now = new Date();
-    await tx.resourceAllocation.updateMany({ where: { bookingId, releasedAt: null }, data: { releasedAt: now } });
-    if (booking.sessionId && booking.seats > 0) {
-      await tx.$queryRaw(Prisma.sql`SELECT id FROM activity_session WHERE id = ${booking.sessionId}::uuid FOR UPDATE`);
-      await tx.activitySession.update({
-        where: { id: booking.sessionId },
-        data: { bookedSeats: { decrement: booking.seats } },
-      });
+    if (booking.endsAt <= now) {
+      throw bookingError('INVALID_STATE_TRANSITION', 'This booking is already over.', 'BOOKING_ENDED');
+    }
+    if (byAgency) {
+      const activity = await readActivityForBooking(tx, booking.organizationId, booking.activityId);
+      if (
+        !agencyMayCancel(
+          booking.status,
+          now.getTime(),
+          booking.startsAt.getTime(),
+          activity.effectiveCancellationCutoffMinutes,
+        )
+      ) {
+        throw bookingError(
+          'INVALID_STATE_TRANSITION',
+          'It is too late to cancel; contact the provider.',
+          'CANCELLATION_CUTOFF_PASSED',
+        );
+      }
+    }
+    await release(tx, booking, now);
+    const source = byAgency ? 'AGENCY_CANCELLED' : 'PROVIDER_CANCELLED';
+    await tx.booking.update({
+      where: { id: bookingId },
+      data: {
+        status: 'CANCELLED',
+        cancelReason: reason,
+        cancelSource: source,
+        cancelledAt: now,
+        version: { increment: 1 },
+      },
+    });
+    await audit(tx, orgCtx, booking, 'booking.cancelled', bookingId, { from: booking.status, reason, source });
+  });
+  return readOne(orgCtx, bookingId);
+}
+
+/** The provider accepts an agency's pending booking (`booking:update`) while its hold is still running. */
+export async function confirmBooking(ctx: AuthenticatedContext, bookingId: string): Promise<BookingView> {
+  const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:update');
+  await inTransaction(async (tx) => {
+    const booking = await lockBooking(tx, orgCtx, bookingId);
+    if (booking.status !== 'PENDING') throw notInState(booking.status, 'NOT_PENDING');
+    if (!booking.holdExpiresAt || booking.holdExpiresAt <= new Date()) {
+      throw bookingError('INVALID_STATE_TRANSITION', 'The hold has expired.', 'HOLD_EXPIRED');
     }
     await tx.booking.update({
       where: { id: bookingId },
-      data: { status: 'CANCELLED', cancelReason: reason, cancelledAt: now, version: { increment: 1 } },
+      data: { status: 'CONFIRMED', holdExpiresAt: null, version: { increment: 1 } },
     });
-    await audit(tx, orgCtx, 'booking.cancelled', bookingId, { from: booking.status, reason });
+    await audit(tx, orgCtx, booking, 'booking.confirmed', bookingId, { from: 'PENDING' });
   });
-  return getBooking(orgCtx, bookingId);
+  return readOne(orgCtx, bookingId);
+}
+
+/** The provider turns down an agency's pending booking (`booking:cancel`), with a reason the agency sees. */
+export async function rejectBooking(
+  ctx: AuthenticatedContext,
+  bookingId: string,
+  reason: string,
+): Promise<BookingView> {
+  const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:cancel');
+  await inTransaction(async (tx) => {
+    const booking = await lockBooking(tx, orgCtx, bookingId);
+    if (booking.status !== 'PENDING') throw notInState(booking.status, 'NOT_PENDING');
+    const now = new Date();
+    await release(tx, booking, now);
+    await tx.booking.update({
+      where: { id: bookingId },
+      data: {
+        status: 'CANCELLED',
+        cancelReason: reason,
+        cancelSource: 'PROVIDER_REJECTED',
+        cancelledAt: now,
+        version: { increment: 1 },
+      },
+    });
+    await audit(tx, orgCtx, booking, 'booking.rejected', bookingId, { from: 'PENDING', reason });
+  });
+  return readOne(orgCtx, bookingId);
+}
+
+/**
+ * Worker job (BR-BKG-03): cancel pending bookings whose hold has lapsed and release their capacity. Rows locked by a
+ * concurrent confirm or cancel are skipped and picked up next time; several workers may run it.
+ */
+export async function expireHeldBookings(limit = 100): Promise<{ expired: number }> {
+  return inTransaction(async (tx) => {
+    const due = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT id FROM booking
+      WHERE status = 'PENDING' AND hold_expires_at <= now()
+      ORDER BY hold_expires_at, id
+      LIMIT ${limit}
+      FOR UPDATE SKIP LOCKED`);
+    const now = new Date();
+    const bookings = await tx.booking.findMany({ where: { id: { in: due.map((d) => d.id) } } });
+    // Lock the affected sessions in id order before releasing, so concurrent batches never wait on each other in a cycle.
+    const sessionIds = [...new Set(bookings.flatMap((b) => (b.sessionId && b.seats > 0 ? [b.sessionId] : [])))].sort();
+    if (sessionIds.length > 0) {
+      await tx.$queryRaw(
+        Prisma.sql`SELECT id FROM activity_session WHERE id = ANY(${sessionIds}::uuid[]) ORDER BY id FOR UPDATE`,
+      );
+    }
+    for (const booking of bookings) {
+      const id = booking.id;
+      await release(tx, booking, now);
+      await tx.booking.update({
+        where: { id },
+        data: { status: 'CANCELLED', cancelSource: 'HOLD_EXPIRED', cancelledAt: now, version: { increment: 1 } },
+      });
+      await audit(tx, 'SYSTEM', booking, 'booking.expired', id, { from: 'PENDING' });
+    }
+    return { expired: due.length };
+  });
 }
 
 /* ---------- reads ---------- */
@@ -483,91 +698,150 @@ export async function cancelBooking(
 const bookingInclude = { lines: { orderBy: { id: 'asc' } } } as const;
 type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
 
-const toView = (row: BookingRow, activityName: string): BookingView => ({
-  id: row.id,
-  reference: row.reference,
-  status: row.status,
-  activityId: row.activityId,
-  activityName,
-  sessionId: row.sessionId,
-  start: utcToWallTime(row.startsAt, TIME_ZONE),
-  end: utcToWallTime(row.endsAt, TIME_ZONE),
-  seats: row.seats,
-  units: row.units,
-  participants: row.participants,
-  leadGuestName: row.leadGuestName,
-  leadGuestPhone: row.leadGuestPhone,
-  pickupInfo: row.pickupInfo,
-  notes: row.notes,
-  agencyReference: row.agencyReference,
-  currency: row.currency,
-  listTotalMinor: row.listTotalMinor,
-  totalMinor: row.totalMinor,
-  priceOverridden: row.totalMinor !== row.listTotalMinor,
-  lines: row.lines.map((l) => ({
-    categoryCode: l.categoryCode,
-    categoryName: l.categoryName,
-    quantity: l.quantity,
-    unitPriceMinor: l.unitPriceMinor,
-  })),
-  createdAt: row.createdAt.toISOString(),
-  cancelReason: row.cancelReason,
-  cancelledAt: row.cancelledAt?.toISOString() ?? null,
-});
+const scopeOf = (orgCtx: OrganizationContext) =>
+  orgCtx.organization.kind === 'AGENCY'
+    ? { agencyOrganizationId: orgCtx.organization.organizationId }
+    : { organizationId: orgCtx.organization.organizationId };
 
-const namesOf = async (orgCtx: OrganizationContext) =>
-  new Map((await listActivities(orgCtx)).map((a: ActivityView) => [a.id, a.name]));
-
-export async function getBooking(ctx: AuthenticatedContext, bookingId: string): Promise<BookingView> {
-  const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:read');
-  const row = await db().booking.findFirst({
-    where: { id: bookingId, organizationId: orgCtx.organization.organizationId },
-    include: bookingInclude,
-  });
-  if (!row) throw new AppError('NOT_FOUND', 'Booking not found.');
-  return toView(row, (await namesOf(orgCtx)).get(row.activityId) ?? '—');
+async function toViews(rows: BookingRow[]): Promise<BookingView[]> {
+  const [activities, organizations] = await Promise.all([
+    activityNames(rows.map((r) => r.activityId)),
+    organizationNames(
+      rows.flatMap((r) => [r.organizationId, ...(r.agencyOrganizationId ? [r.agencyOrganizationId] : [])]),
+    ),
+  ]);
+  return rows.map((row) => ({
+    id: row.id,
+    reference: row.reference,
+    status: row.status,
+    activityId: row.activityId,
+    activityName: activities.get(row.activityId) ?? '—',
+    sessionId: row.sessionId,
+    start: utcToWallTime(row.startsAt, TIME_ZONE),
+    end: utcToWallTime(row.endsAt, TIME_ZONE),
+    seats: row.seats,
+    units: row.units,
+    participants: row.participants,
+    leadGuestName: row.leadGuestName,
+    leadGuestPhone: row.leadGuestPhone,
+    pickupInfo: row.pickupInfo,
+    notes: row.notes,
+    agencyReference: row.agencyReference,
+    currency: row.currency,
+    listTotalMinor: row.listTotalMinor,
+    totalMinor: row.totalMinor,
+    priceOverridden: row.totalMinor !== row.listTotalMinor,
+    lines: row.lines.map((l) => ({
+      categoryCode: l.categoryCode,
+      categoryName: l.categoryName,
+      quantity: l.quantity,
+      unitPriceMinor: l.unitPriceMinor,
+    })),
+    createdAt: row.createdAt.toISOString(),
+    cancelReason: row.cancelReason,
+    cancelledAt: row.cancelledAt?.toISOString() ?? null,
+    cancelSource: row.cancelSource,
+    providerId: row.organizationId,
+    providerName: organizations.get(row.organizationId) ?? '—',
+    agencyId: row.agencyOrganizationId,
+    agencyName: row.agencyOrganizationId ? (organizations.get(row.agencyOrganizationId) ?? '—') : null,
+    holdExpiresAt: row.status === 'PENDING' && row.holdExpiresAt ? utcToWallTime(row.holdExpiresAt, TIME_ZONE) : null,
+  }));
 }
 
-/** Bookings starting on the given days (organization time zone), soonest first. */
+async function readOne(orgCtx: OrganizationContext, bookingId: string): Promise<BookingView> {
+  const row = await db().booking.findFirst({ where: { id: bookingId, ...scopeOf(orgCtx) }, include: bookingInclude });
+  if (!row) throw new AppError('NOT_FOUND', 'Booking not found.');
+  return (await toViews([row]))[0]!;
+}
+
+/** One booking (`booking:read`): the provider's own, or for an agency one it made; anything else is not found. */
+export async function getBooking(ctx: AuthenticatedContext, bookingId: string): Promise<BookingView> {
+  return readOne(await authorize(ctx, 'booking:read'), bookingId);
+}
+
+const encodeCursor = (row: { startsAt: Date; id: string }) =>
+  Buffer.from(`${row.startsAt.toISOString()}|${row.id}`).toString('base64url');
+function decodeCursor(cursor: string): { startsAt: Date; id: string } {
+  const [at, id] = Buffer.from(cursor, 'base64url').toString().split('|');
+  const startsAt = new Date(at ?? '');
+  if (!id || Number.isNaN(startsAt.getTime()) || !z.uuid().safeParse(id).success) {
+    throw invalid('/cursor', 'CURSOR_INVALID', 'Invalid cursor.');
+  }
+  return { startsAt, id };
+}
+
+/**
+ * Bookings starting on the given days (organization time zone), soonest first, a page at a time (`booking:read`).
+ * Providers see all their bookings (direct and from agencies); agencies see only the bookings they made, at any provider.
+ */
 export async function listBookings(
   ctx: AuthenticatedContext,
-  query: z.infer<typeof bookingListSchema>,
-): Promise<BookingView[]> {
-  const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:read');
-  if (query.to < query.from || query.to > addDays(query.from, 92)) {
+  query: z.input<typeof bookingListSchema>,
+): Promise<BookingPage> {
+  const orgCtx = await authorize(ctx, 'booking:read');
+  const q = bookingListSchema.parse(query);
+  if (q.to < q.from || q.to > addDays(q.from, 92)) {
     throw invalid('/to', 'RANGE_INVALID', 'Choose a range of at most 3 months.');
   }
-  const from = wallTimeToUtc(`${query.from}T00:00`, TIME_ZONE)!;
-  const to = wallTimeToUtc(`${addDays(query.to, 1)}T00:00`, TIME_ZONE)!;
+  const from = wallTimeToUtc(`${q.from}T00:00`, TIME_ZONE)!;
+  const to = wallTimeToUtc(`${addDays(q.to, 1)}T00:00`, TIME_ZONE)!;
+  const after = q.cursor ? decodeCursor(q.cursor) : null;
   const rows = await db().booking.findMany({
     where: {
-      organizationId: orgCtx.organization.organizationId,
+      ...scopeOf(orgCtx),
       startsAt: { gte: from, lt: to },
-      ...(query.status ? { status: query.status } : {}),
-      ...(query.activityId ? { activityId: query.activityId } : {}),
+      ...(q.status ? { status: q.status } : {}),
+      ...(q.activityId ? { activityId: q.activityId } : {}),
+      ...(after
+        ? { OR: [{ startsAt: { gt: after.startsAt } }, { startsAt: after.startsAt, id: { gt: after.id } }] }
+        : {}),
     },
     include: bookingInclude,
     orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
-    take: 1000,
+    take: q.limit + 1,
   });
-  const names = await namesOf(orgCtx);
-  return rows.map((row) => toView(row, names.get(row.activityId) ?? '—'));
+  const page = rows.slice(0, q.limit);
+  return {
+    data: await toViews(page),
+    nextCursor: rows.length > q.limit ? encodeCursor(page[page.length - 1]!) : null,
+  };
 }
 
-const audit = (
+/** Pending agency requests waiting for this provider, oldest deadline first (for the provider's start page). */
+export async function countPendingBookings(ctx: AuthenticatedContext): Promise<number> {
+  const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:read');
+  return db().booking.count({
+    where: { organizationId: orgCtx.organization.organizationId, status: 'PENDING', holdExpiresAt: { gt: new Date() } },
+  });
+}
+
+/**
+ * Audit a booking event in the provider's log and, for agency bookings, in the agency's log too (BR-BKG-09).
+ * `SYSTEM` = the worker (hold expiry).
+ */
+async function audit(
   tx: TransactionClient,
-  ctx: OrganizationContext,
+  by: OrganizationContext | 'SYSTEM',
+  booking: { organizationId: string; agencyOrganizationId: string | null },
   action: string,
   id: string,
   changes: Record<string, unknown>,
-) =>
-  recordAudit(tx, {
-    actor: { type: 'USER', userId: ctx.user.id },
-    organizationId: ctx.organization.organizationId,
-    action,
-    target: { type: 'booking', id },
-    changes,
-    requestId: ctx.requestId,
-    ip: ctx.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
-    userAgent: ctx.headers.get('user-agent'),
-  });
+) {
+  const organizations = [
+    booking.organizationId,
+    ...(booking.agencyOrganizationId ? [booking.agencyOrganizationId] : []),
+  ];
+  for (const organizationId of organizations) {
+    await recordAudit(tx, {
+      actor: by === 'SYSTEM' ? { type: 'SYSTEM' } : { type: 'USER', userId: by.user.id },
+      organizationId,
+      action,
+      target: { type: 'booking', id },
+      changes,
+      requestId: by === 'SYSTEM' ? `worker:${action}` : by.requestId,
+      ip: by === 'SYSTEM' ? null : (by.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null),
+      userAgent: by === 'SYSTEM' ? null : by.headers.get('user-agent'),
+    });
+  }
+}

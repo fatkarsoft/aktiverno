@@ -11,6 +11,7 @@ import {
 } from '@/modules/organizations';
 import {
   cancelBookingSchema,
+  agencyBookingSchema,
   createBookingSchema,
   createPoolSchema,
   createSessionSchema,
@@ -80,6 +81,7 @@ const jsonSchema = (schema: z.ZodType, io: 'input' | 'output' = 'output') => {
 /** `{id}` path parameter (UUIDs for resources). */
 const pathParameter = (name: string) => ({ name, in: 'path', required: true, schema: { type: 'string' } }) as const;
 const idParameter = pathParameter('id');
+const providerParameter = pathParameter('providerId');
 
 const jsonBody = (schema: z.ZodType) => ({
   required: true,
@@ -553,14 +555,20 @@ export function buildOpenApiDocument(serverUrl = '/') {
         get: {
           operationId: 'listBookings',
           tags: ['bookings'],
-          summary: 'Bookings starting on the given days (booking:read)',
+          summary:
+            "Bookings starting on the given days, a page at a time (booking:read): the provider's, or an agency's own",
           parameters: [
             { name: 'from', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
             { name: 'to', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
             { name: 'status', in: 'query', required: false, schema: { type: 'string' } },
             { name: 'activityId', in: 'query', required: false, schema: { type: 'string', format: 'uuid' } },
+            { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 200 } },
+            { name: 'cursor', in: 'query', required: false, schema: { type: 'string' } },
           ],
-          responses: { '200': { description: '`{ data: Booking[] }`.' } },
+          responses: {
+            '200': { description: '`{ data: Booking[], nextCursor: string | null }`.' },
+            '422': problemResponse('Invalid range or CURSOR_INVALID.'),
+          },
         },
         post: {
           operationId: 'createBooking',
@@ -607,7 +615,116 @@ export function buildOpenApiDocument(serverUrl = '/') {
           requestBody: jsonBody(cancelBookingSchema),
           responses: {
             '200': { description: 'Booking.' },
-            '409': problemResponse('INVALID_STATE_TRANSITION (NOT_CANCELLABLE, BOOKING_ENDED).'),
+            '409': problemResponse(
+              'INVALID_STATE_TRANSITION (NOT_CANCELLABLE, BOOKING_ENDED, CANCELLATION_CUTOFF_PASSED for agencies).',
+            ),
+          },
+        },
+      },
+      '/api/v1/bookings/{id}/confirm': {
+        parameters: [idParameter],
+        post: {
+          operationId: 'confirmBooking',
+          tags: ['bookings'],
+          summary: "Provider accepts an agency's pending booking while its hold runs (booking:update)",
+          responses: {
+            '200': { description: 'Booking.' },
+            '409': problemResponse('INVALID_STATE_TRANSITION (NOT_PENDING, HOLD_EXPIRED).'),
+          },
+        },
+      },
+      '/api/v1/bookings/{id}/reject': {
+        parameters: [idParameter],
+        post: {
+          operationId: 'rejectBooking',
+          tags: ['bookings'],
+          summary: "Provider turns down an agency's pending booking with a reason (booking:cancel)",
+          requestBody: jsonBody(cancelBookingSchema),
+          responses: {
+            '200': { description: 'Booking.' },
+            '409': problemResponse('INVALID_STATE_TRANSITION (NOT_PENDING).'),
+          },
+        },
+      },
+      '/api/v1/providers': {
+        get: {
+          operationId: 'listProviders',
+          tags: ['agency'],
+          summary: 'Active service providers (agencies, availability:read; ADR-0012, no partnerships)',
+          responses: { '200': { description: '`{ data: Provider[] }`.' } },
+        },
+      },
+      '/api/v1/providers/{providerId}/activities': {
+        parameters: [providerParameter],
+        get: {
+          operationId: 'listProviderActivities',
+          tags: ['agency'],
+          summary: "A provider and its activities on sale, with today's prices (agencies)",
+          responses: { '200': { description: '`{ provider, activities }`.' }, '404': problemResponse('Not found.') },
+        },
+      },
+      '/api/v1/providers/{providerId}/activities/{id}': {
+        parameters: [providerParameter, idParameter],
+        get: {
+          operationId: 'getProviderActivity',
+          tags: ['agency'],
+          summary: 'One activity on sale (agencies)',
+          responses: { '200': { description: '`{ provider, activity }`.' }, '404': problemResponse('Not found.') },
+        },
+      },
+      '/api/v1/providers/{providerId}/activities/{id}/availability/sessions': {
+        parameters: [providerParameter, idParameter],
+        get: {
+          operationId: 'agencySessionAvailability',
+          tags: ['agency'],
+          summary: 'Open times with remaining places (agencies)',
+          parameters: [
+            { name: 'from', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+            { name: 'to', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+          ],
+          responses: { '200': { description: '`{ data: SessionAvailability[] }`.' } },
+        },
+      },
+      '/api/v1/providers/{providerId}/activities/{id}/availability/rental': {
+        parameters: [providerParameter, idParameter],
+        get: {
+          operationId: 'agencyRentalAvailability',
+          tags: ['agency'],
+          summary: 'Whether a time range can be rented (agencies)',
+          parameters: [
+            { name: 'start', in: 'query', required: true, schema: { type: 'string' } },
+            { name: 'end', in: 'query', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'RentalAvailability.' } },
+        },
+      },
+      '/api/v1/providers/{providerId}/bookings/quote': {
+        parameters: [providerParameter],
+        post: {
+          operationId: 'quoteAgencyBooking',
+          tags: ['agency'],
+          summary: 'Price and feasibility of an agency booking now, without booking (booking:create)',
+          requestBody: jsonBody(quoteSchema),
+          responses: { '200': { description: 'Quote.' }, '409': problemResponse('Not bookable (see createBooking).') },
+        },
+      },
+      '/api/v1/providers/{providerId}/bookings': {
+        parameters: [providerParameter],
+        post: {
+          operationId: 'createAgencyBooking',
+          tags: ['agency'],
+          summary:
+            'Agency booking request: PENDING, capacity held 24 h or until the cut-off (booking:create); optional Idempotency-Key',
+          parameters: [
+            { name: 'Idempotency-Key', in: 'header', required: false, schema: { type: 'string', maxLength: 100 } },
+          ],
+          requestBody: jsonBody(agencyBookingSchema),
+          responses: {
+            '201': { description: 'Booking (PENDING).' },
+            '200': { description: 'Same booking (retry with the same Idempotency-Key and body).' },
+            '404': problemResponse('Provider not found or not active.'),
+            '409': problemResponse('See createBooking.'),
+            '422': problemResponse('Invalid body (no manual total for agencies) or IDEMPOTENCY_KEY_REUSED.'),
           },
         },
       },

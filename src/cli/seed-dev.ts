@@ -1,11 +1,22 @@
 import { hashPassword } from 'better-auth/crypto';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
-import { findOrCreateUser } from '@/modules/identity';
+import { createActivity, replacePrices } from '@/modules/catalog';
+import { findOrCreateUser, type AuthenticatedContext } from '@/modules/identity';
+import {
+  changeActivityStatus,
+  createPool,
+  createSchedule,
+  editActivity,
+  replaceRequirements,
+} from '@/modules/reservations';
 import { uuidv7 } from '@/shared/ids';
+import { TIME_ZONE } from '@/shared/locale';
+import { utcToWallTime } from '@/shared/zoned-time';
 
 /**
  * Local test accounts (development only). Every password equals the account's email address, so the accounts are
- * obviously not for real use. Idempotent: run again to reset the passwords and memberships.
+ * obviously not for real use. Idempotent: run again to reset the passwords and memberships. Providers without
+ * activities also get a sample activity on sale (balloon sessions, ATV rental) to try agency bookings with.
  *
  *   pnpm db:seed
  */
@@ -47,6 +58,70 @@ async function userWithPassword(tx: TransactionClient, person: { email: string; 
   return userId;
 }
 
+/** Acts as an organization owner through the normal use cases, so samples obey every business rule. */
+async function ownerContext(email: string, organizationId: string): Promise<AuthenticatedContext> {
+  const user = await db().user.findUniqueOrThrow({ where: { email } });
+  return {
+    requestId: `seed-${uuidv7()}`,
+    locale: 'tr',
+    user: { id: user.id, name: user.name, email: user.email, emailVerified: true, isPlatformAdmin: false },
+    sessionActiveOrganizationId: organizationId,
+    headers: new Headers(),
+  };
+}
+
+/** Sample activities on sale (only created once per organization): a balloon with daily times and an ATV rental. */
+async function seedSamples() {
+  const today = utcToWallTime(new Date(), TIME_ZONE).slice(0, 10);
+  const everyDay = [1, 2, 3, 4, 5, 6, 7];
+  const balloonOrg = await db().organization.findUniqueOrThrow({ where: { slug: 'test-kapadokya-balon' } });
+  if ((await db().activity.count({ where: { organizationId: balloonOrg.id } })) === 0) {
+    const ctx = await ownerContext('organizasyon@aktiverno.test', balloonOrg.id);
+    const { id } = await createActivity(ctx, {
+      type: 'Balon',
+      name: 'Sıcak Hava Balonu',
+      bookingMode: 'SESSION',
+      bookingUnit: 'PARTICIPANT',
+    });
+    await editActivity(ctx, id, {
+      description: 'Gün doğumunda Kapadokya üzerinde yaklaşık 1 saatlik uçuş.',
+      durationMinutes: 60,
+      sessionCapacity: 20,
+      maxParticipantsPerBooking: 20,
+      meetingPoint: 'Göreme kalkış alanı',
+    });
+    await replacePrices(ctx, id, {
+      prices: [{ categoryCode: 'ADULT', validFrom: null, validTo: null, amountMinor: 450_000 }],
+    });
+    await changeActivityStatus(ctx, id, 'ACTIVE');
+    await createSchedule(ctx, id, { validFrom: today, weekdays: everyDay, startTimes: ['06:00', '07:00'] });
+  }
+  const atvOrg = await db().organization.findUniqueOrThrow({ where: { slug: 'test-ege-atv' } });
+  if ((await db().activity.count({ where: { organizationId: atvOrg.id } })) === 0) {
+    const ctx = await ownerContext('atv@aktiverno.test', atvOrg.id);
+    const pool = await createPool(ctx, { name: 'ATV filosu', kind: 'ATV', quantity: 8, tracksUnits: false });
+    const { id } = await createActivity(ctx, {
+      type: 'ATV',
+      name: 'ATV Safari',
+      bookingMode: 'RENTAL',
+      bookingUnit: 'RESOURCE',
+    });
+    await editActivity(ctx, id, {
+      description: 'Rehberli orman parkuru. Fiyat ATV başına.',
+      rentalMinMinutes: 60,
+      rentalMaxMinutes: 240,
+      rentalStepMinutes: 30,
+      bufferMinutes: 15,
+      openingHours: everyDay.map((weekday) => ({ weekday, open: '09:00', close: '19:00' })),
+    });
+    await replaceRequirements(ctx, id, { requirements: [{ poolId: pool.id, mode: 'PER_UNIT', quantity: 1 }] });
+    await replacePrices(ctx, id, {
+      prices: [{ categoryCode: null, validFrom: null, validTo: null, amountMinor: 120_000 }],
+    });
+    await changeActivityStatus(ctx, id, 'ACTIVE');
+  }
+}
+
 async function main() {
   if (process.env.NODE_ENV === 'production') {
     console.error('db:seed creates accounts with known passwords and never runs in production.');
@@ -75,6 +150,7 @@ async function main() {
       }
     }
   });
+  await seedSamples();
   console.log('Test accounts (password = email address):');
   console.log(`  ${ADMIN.email}  — Aktiverno super admin (/admin)`);
   for (const org of ORGANIZATIONS)

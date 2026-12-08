@@ -44,6 +44,8 @@ export {
 export type { ScheduleView, SessionView } from '../application/sessions';
 export { addDays, isDate, SESSION_HORIZON_DAYS } from '../domain/schedule';
 export {
+  agencyRentalAvailability,
+  agencySessionAvailability,
   availabilityRangeSchema,
   rentalAvailability,
   rentalQuerySchema,
@@ -51,14 +53,23 @@ export {
 } from '../application/availability';
 export type { RentalAvailability, SessionAvailability } from '../application/availability';
 export {
+  agencyBookingSchema,
   bookingListSchema,
   cancelBooking,
   cancelBookingSchema,
+  confirmBooking,
+  countPendingBookings,
+  createAgencyBooking,
   createBookingSchema,
   createDirectBooking,
+  expireHeldBookings,
   getBooking,
   listBookings,
+  quoteAgencyBooking,
   quoteBooking,
   quoteSchema,
+  rejectBooking,
 } from '../application/bookings';
-export type { BookingView, Quote } from '../application/bookings';
+export type { BookingPage, BookingView, Quote } from '../application/bookings';
+export { getProviderOffer, listProviderOffers } from '../application/agency-catalog';
+export type { OfferView } from '../application/agency-catalog';

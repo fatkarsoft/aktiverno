@@ -2,58 +2,108 @@ import { CalendarCheck01, Plus } from '@untitledui/icons';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { formatLira } from '@/features/shared/money';
-import { ProviderOnlyNotice } from '@/features/organizations/provider-only-notice';
-import { requireWorkspace } from '@/features/organizations/workspace';
 import { BookingStatusBadge } from '@/features/bookings/status-badge';
+import { requireWorkspace } from '@/features/organizations/workspace';
+import { formatLira } from '@/features/shared/money';
 import { addDays, isDate, listBookings } from '@/modules/reservations';
-import { Button } from '@/ui/components/base/buttons/button';
-import { FeaturedIcon } from '@/ui/components/foundations/featured-icon/featured-icon';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime } from '@/shared/zoned-time';
+import { Button } from '@/ui/components/base/buttons/button';
+import { FeaturedIcon } from '@/ui/components/foundations/featured-icon/featured-icon';
+import { cx } from '@/ui/utils/cx';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations('bookings'))('title') };
 }
 
 const DAYS = 7;
+/** Pending requests: everything still on hold, i.e. the whole booking horizon (matches the start page count). */
+const PENDING_DAYS = 92;
+const PAGE = 50;
+const FILTERS = ['PENDING', 'CONFIRMED', 'CANCELLED'] as const;
+type Filter = (typeof FILTERS)[number];
 
-/** Bookings (UI: randevular) starting in a week window; `?from=YYYY-MM-DD` moves the window (SPR-006). */
-export default async function BookingsPage({ searchParams }: { searchParams: Promise<{ from?: string | string[] }> }) {
+type Search = { from?: string | string[]; status?: string | string[]; cursor?: string | string[] };
+
+/**
+ * Bookings (UI: randevular) starting in a week window, 50 per page (SPR-006/007). Providers see all their bookings and
+ * approve agency requests from here; agencies see the bookings they made at any provider.
+ * `?from=YYYY-MM-DD` moves the window, `?status=` filters, `?cursor=` pages.
+ */
+export default async function BookingsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const t = await getTranslations('bookings');
   const { active } = await requireWorkspace();
-  if (active.organization.kind !== 'PROVIDER') return <ProviderOnlyNotice />;
+  const isAgency = active.organization.kind === 'AGENCY';
   const query = await searchParams;
   const today = utcToWallTime(new Date(), TIME_ZONE).slice(0, 10);
   const from = typeof query.from === 'string' && isDate(query.from) ? query.from : today;
-  const to = addDays(from, DAYS - 1);
-  const bookings = await listBookings(active, { from, to });
+  const status = FILTERS.find((f) => f === query.status) as Filter | undefined;
+  const cursor = typeof query.cursor === 'string' && query.cursor.length <= 200 ? query.cursor : undefined;
+  const pendingView = status === 'PENDING';
+  const to = addDays(from, (pendingView ? PENDING_DAYS : DAYS) - 1);
+  const page = await listBookings(active, {
+    from,
+    to,
+    limit: PAGE,
+    ...(status ? { status } : {}),
+    ...(cursor ? { cursor } : {}),
+  }).catch(
+    // A stale or edited cursor: show the first page instead of an error page.
+    () => listBookings(active, { from, to, limit: PAGE, ...(status ? { status } : {}) }),
+  );
+  const bookings = page.data;
   const canCreate = active.permissions.includes('booking:create');
+  const href = (params: { from?: string; status?: Filter; cursor?: string }) => {
+    const search = new URLSearchParams();
+    if (params.from && params.from !== today) search.set('from', params.from);
+    if (params.status) search.set('status', params.status);
+    if (params.cursor) search.set('cursor', params.cursor);
+    const s = search.toString();
+    return s ? `/bookings?${s}` : '/bookings';
+  };
   return (
     <div className="flex max-w-6xl flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
           <h1 className="text-display-xs font-semibold text-primary">{t('title')}</h1>
-          <p className="text-md text-tertiary">{t('subtitle')}</p>
+          <p className="text-md text-tertiary">{isAgency ? t('agencySubtitle') : t('subtitle')}</p>
         </div>
         {canCreate && (
-          <Button size="md" href="/bookings/new" iconLeading={<Plus data-icon />}>
-            {t('new')}
+          <Button size="md" href={isAgency ? '/providers' : '/bookings/new'} iconLeading={<Plus data-icon />}>
+            {isAgency ? t('agencyNew') : t('new')}
           </Button>
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-sm font-semibold text-primary">{t('range', { from, to })}</span>
-        <div className="flex gap-2">
-          <Button size="sm" color="secondary" href={`/bookings?from=${addDays(from, -DAYS)}`}>
-            {t('previous')}
-          </Button>
-          <Button size="sm" color="secondary" href="/bookings">
-            {t('today')}
-          </Button>
-          <Button size="sm" color="secondary" href={`/bookings?from=${addDays(from, DAYS)}`}>
-            {t('next')}
-          </Button>
+        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-secondary bg-primary p-1">
+          {[undefined, ...FILTERS].map((f) => (
+            <Link
+              key={f ?? 'all'}
+              href={href({ from, status: f })}
+              className={cx(
+                'rounded-md px-3 py-1.5 text-sm font-semibold',
+                f === status
+                  ? 'bg-brand-primary text-brand-secondary'
+                  : 'text-quaternary hover:bg-primary_hover hover:text-secondary',
+              )}
+            >
+              {t(`filters.${f ?? 'all'}`)}
+            </Link>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-sm font-semibold text-primary">{t('range', { from, to })}</span>
+          <div className={cx('flex gap-2', pendingView && 'hidden')}>
+            <Button size="sm" color="secondary" href={href({ from: addDays(from, -DAYS), status })}>
+              {t('previous')}
+            </Button>
+            <Button size="sm" color="secondary" href={href({ status })}>
+              {t('today')}
+            </Button>
+            <Button size="sm" color="secondary" href={href({ from: addDays(from, DAYS), status })}>
+              {t('next')}
+            </Button>
+          </div>
         </div>
       </div>
       {bookings.length === 0 ? (
@@ -68,6 +118,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
               <tr>
                 <th className="px-4 py-3">{t('columns.when')}</th>
                 <th className="px-4 py-3">{t('columns.activity')}</th>
+                <th className="px-4 py-3">{isAgency ? t('columns.provider') : t('columns.source')}</th>
                 <th className="px-4 py-3">{t('columns.guest')}</th>
                 <th className="px-4 py-3">{t('columns.amount')}</th>
                 <th className="px-4 py-3">{t('columns.total')}</th>
@@ -82,6 +133,9 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                     {b.start.slice(0, 10)} {b.start.slice(11)}–{b.end.slice(11)}
                   </td>
                   <td className="px-4 py-3 font-medium text-primary">{b.activityName}</td>
+                  <td className="px-4 py-3 text-secondary">
+                    {isAgency ? b.providerName : (b.agencyName ?? t('direct'))}
+                  </td>
                   <td className="px-4 py-3 text-secondary">{b.leadGuestName}</td>
                   <td className="px-4 py-3 text-secondary">
                     {b.units > 0 ? t('units', { count: b.units }) : t('people', { count: b.participants })}
@@ -102,6 +156,20 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
             </tbody>
           </table>
         </section>
+      )}
+      {(cursor || page.nextCursor) && (
+        <div className="flex justify-end gap-2">
+          {cursor && (
+            <Button size="sm" color="secondary" href={href({ from, status })}>
+              {t('firstPage')}
+            </Button>
+          )}
+          {page.nextCursor && (
+            <Button size="sm" color="secondary" href={href({ from, status, cursor: page.nextCursor })}>
+              {t('morePage')}
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );

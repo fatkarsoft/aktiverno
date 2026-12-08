@@ -154,5 +154,16 @@ provider's own bookings (phone/walk-in) are confirmed at once; list price snapsh
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| SPR-006-T001 | Booking, lines, allocations; direct booking under activity share lock → session lock → pool locks; price snapshot + manual total; idempotency; cancel releases; allocations in availability and capacity-reduction checks; quote | IN_REVIEW | `booking.test.ts` ✓; `bookings.int.test.ts` ✓ (8, incl. concurrency: pool, session cap, overlapping rentals, idempotent retries); full suite ✓ (87) |
-| SPR-006-T002 | Randevular screens: list by week, new booking (time picker with remaining places, live price, guest), detail with cancel | IN_REVIEW | browser run ✓ |
+| SPR-006-T001 | Booking, lines, allocations; direct booking under activity share lock → session lock → pool locks; price snapshot + manual total; idempotency; cancel releases; allocations in availability and capacity-reduction checks; quote | DONE (PR #19) | `booking.test.ts` ✓; `bookings.int.test.ts` ✓ (8, incl. concurrency: pool, session cap, overlapping rentals, idempotent retries); full suite ✓ (87) |
+| SPR-006-T002 | Randevular screens: list by week, new booking (time picker with remaining places, live price, guest), detail with cancel | DONE (PR #19) | browser run ✓ |
+
+
+## Sprint 7 — Agency booking (started 2026-12-09)
+
+Owner decision (2026-12-09): no partnerships for now — every agency sees every active provider (ADR-0012 confirmed).
+
+| ID | Description | Status | Verification |
+|---|---|---|---|
+| SPR-007-T001 | Agency browse (providers, activities on sale, availability), PENDING bookings with 24 h hold, provider confirm/reject, agency cancel with cut-off, hold expiry job, audit in both organizations, bookings pagination (P2 from S6) | IN_REVIEW | `booking.test.ts` ✓; `agency-bookings.int.test.ts` ✓ (6, incl. concurrency across agencies, isolation, expiry, suspended provider); full suite ✓ (96) |
+| SPR-007-T002 | Agency screens (Organizasyonlar, provider page, booking request, my bookings), provider pending start page + confirm/reject, status filters | IN_REVIEW | browser run ✓ |
+| SPR-007-T003 | `pnpm db:seed`: local test accounts (password = email) and sample activities | IN_REVIEW | seed run twice ✓ |
