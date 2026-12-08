@@ -58,6 +58,9 @@ Tokens are centralized in the Tailwind theme (`src/ui/styles/theme.css`); compon
 ## Implementation notes (Sprint 2)
 
 - Language: Turkish only; all UI text comes from `src/i18n/messages/tr.json` (type-checked keys).
+- Terminology (owner decision 2026-12-08): a bookable time slot (code: session) is **randevu saati**; what an agency books
+  (code: booking) is **randevu**. "Seans" and "rezervasyon" are not used in the UI. Organization = **Organizasyon**
+  (provider), agency = **Acente**.
 - Theme: light/dark via next-themes on the `<html>` class (`light-mode` / `dark-mode`, Untitled UI's dark variant); default = system.
 - Links and menus use React Aria components; `src/ui/providers.tsx` wires React Aria navigation to the Next.js router.
 - Screen code lives in `src/features/<area>/`; `src/app/**/page.tsx` stays thin.

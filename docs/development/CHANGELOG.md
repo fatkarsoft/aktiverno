@@ -5,6 +5,7 @@ Format based on Keep a Changelog. Versions follow SemVer once the application is
 ## [Unreleased]
 
 ### Changed
+- 2026-12-08: Wording — time slots are "randevu saati" and bookings "randevu" across the UI (no more "seans"/"rezervasyon").
 - 2026-12-08: Follow-ups — several opening ranges per weekday; participant minimum checked against the maximum; requirements on archived pools refused with a clear message; agencies see an explanation instead of 404 on provider pages; platform-admin reads audited; consistent `KIND_REQUIRED` errors; no more theme script warning in development. (SPR-004B-T003)
 - 2026-12-08: Platform-managed accounts (ADR-0012) — public sign-up and self-service organization creation removed; Aktiverno admin panel (`/admin`) creates organizations and agencies with their first user, suspends/reactivates them; users choose their password through a one-time set-password link; owners add staff the same way (email invitations removed); `pnpm admin:create` bootstraps a platform admin; organization switcher shown only with several organizations. (SPR-004B-T002)
 - 2026-12-08: Model correction (ADR-0012) — tenants are providers (Organizasyon) or agencies (Acente) instead of operator/partner capabilities; partnerships removed; Turkish-only UI with Europe/Istanbul and TRY (English catalogue, language switcher and per-organization locale settings removed; activity texts are plain Turkish). (SPR-004B-T001)
