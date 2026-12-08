@@ -178,6 +178,26 @@ describe('activities', () => {
     expect(await refused.json()).toMatchObject({ reason: 'NOT_READY', issues: ['CAPACITY_LIMIT_MISSING'] });
   });
 
+  it('never ends with an ACTIVE activity on an archived pool (concurrent activation and archival)', async () => {
+    const op = await operator();
+    for (let round = 0; round < 5; round++) {
+      const { body } = await create(op.jar, { bookingMode: 'SESSION', bookingUnit: 'PARTICIPANT' });
+      const pool = await newPool(op.jar, `Race ${round}`);
+      await call(putRequirements, op.jar, {
+        id: body.id,
+        method: 'PUT',
+        body: { requirements: [{ poolId: pool, mode: 'PER_PARTICIPANT', quantity: 1 }] },
+      });
+      await Promise.all([
+        status(op.jar, body.id, 'ACTIVE'),
+        call(patchPool, op.jar, { id: pool, method: 'PATCH', body: { archived: true } }),
+      ]);
+      const activity = await db().activity.findUniqueOrThrow({ where: { id: body.id } });
+      const archived = (await db().resourcePool.findUniqueOrThrow({ where: { id: pool } })).archivedAt !== null;
+      expect(activity.status === 'ACTIVE' && archived).toBe(false);
+    }
+  });
+
   it('replaces participant categories and validates them', async () => {
     const op = await operator();
     const { body } = await create(op.jar, { bookingMode: 'SESSION', bookingUnit: 'PARTICIPANT' });

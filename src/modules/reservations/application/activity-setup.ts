@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Prisma } from '@/generated/prisma/client';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
 import { recordAudit } from '@/modules/audit';
 import {
@@ -69,13 +70,26 @@ async function operator(ctx: AuthenticatedContext, permission?: Permission) {
  * Requirement modes of an activity, always scoped to the organization from the server-side context. Requirements whose pool
  * is archived count as missing (an archived pool cannot be sold), so activation and active checks see them as absent.
  */
-const modesOf = async (
-  tx: Pick<TransactionClient, 'activityResourceRequirement'>,
-  organizationId: string,
-  activityId: string,
-) =>
-  (
+const modesOf = async (tx: TransactionClient, organizationId: string, activityId: string) => {
+  // Share-lock the pools first: archiving a pool takes its row FOR UPDATE and then checks for ACTIVE activities, so an
+  // activation and an archival of the same pool serialize (whichever commits first, the other sees its result).
+  await tx.$queryRaw(Prisma.sql`
+    SELECT p.id FROM resource_pool p
+    JOIN activity_resource_requirement r ON r.pool_id = p.id
+    WHERE r.activity_id = ${activityId}::uuid AND r.organization_id = ${organizationId} AND p.organization_id = ${organizationId}
+    ORDER BY p.id FOR SHARE OF p`);
+  return (
     await tx.activityResourceRequirement.findMany({
+      where: { activityId, organizationId, pool: { archivedAt: null } },
+      select: { mode: true },
+    })
+  ).map((r) => r.mode);
+};
+
+/** Read-only variant for displaying readiness (no locks). */
+const readModes = async (organizationId: string, activityId: string) =>
+  (
+    await db().activityResourceRequirement.findMany({
       where: { activityId, organizationId, pool: { archivedAt: null } },
       select: { mode: true },
     })
@@ -107,7 +121,7 @@ export async function getActivityDetail(ctx: AuthenticatedContext, activityId: s
   const readiness = await activityReadiness(
     orgCtx,
     activityId,
-    await modesOf(db(), orgCtx.organization.organizationId, activityId),
+    await readModes(orgCtx.organization.organizationId, activityId),
   );
   return { activity, requirements, readiness };
 }
@@ -142,6 +156,12 @@ export async function replaceRequirements(
   const organizationId = orgCtx.organization.organizationId;
   await inTransaction(async (tx) => {
     const activity = await lockActivity(tx, organizationId, activityId);
+    const poolIds = input.requirements.map((r) => r.poolId).sort();
+    if (poolIds.length > 0) {
+      await tx.$queryRaw(
+        Prisma.sql`SELECT id FROM resource_pool WHERE id = ANY(${poolIds}::uuid[]) AND organization_id = ${organizationId} ORDER BY id FOR SHARE`,
+      );
+    }
     const pools = await tx.resourcePool.findMany({
       where: { id: { in: input.requirements.map((r) => r.poolId) }, organizationId, archivedAt: null },
       select: { id: true },
