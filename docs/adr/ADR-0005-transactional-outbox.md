@@ -20,3 +20,10 @@ Events are versioned (`type` + `type_version`) and contain no guest personal dat
 ## Consequences
 + At-least-once delivery with no extra infrastructure.
 − Small delivery latency (polling interval); outbox table needs cleanup.
+
+## Implementation (SPR-003-T008, 2026-12-08)
+- Table `outbox_event` (status, attempts, `next_attempt_at`, `last_error` = error class/code only, no provider messages).
+- `enqueueEvent(tx, …)` and `dispatchOutbox(handlers)` in `src/infrastructure/outbox/outbox.ts`: `FOR UPDATE SKIP LOCKED` batches,
+  exponential backoff (10 s → 1 h), `FAILED` after 10 attempts or without a handler.
+- First event: `MemberInvited` → invitation email. Handlers re-read state (a cancelled invitation sends nothing).
+- `processed_event` is deferred until a consumer needs exactly-once side effects; current handlers tolerate repeats.

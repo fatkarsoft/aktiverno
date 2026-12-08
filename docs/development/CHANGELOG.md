@@ -5,6 +5,7 @@ Format based on Keep a Changelog. Versions follow SemVer once the application is
 ## [Unreleased]
 
 ### Added
+- 2026-12-08: Team management — invite by email with a role, accept/decline, change roles, remove or leave (last owner protected); transactional outbox and background worker (`pnpm worker`) for invitation emails. (SPR-003-T007, T008)
 - 2026-12-08: Organizations — create (caller becomes Owner), switch, profile settings; predefined roles and permissions with capability rules; tenant isolation tests; audit log; same-origin check for API writes. (SPR-003-T001…T006)
 - 2026-12-08: Web UI — Untitled UI app shell, Turkish/English (next-intl, language cookie), light/dark mode, sign-in, sign-up, email verification, forgot/reset password screens. (SPR-002-T005, T006)
 - 2026-12-08: Auth rate limiting per client IP and per (hashed) email with Redis and an in-process fallback. (SPR-002-T004)

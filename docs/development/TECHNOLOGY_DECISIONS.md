@@ -83,3 +83,4 @@ Versions below were checked on 2026-12-07 via official sites/release notes; exac
 Before adding any dependency: purpose and MVP necessity · alternatives considered · license (MIT/Apache/BSD preferred; no paid/copyleft surprises) ·
 maintenance activity and security advisories · compatibility with Next.js 16 / React 19 / Node LTS / ESM · bundle impact (client deps) ·
 record the decision here (and an ADR if architectural).
+| TD-033 | Worker bundling | ADOPTED (Sprint 3) | esbuild 0.28.2 (MIT, dev dependency) bundles `src/worker/index.ts` into `dist/worker.mjs` (`pnpm build:worker`, part of `pnpm build` and the Docker build); npm packages stay external and come from the image's standalone `node_modules`. Alternative tsx at runtime rejected (needs full dev dependencies in the image). |

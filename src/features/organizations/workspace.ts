@@ -5,20 +5,26 @@ import { listMemberships, resolveOrganizationContext } from '@/modules/organizat
 import { localeFromHeaders } from '@/shared/request-context';
 import { requestIdFrom } from '@/shared/request-id';
 
-/** Server-component view of the signed-in user and their (validated) active organization. */
-export async function getWorkspace() {
+/** Authenticated context for server components (null when signed out). */
+export async function getWorkspaceContext(): Promise<AuthenticatedContext | null> {
   const requestHeaders = await headers();
   const session = await getCurrentSession(requestHeaders);
   if (!session) return null;
-  const ctx: AuthenticatedContext = {
+  return {
     requestId: requestIdFrom(requestHeaders),
     locale: localeFromHeaders(requestHeaders),
     user: session.user,
     sessionActiveOrganizationId: session.activeOrganizationId,
     headers: requestHeaders,
   };
-  const [memberships, active] = await Promise.all([listMemberships(session.user.id), resolveOrganizationContext(ctx)]);
-  return { user: session.user, memberships, active };
+}
+
+/** Server-component view of the signed-in user and their (validated) active organization. */
+export async function getWorkspace() {
+  const ctx = await getWorkspaceContext();
+  if (!ctx) return null;
+  const [memberships, active] = await Promise.all([listMemberships(ctx.user.id), resolveOrganizationContext(ctx)]);
+  return { ctx, user: ctx.user, memberships, active };
 }
 
 /** Pages of the organization workspace: session and an organization are required. */

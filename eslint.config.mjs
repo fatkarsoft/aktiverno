@@ -5,7 +5,7 @@ const config = [
   ...nextCoreWebVitals,
   ...nextTypeScript,
   {
-    ignores: ['.next/**', 'node_modules/**', 'src/generated/**', 'coverage/**', 'next-env.d.ts'],
+    ignores: ['.next/**', 'dist/**', 'node_modules/**', 'src/generated/**', 'coverage/**', 'next-env.d.ts'],
   },
   {
     rules: {

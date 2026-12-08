@@ -40,7 +40,7 @@ export function AppHeader({
   const pathname = usePathname();
   const nav = [
     { href: '/', label: t('app.nav.home'), icon: Home02 },
-    { href: '/settings/organization', label: t('app.nav.settings'), icon: Settings01 },
+    { href: '/settings', label: t('app.nav.settings'), icon: Settings01 },
   ];
 
   const isCurrent = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));

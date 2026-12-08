@@ -1,0 +1,44 @@
+import { db } from '@/infrastructure/database/client';
+import { logger } from '@/infrastructure/logging/logger';
+import { dispatchOutbox } from '@/infrastructure/outbox/outbox';
+import { outboxHandlers } from './handlers';
+
+/**
+ * Background worker (ADR-0006): a separate Node.js process from the same image, polling PostgreSQL.
+ * Run: `pnpm worker` (development) or `node worker.mjs` in the image. Several instances may run (SKIP LOCKED).
+ * SIGTERM/SIGINT: finish the current batch, then exit.
+ */
+const POLL_MS = Number(process.env.WORKER_POLL_MS ?? 2000);
+let stopping = false;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function main() {
+  const once = process.argv.includes('--once');
+  logger.info({ event: 'worker.started', pollMs: POLL_MS, once }, 'worker started');
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.on(signal, () => {
+      stopping = true;
+      logger.info({ event: 'worker.stopping', signal }, 'worker stopping');
+    });
+  }
+  while (!stopping) {
+    try {
+      const result = await dispatchOutbox(outboxHandlers);
+      if (result.processed + result.retried + result.failed > 0)
+        logger.info({ event: 'worker.batch', ...result }, 'outbox batch');
+      if (once) break;
+      // Drain quickly while there is work; otherwise wait for the poll interval.
+      if (result.processed + result.retried + result.failed === 0) await sleep(POLL_MS);
+    } catch (error) {
+      logger.error({ event: 'worker.error', err: error }, 'worker batch failed');
+      if (once) process.exitCode = 1;
+      await sleep(POLL_MS);
+      if (once) break;
+    }
+  }
+  await db().$disconnect();
+  logger.info({ event: 'worker.stopped' }, 'worker stopped');
+}
+
+void main();

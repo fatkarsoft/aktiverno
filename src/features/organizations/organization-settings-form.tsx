@@ -7,7 +7,15 @@ import { FormAlert } from '@/features/auth/auth-card';
 import { apiRequest } from './api-client';
 import { OrganizationForm, toRequestBody, type OrganizationFormValues } from './organization-form';
 
-export function OrganizationSettingsForm({ initial, canEdit }: { initial: OrganizationFormValues; canEdit: boolean }) {
+export function OrganizationSettingsForm({
+  organizationId,
+  initial,
+  canEdit,
+}: {
+  organizationId: string;
+  initial: OrganizationFormValues;
+  canEdit: boolean;
+}) {
   const t = useTranslations('org.settings');
   const router = useRouter();
   const [saved, setSaved] = useState(false);
@@ -21,8 +29,16 @@ export function OrganizationSettingsForm({ initial, canEdit }: { initial: Organi
         submitLabel={t('save')}
         onSubmit={async (values) => {
           setSaved(false);
-          const result = await apiRequest('/api/v1/organization', { method: 'PATCH', body: toRequestBody(values) });
-          if (!result.ok) return result;
+          // Bound to the organization shown: if another tab switched organizations, the server answers 412.
+          const result = await apiRequest('/api/v1/organization', {
+            method: 'PATCH',
+            body: toRequestBody(values),
+            headers: { 'x-organization-id': organizationId },
+          });
+          if (!result.ok) {
+            if (result.problem.status === 412) router.refresh();
+            return result;
+          }
           setSaved(true);
           router.refresh();
           return { ok: true };

@@ -1,3 +1,4 @@
+import { Prisma } from '@/generated/prisma/client';
 import { auth } from '@/infrastructure/authentication/auth';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
 import { logger } from '@/infrastructure/logging/logger';
@@ -61,7 +62,7 @@ async function createOnce(
 ): Promise<Membership> {
   const organizationId = uuidv7();
   const capabilities = input.capabilities as Capability[];
-  await inTransaction(async (tx) => {
+  const slug = await inTransaction(async (tx) => {
     const slug = await uniqueSlug(tx, input.name, randomSlug);
     await tx.organization.create({ data: { id: organizationId, name: input.name, slug } });
     await tx.member.create({ data: { id: uuidv7(), organizationId, userId: ctx.user.id, role: 'owner' } });
@@ -88,6 +89,7 @@ async function createOnce(
       requestId: ctx.requestId,
       ...clientInfo(ctx),
     });
+    return slug;
   });
   try {
     await setActiveOrganization(ctx, organizationId);
@@ -99,9 +101,8 @@ async function createOnce(
       'could not activate new organization',
     );
   }
-  const created = (await listMemberships(ctx.user.id)).find((m) => m.organizationId === organizationId);
-  if (!created) throw new AppError('INTERNAL', 'Organization was not created.');
-  return created;
+  // Built from the committed values: a failing read after commit must not turn a successful create into an error.
+  return { organizationId, name: input.name, slug, roles: ['owner'], capabilities, status: 'ACTIVE' };
 }
 
 /** Switch the session's active organization. Organizations the user is not a member of are reported as not found. */
@@ -165,6 +166,10 @@ export async function updateActiveOrganization(ctx: AuthenticatedContext, input:
   const orgCtx = await authorize(ctx, 'organization:update');
   const organizationId = orgCtx.organization.organizationId;
   return inTransaction(async (tx) => {
+    // Serialize concurrent updates so each audit diff compares against the state it actually changed.
+    await tx.$queryRaw(
+      Prisma.sql`SELECT organization_id FROM organization_profile WHERE organization_id = ${organizationId} FOR UPDATE`,
+    );
     const before = await loadProfile(organizationId, tx);
     const { name, ...profile } = input;
     if (name !== undefined) await tx.organization.update({ where: { id: organizationId }, data: { name } });

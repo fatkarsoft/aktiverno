@@ -1,0 +1,29 @@
+// Transactional outbox (ADR-0005): events are written in the business transaction and dispatched by the worker (ADR-0006).
+
+enum OutboxStatus {
+  PENDING
+  PROCESSED
+  FAILED
+
+  @@map("outbox_status")
+}
+
+model OutboxEvent {
+  id             String       @id @db.Uuid
+  type           String
+  typeVersion    Int          @default(1) @map("type_version")
+  organizationId String?      @map("organization_id")
+  aggregateType  String       @map("aggregate_type")
+  aggregateId    String       @map("aggregate_id")
+  /// IDs and non-personal data only (ADR-0005); handlers re-read state.
+  payload        Json
+  occurredAt     DateTime     @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  status         OutboxStatus @default(PENDING)
+  attempts       Int          @default(0)
+  nextAttemptAt  DateTime     @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  processedAt    DateTime?    @map("processed_at") @db.Timestamptz(3)
+  lastError      String?      @map("last_error")
+
+  @@index([status, nextAttemptAt])
+  @@map("outbox_event")
+}

@@ -4,23 +4,58 @@
 Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 3
 
 ## Current Branch
-`feature/SPR-003-organizations` (based on `main` `797b961`, PR #6 merged) — PR 1 of Sprint 3 (organizations core).
+`feature/SPR-003-members-invitations` (based on `main` `643cae9`, PR #7 merged) — PR 2 of Sprint 3.
 
 ## Working Agreement (owner, 2026-12-08)
-- "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions
-  (technology, scope, destructive actions, production).
-- **Merge rule (updated 2026-12-08):** merge when CI (`verify`, `docker`) is green and no Inkspect/Codex finding of severity P1 or
-  security remains. P2/P3 findings are answered and collected into the next PR (no multi-round review loops).
-- The owner runs the app locally (`docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:deploy`, `pnpm dev`; Mailpit on :8025).
+- "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
+- Merge rule: CI (`verify`, `docker`) green and no open P1/security finding → merge; P2/P3 are answered and collected into the next PR.
+- The owner runs the app locally: `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:deploy`, `pnpm dev`,
+  and now `pnpm worker` in a second terminal (sends invitation emails to Mailpit, http://localhost:8025).
 
 ## Last Completed Task
-Sprint 2 closed (PRs #4–#6). PR #6 follow-up P3 (password visibility label not translated) is fixed in this PR via `src/ui/ui-text.tsx`.
+SPR-003-T001…T006 (PR #7). Its P2 findings are fixed here: settings bound to the displayed organization (`X-Organization-Id` → 412),
+stored time zone kept in the selector, profile updates serialized before the audit snapshot, create response built from committed
+values, switcher ignores overlapping switches.
 
 ## Current Task
-SPR-003-T001…T006 → IN_REVIEW (see TASKS.md). Owner decisions: Q-07 predefined roles only, Q-11 self-service capabilities,
-Q-12 no subscriptions for now.
+SPR-003-T007 (members, invitations, team page) and T008 (outbox + worker) → IN_REVIEW.
 
 ## Summary of Changes
+- `outbox_event` table + `src/infrastructure/outbox/outbox.ts` (enqueue in the business transaction; SKIP LOCKED dispatch; backoff).
+- Worker `src/worker/` bundled to `dist/worker.mjs` (esbuild, TD-033); in the image as `node worker.mjs`; CI runs it once against
+  the migrated compose database.
+- Members/invitations use cases (`organizations/application/members.ts`) with domain rules (`membership-rules.ts`): owner role
+  reserved to owners, last owner protected under concurrency (member rows locked), self-leave, invitation replace/cancel/decline,
+  single-use acceptance by the invited verified email, audit for every change, `MemberInvited` → email (tr/en by org locale).
+- API: `/api/v1/members[/{id}]`, `/api/v1/invitations[/{id}]`, `/api/v1/me/invitations[/{id}[/accept|/decline]]`; route wrapper passes params.
+- UI: Settings tabs (Organization, Team), team page (role change, remove/leave with inline confirm, invite, pending list),
+  `/invitations/{id}` landing (sign-in with return), pending invitations on onboarding.
+- Fixed in copied Untitled UI `select-native`: label and select shared one id.
+
+## Commands Executed (sandbox: Node 22, PostgreSQL 16, Redis)
+- `pnpm check` ✓ (132 unit tests); `pnpm test:integration` ✓ (7 files / 48 tests); `pnpm build` ✓ (incl. worker bundle).
+- Browser run with `next start` + `node dist/worker.mjs` + an SMTP sink: create organization → invite → worker sent the email →
+  invitation link anonymously → sign-in with return → accept → member; last owner cannot leave; owner changes role and removes
+  the member; removed user lands on onboarding; audit: created, invited, joined, role_changed, removed.
+
+## Known Issues / Notes
+- `processed_event` deferred (ADR-0005 note). Outbox cleanup job not yet implemented.
+- No resend button for invitations (re-inviting the same address replaces the pending one).
+
+## Pending Decisions
+ADR-0001…0010 still `Proposed`; Q-01…Q-06, Q-08…Q-10, Q-13…Q-18; TD-009, TD-014, TD-020, TD-032.
+
+## Next Action
+1. This PR: CI green and no P1/security finding → merge; Sprint 3 then complete.
+2. Sprint 4 (operator setup: catalog + resources) — confirm scope and Q-01/Q-02/Q-15 with the owner first.
+
+---
+
+## History (previous handoffs)
+
+### Sprint 3 PR 1 (organizations core)
+
+#### Summary of Changes
 - Migration `20261208113355_organizations`: Better Auth `organization`, `member`, `invitation`, `session.active_organization_id`;
   `organization_profile` (capabilities CHECK: one or both of OPERATOR/PARTNER); `audit_log`.
 - `organizations` module: domain (permissions, roles, capability rule, slug/time zone rules), application (`authorize`,
@@ -32,26 +67,17 @@ Q-12 no subscriptions for now.
 - UI: `/onboarding` (create organization; first run and "New organization"), organization switcher in the header,
   `/settings/organization` (read-only without `organization:update`).
 
-## Commands Executed (sandbox: Node 22, PostgreSQL 16, Redis)
+#### Commands Executed (sandbox: Node 22, PostgreSQL 16, Redis)
 - `pnpm check` ✓ (unit 129 tests); `pnpm test:integration` ✓ (6 files / 41 tests incl. `organizations.int.test.ts`); `pnpm build` ✓.
 - Browser run (Playwright + Chrome, `next start`): sign-in without organization → /onboarding; required fields and capability
   required; create → home with capability badge; second organization via switcher; switch back; settings invalid country →
   error, then save; staff member sees read-only settings; audit rows `organization.created`, `organization.updated`.
 
-## Known Issues / Notes
+#### Known Issues / Notes
 - Members, invitations and the outbox/worker follow in the next PR (T007, T008).
 - `audit_log` is insert-only by convention; DB-level REVOKE waits for separate DB roles (TD-013).
 
-## Pending Decisions
-ADR-0001…0010 still `Proposed`; Q-01…Q-06, Q-08…Q-10, Q-13…Q-18; TD-009, TD-014, TD-020, TD-032.
 
-## Next Action
-1. This PR: CI green and no P1/security finding → merge.
-2. Sprint 3 PR 2: members + invitations (accept flow, roles, last owner), outbox + worker, team page.
-
----
-
-## History (previous handoffs)
 
 ### Sprint 2 PR C (UI)
 

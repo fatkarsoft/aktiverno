@@ -64,7 +64,14 @@ export function OrganizationForm({
   const [problem, setProblem] = useState<Problem | null>(null);
   const [capabilitiesMissing, setCapabilitiesMissing] = useState(false);
   const invalid = problem ? invalidFields(problem) : new Set<string>();
-  const timeZones = useMemo(() => Intl.supportedValuesOf('timeZone').map((zone) => ({ label: zone, value: zone })), []);
+  // The stored zone stays selectable even if this browser's list does not contain it (e.g. `UTC`, aliases).
+  const timeZones = useMemo(() => {
+    const zones = Intl.supportedValuesOf('timeZone');
+    return (zones.includes(initial.timeZone) ? zones : [initial.timeZone, ...zones]).map((zone) => ({
+      label: zone,
+      value: zone,
+    }));
+  }, [initial.timeZone]);
 
   // Editing clears server-side field errors: React Aria blocks native submission while a field is invalid.
   const set = <K extends keyof OrganizationFormValues>(key: K, value: OrganizationFormValues[K]) => {
@@ -97,9 +104,11 @@ export function OrganizationForm({
   const errorText = problem
     ? problem.status === 422
       ? t('errors.validation')
-      : problem.status === 403
-        ? t('errors.forbidden')
-        : t('errors.generic')
+      : problem.status === 412
+        ? t('errors.organizationChanged')
+        : problem.status === 403
+          ? t('errors.forbidden')
+          : t('errors.generic')
     : null;
 
   return (

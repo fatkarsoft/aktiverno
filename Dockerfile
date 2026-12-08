@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Production image for the Aktiverno web application (SPR-001-T008, docs/DEPLOYMENT.md §2).
+# Production image for the Aktiverno web application and worker (SPR-001-T008, docs/DEPLOYMENT.md §2).
 # Multi-stage: dependencies → build (Next.js standalone) → small runtime running as a non-root user.
 
 FROM node:24-alpine AS base
@@ -16,7 +16,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # Prisma needs a syntactically valid URL to generate the client; nothing connects at build time.
 ENV DATABASE_URL=postgresql://build:build@localhost:5432/build
-RUN pnpm db:generate && pnpm exec next build
+RUN pnpm db:generate && pnpm exec next build && node scripts/build-worker.mjs
 
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
@@ -24,6 +24,8 @@ WORKDIR /app
 RUN addgroup -S -g 1001 app && adduser -S -u 1001 -G app app
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
+# Background worker (ADR-0006): same image, `node worker.mjs`; uses the packages traced into the standalone node_modules.
+COPY --from=build --chown=app:app /app/dist/worker.mjs ./worker.mjs
 USER app
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \

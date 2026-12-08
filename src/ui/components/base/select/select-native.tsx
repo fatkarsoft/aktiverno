@@ -50,7 +50,7 @@ export const NativeSelect = ({
   return (
     <div className={cx('w-full in-data-input-wrapper:w-max', className)}>
       {label && (
-        <Label htmlFor={selectId} id={selectId} className="mb-1.5">
+        <Label htmlFor={selectId} id={`${selectId}-label`} className="mb-1.5">
           {label}
         </Label>
       )}
@@ -59,8 +59,8 @@ export const NativeSelect = ({
         <select
           {...props}
           id={selectId}
-          aria-describedby={hintId}
-          aria-labelledby={selectId}
+          // Local fix: the label and the select shared one id and aria-labelledby overrode a caller's aria-label.
+          aria-describedby={hint ? hintId : undefined}
           className={cx(
             'appearance-none rounded-lg bg-primary font-medium text-primary shadow-xs ring-1 ring-primary outline-hidden transition duration-100 ease-linear ring-inset placeholder:text-fg-quaternary focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-50',
 

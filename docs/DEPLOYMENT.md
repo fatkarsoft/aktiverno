@@ -26,7 +26,8 @@ flowchart TB
 ```
 
 - Only the proxy publishes ports (80/443). PostgreSQL and Redis are reachable only on the internal Docker network.
-- `web` and `worker` run the same image with different commands; both scale independently later.
+- `web` and `worker` run the same image with different commands (`node server.js` / `node worker.mjs`); both scale independently later.
+  The worker needs the same environment as the web (database, SMTP, auth URL for links); several workers may run (SKIP LOCKED).
 
 ## 2. Images
 
