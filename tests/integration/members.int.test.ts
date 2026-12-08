@@ -237,10 +237,28 @@ describe('members and invitations', () => {
       call(patchMember, '/x', a.jar, { id: mb!, method: 'PATCH', body: { role: 'manager' } }),
       call(patchMember, '/x', b.jar, { id: ma!, method: 'PATCH', body: { role: 'manager' } }),
     ]);
-    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    // the second request waits for the first, is re-checked under the lock (no longer an owner) and is refused
+    const statuses = results.map((r) => r.status).sort();
+    expect(statuses[0]).toBe(200);
+    expect([403, 409]).toContain(statuses[1]);
     const owners = await db().member.count({ where: { organizationId: org.organizationId, role: 'owner' } });
     expect(owners).toBe(1);
   });
+
+  it('runs slow handlers outside the claim transaction (no transaction timeout)', async () => {
+    const owner = await user();
+    await organizationOf(owner);
+    const { invitationId } = await (await invite(owner.jar, uniqueEmail())).json();
+    const slow = {
+      ...outboxHandlers,
+      // longer than Prisma's 5 s interactive-transaction timeout; other pending events finish immediately
+      MemberInvited: (event: { aggregateId: string }) =>
+        new Promise<void>((resolve) => setTimeout(resolve, event.aggregateId === invitationId ? 5_500 : 0)),
+    };
+    await dispatchOutbox(slow, { batchSize: 1000 });
+    const event = await db().outboxEvent.findFirstOrThrow({ where: { aggregateId: invitationId } });
+    expect(event).toMatchObject({ status: 'PROCESSED', attempts: 1 });
+  }, 20_000);
 
   it('retries a failing email delivery with backoff', async () => {
     const owner = await user();

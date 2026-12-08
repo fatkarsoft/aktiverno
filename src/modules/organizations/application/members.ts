@@ -11,7 +11,7 @@ import type { AuthenticatedContext } from '@/modules/identity';
 import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
 import { checkRoleChange, normalizeEmail, type MembershipViolation } from '../domain/membership-rules';
-import { ROLES, isRole, parseRoles, type Role } from '../domain/permissions';
+import { ROLES, effectivePermissions, isRole, parseRoles, type Permission, type Role } from '../domain/permissions';
 import { authorize, type OrganizationContext } from './organization-context';
 import { setActiveOrganization } from './manage-organization';
 
@@ -68,6 +68,26 @@ async function lockMembers(tx: TransactionClient, organizationId: string) {
 
 const primaryRole = (value: string): Role | null => parseRoles(value)[0] ?? null;
 
+/**
+ * Re-check the actor inside the transaction, after the locks are held: `authorize()` ran before, and a concurrent change
+ * may have demoted or removed the actor meanwhile. Returns the actor's current roles.
+ */
+async function revalidateActor(
+  tx: TransactionClient,
+  orgCtx: OrganizationContext,
+  permission?: Permission,
+): Promise<Role[]> {
+  const rows = await tx.$queryRaw<{ role: string }[]>(
+    Prisma.sql`SELECT role FROM member WHERE organization_id = ${orgCtx.organization.organizationId} AND user_id = ${orgCtx.user.id} FOR SHARE`,
+  );
+  const roles = rows[0] ? parseRoles(rows[0].role) : [];
+  if (roles.length === 0) throw new AppError('NOT_FOUND', 'Organization not found.');
+  if (permission && !effectivePermissions(roles, orgCtx.organization.capabilities).includes(permission)) {
+    throw new AppError('FORBIDDEN', 'You do not have permission to do this.', { extensions: { permission } });
+  }
+  return roles;
+}
+
 export type MemberView = {
   memberId: string;
   userId: string;
@@ -101,12 +121,13 @@ export async function updateMemberRole(ctx: AuthenticatedContext, memberId: stri
   const organizationId = orgCtx.organization.organizationId;
   await inTransaction(async (tx) => {
     const { members, ownerCount } = await lockMembers(tx, organizationId);
+    const actorRoles = await revalidateActor(tx, orgCtx, 'member:update');
     const target = members.find((m) => m.id === memberId);
     if (!target) throw new AppError('NOT_FOUND', 'Member not found.');
     const current = primaryRole(target.role);
     if (current === role) return;
     const violation = checkRoleChange({
-      actorRoles: orgCtx.organization.roles,
+      actorRoles,
       targetCurrentRole: current,
       targetNewRole: role,
       ownerCount,
@@ -132,14 +153,10 @@ export async function removeMember(ctx: AuthenticatedContext, memberId: string) 
     const target = members.find((m) => m.id === memberId);
     if (!target) throw new AppError('NOT_FOUND', 'Member not found.');
     const leaving = target.userId === ctx.user.id;
-    if (!leaving && !orgCtx.permissions.includes('member:remove')) {
-      throw new AppError('FORBIDDEN', 'You do not have permission to do this.', {
-        extensions: { permission: 'member:remove' },
-      });
-    }
+    const actorRoles = await revalidateActor(tx, orgCtx, leaving ? undefined : 'member:remove');
     const current = primaryRole(target.role);
     const violation = checkRoleChange({
-      actorRoles: leaving && current === 'owner' ? ['owner'] : orgCtx.organization.roles,
+      actorRoles: leaving && current === 'owner' ? ['owner'] : actorRoles,
       targetCurrentRole: current,
       targetNewRole: null,
       ownerCount,
@@ -192,14 +209,19 @@ export async function inviteMember(ctx: AuthenticatedContext, input: z.infer<typ
   const orgCtx = await authorize(ctx, 'member:invite');
   const organizationId = orgCtx.organization.organizationId;
   const email = normalizeEmail(input.email);
-  const violation = checkRoleChange({
-    actorRoles: orgCtx.organization.roles,
-    targetCurrentRole: null,
-    targetNewRole: input.role,
-    ownerCount: 1,
-  });
-  if (violation) throw violationError(violation);
   return inTransaction(async (tx) => {
+    // Serialize invitations per organization + address (replacement below) and re-check the inviter under lock.
+    await tx.$executeRaw(
+      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`invitation:${organizationId}:${email}`}))`,
+    );
+    const actorRoles = await revalidateActor(tx, orgCtx, 'member:invite');
+    const violation = checkRoleChange({
+      actorRoles,
+      targetCurrentRole: null,
+      targetNewRole: input.role,
+      ownerCount: 1,
+    });
+    if (violation) throw violationError(violation);
     const existing = await tx.member.findFirst({ where: { organizationId, user: { email } }, select: { id: true } });
     if (existing)
       throw new AppError('CONFLICT', 'This person is already a member.', { extensions: { reason: 'ALREADY_MEMBER' } });
@@ -226,6 +248,7 @@ export async function inviteMember(ctx: AuthenticatedContext, input: z.infer<typ
 export async function cancelInvitation(ctx: AuthenticatedContext, invitationId: string) {
   const orgCtx = await authorize(ctx, 'member:invite');
   await inTransaction(async (tx) => {
+    await revalidateActor(tx, orgCtx, 'member:invite');
     const updated = await tx.invitation.updateMany({
       where: { id: invitationId, organizationId: orgCtx.organization.organizationId, status: 'pending' },
       data: { status: 'canceled' },

@@ -57,7 +57,11 @@ export function TeamManager({
     setNotice(null);
     try {
       const result = await action();
-      if (!result.ok) return setError(t(`team.errors.${teamErrorKey(result.problem)}`));
+      if (!result.ok) {
+        // Another tab switched organizations: show the message and reload this page for the active organization.
+        if (result.problem.status === 412) router.refresh();
+        return setError(t(`team.errors.${teamErrorKey(result.problem)}`));
+      }
       if (success) setNotice(success);
       setConfirming(null);
       router.refresh();

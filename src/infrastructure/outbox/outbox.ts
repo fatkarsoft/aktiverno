@@ -57,55 +57,74 @@ const describe = (error: unknown) => {
   return 'UnknownError';
 };
 
-/** Dispatch one batch of due events. Returns how many were processed, retried and failed. */
+/** How long a claimed event stays reserved for its worker; after that another worker may retry it (crash safety). */
+export const CLAIM_LEASE_MS = 5 * 60 * 1000;
+
+/**
+ * Dispatch one batch of due events. Claiming is a short transaction (rows locked with SKIP LOCKED, attempt counted, lease
+ * set); handlers then run outside any transaction, so slow SMTP calls cannot hit the transaction timeout or hold locks.
+ * Returns how many were processed, retried and failed.
+ */
 export async function dispatchOutbox(
   handlers: Readonly<Record<string, OutboxHandler>>,
   options: { batchSize?: number } = {},
 ) {
   const result = { processed: 0, retried: 0, failed: 0 };
-  await inTransaction(async (tx) => {
+  const claimed = await inTransaction(async (tx) => {
     const due = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT id FROM outbox_event
       WHERE status = 'PENDING' AND next_attempt_at <= now()
       ORDER BY next_attempt_at, id
       LIMIT ${options.batchSize ?? 20}
       FOR UPDATE SKIP LOCKED`);
-    if (due.length === 0) return;
-    const events = await tx.outboxEvent.findMany({
-      where: { id: { in: due.map((row) => row.id) } },
-      orderBy: { id: 'asc' },
+    if (due.length === 0) return [];
+    const ids = due.map((row) => row.id);
+    await tx.outboxEvent.updateMany({
+      where: { id: { in: ids } },
+      data: { attempts: { increment: 1 }, nextAttemptAt: new Date(Date.now() + CLAIM_LEASE_MS) },
     });
-    for (const event of events) {
-      const handler = handlers[event.type];
-      const attempts = event.attempts + 1;
-      try {
-        if (!handler) throw new Error(`No handler for ${event.type}`);
-        await handler({ ...event, attempts });
-        await tx.outboxEvent.update({
-          where: { id: event.id },
-          data: { status: 'PROCESSED', attempts, processedAt: new Date(), lastError: null },
-        });
-        result.processed += 1;
-      } catch (error) {
-        const failed = !handler || attempts >= MAX_ATTEMPTS;
-        await tx.outboxEvent.update({
-          where: { id: event.id },
-          data: {
-            status: failed ? 'FAILED' : 'PENDING',
-            attempts,
-            lastError: describe(error),
-            nextAttemptAt: new Date(Date.now() + retryDelayMs(attempts)),
-          },
-        });
-        logger.warn(
-          { event: 'outbox.handler_failed', outboxId: event.id, type: event.type, attempts, failed, err: error },
-          'outbox handler failed',
-        );
-        if (failed) result.failed += 1;
-        else result.retried += 1;
-      }
-    }
+    return tx.outboxEvent.findMany({ where: { id: { in: ids } }, orderBy: { id: 'asc' } });
   });
+
+  for (const event of claimed) {
+    const handler = handlers[event.type];
+    // Only the claim that is still current may record the outcome (a lease that expired was re-claimed elsewhere).
+    const current = { id: event.id, status: 'PENDING' as const, attempts: event.attempts };
+    try {
+      if (!handler) throw new Error(`No handler for ${event.type}`);
+      await handler(event);
+      await db().outboxEvent.updateMany({
+        where: current,
+        data: { status: 'PROCESSED', processedAt: new Date(), lastError: null },
+      });
+      result.processed += 1;
+    } catch (error) {
+      const failed = !handler || event.attempts >= MAX_ATTEMPTS;
+      const lastError = describe(error);
+      await db().outboxEvent.updateMany({
+        where: current,
+        data: {
+          status: failed ? 'FAILED' : 'PENDING',
+          lastError,
+          nextAttemptAt: new Date(Date.now() + retryDelayMs(event.attempts)),
+        },
+      });
+      // Only the error class/code is logged: provider messages can contain recipient addresses.
+      logger.warn(
+        {
+          event: 'outbox.handler_failed',
+          outboxId: event.id,
+          type: event.type,
+          attempts: event.attempts,
+          failed,
+          error: lastError,
+        },
+        'outbox handler failed',
+      );
+      if (failed) result.failed += 1;
+      else result.retried += 1;
+    }
+  }
   return result;
 }
 
