@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { openingHoursValid, readinessIssues, requirementModesValid, type ActivityFacts } from './activity';
 
 const base: ActivityFacts = {
-  name: { tr: 'ATV Turu' },
+  name: 'ATV Turu',
   bookingMode: 'SESSION',
   bookingUnit: 'PARTICIPANT',
   durationMinutes: 60,
@@ -25,7 +25,7 @@ describe('readinessIssues', () => {
     expect(
       readinessIssues({
         ...base,
-        name: { tr: ' ', en: null },
+        name: ' ',
         durationMinutes: null,
         categoryWeights: [0],
         requirementModes: [],

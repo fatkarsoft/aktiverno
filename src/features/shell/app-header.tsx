@@ -10,7 +10,6 @@ import { FormAlert } from '@/features/auth/auth-card';
 import { AppLogo } from '@/ui/app-logo';
 import { Avatar } from '@/ui/components/base/avatar/avatar';
 import { Dropdown } from '@/ui/components/base/dropdown/dropdown';
-import { LanguageSwitcher } from '@/ui/language-switcher';
 import { OrganizationSwitcher, type SwitcherOrganization } from './organization-switcher';
 import { ThemeToggle } from '@/ui/theme-toggle';
 import { cx } from '@/ui/utils/cx';
@@ -30,19 +29,19 @@ export function AppHeader({
   user,
   organizations,
   activeOrganizationId,
-  isOperator,
+  isProvider,
 }: {
   user: ShellUser;
   organizations: SwitcherOrganization[];
   activeOrganizationId: string;
-  isOperator: boolean;
+  isProvider: boolean;
 }) {
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
   const nav = [
     { href: '/', label: t('app.nav.home'), icon: Home02 },
-    ...(isOperator
+    ...(isProvider
       ? [
           { href: '/activities', label: t('activities.nav'), icon: Compass03 },
           { href: '/resources', label: t('resources.nav'), icon: Truck01 },
@@ -95,7 +94,6 @@ export function AppHeader({
           </nav>
         </div>
         <div className="flex items-center gap-1">
-          <LanguageSwitcher />
           <ThemeToggle />
           <Dropdown.Root>
             <AriaButton

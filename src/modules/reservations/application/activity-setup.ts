@@ -16,7 +16,7 @@ import {
   type updateActivitySchema,
 } from '@/modules/catalog';
 import type { AuthenticatedContext } from '@/modules/identity';
-import { authorize, requireCapability, type Permission } from '@/modules/organizations';
+import { authorize, requireKind, type Permission } from '@/modules/organizations';
 import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
 
@@ -58,11 +58,11 @@ export type RequirementView = {
 export type ActivityDetail = { activity: ActivityView; requirements: RequirementView[]; readiness: ReadinessIssue[] };
 
 /** Organization of the (already authorized) caller; used to scope requirement reads. */
-const organizationOf = async (ctx: AuthenticatedContext) => (await operator(ctx)).organization.organizationId;
+const organizationOf = async (ctx: AuthenticatedContext) => (await provider(ctx)).organization.organizationId;
 
-async function operator(ctx: AuthenticatedContext, permission?: Permission) {
+async function provider(ctx: AuthenticatedContext, permission?: Permission) {
   const orgCtx = await authorize(ctx, permission);
-  requireCapability(orgCtx, 'OPERATOR');
+  requireKind(orgCtx, 'PROVIDER');
   return orgCtx;
 }
 
@@ -96,7 +96,7 @@ const readModes = async (organizationId: string, activityId: string) =>
   ).map((r) => r.mode);
 
 export async function listRequirements(ctx: AuthenticatedContext, activityId: string): Promise<RequirementView[]> {
-  const orgCtx = await operator(ctx);
+  const orgCtx = await provider(ctx);
   const rows = await db().activityResourceRequirement.findMany({
     where: { activityId, organizationId: orgCtx.organization.organizationId },
     include: { pool: { select: { name: true } } },
@@ -113,7 +113,7 @@ export async function listRequirements(ctx: AuthenticatedContext, activityId: st
 }
 
 export async function getActivityDetail(ctx: AuthenticatedContext, activityId: string): Promise<ActivityDetail> {
-  const orgCtx = await operator(ctx);
+  const orgCtx = await provider(ctx);
   const [activity, requirements] = await Promise.all([
     getActivity(orgCtx, activityId),
     listRequirements(orgCtx, activityId),
@@ -152,7 +152,7 @@ export async function replaceRequirements(
   activityId: string,
   input: z.infer<typeof requirementsSchema>,
 ) {
-  const orgCtx = await operator(ctx, 'activity:manage');
+  const orgCtx = await provider(ctx, 'activity:manage');
   const organizationId = orgCtx.organization.organizationId;
   await inTransaction(async (tx) => {
     const activity = await lockActivity(tx, organizationId, activityId);
@@ -211,7 +211,7 @@ export async function changeActivityStatus(
   activityId: string,
   status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED',
 ) {
-  const orgCtx = await operator(ctx, 'activity:manage');
+  const orgCtx = await provider(ctx, 'activity:manage');
   await inTransaction(async (tx) => {
     await lockActivity(tx, orgCtx.organization.organizationId, activityId);
     await setActivityStatusInTx(

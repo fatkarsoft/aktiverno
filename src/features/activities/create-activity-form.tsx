@@ -16,8 +16,7 @@ export function CreateActivityForm({ organizationId }: { organizationId: string 
   const router = useRouter();
   const action = useActivityAction();
   const [type, setType] = useState('');
-  const [nameTr, setNameTr] = useState('');
-  const [nameEn, setNameEn] = useState('');
+  const [name, setName] = useState('');
   const [mode, setMode] = useState<BookingMode>('SESSION');
   const [unit, setUnit] = useState<BookingUnit>('PARTICIPANT');
 
@@ -28,7 +27,7 @@ export function CreateActivityForm({ organizationId }: { organizationId: string 
         method: 'POST',
         body: {
           type: type.trim(),
-          name: { tr: nameTr.trim() || null, en: nameEn.trim() || null },
+          name: name.trim(),
           bookingMode: mode,
           bookingUnit: unit,
         },
@@ -45,7 +44,7 @@ export function CreateActivityForm({ organizationId }: { organizationId: string 
     >
       <h2 className="text-md font-semibold text-primary">{t('create.title')}</h2>
       {action.error && <FormAlert>{action.error}</FormAlert>}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Input
           label={t('create.type')}
           placeholder={t('create.typePlaceholder')}
@@ -56,14 +55,13 @@ export function CreateActivityForm({ organizationId }: { organizationId: string 
           maxLength={60}
         />
         <Input
-          label={t('create.nameTr')}
-          value={nameTr}
-          onChange={setNameTr}
-          isRequired={!nameEn}
+          label={t('create.name')}
+          value={name}
+          onChange={setName}
+          isRequired
           hideRequiredIndicator
           maxLength={120}
         />
-        <Input label={t('create.nameEn')} value={nameEn} onChange={setNameEn} maxLength={120} />
       </div>
       <div className="grid gap-6 sm:grid-cols-2">
         <div className="flex flex-col gap-3">

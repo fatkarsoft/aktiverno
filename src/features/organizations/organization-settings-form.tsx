@@ -32,7 +32,7 @@ export function OrganizationSettingsForm({
           // Bound to the organization shown: if another tab switched organizations, the server answers 412.
           const result = await apiRequest('/api/v1/organization', {
             method: 'PATCH',
-            body: toRequestBody(values),
+            body: toRequestBody(values, false),
             headers: { 'x-organization-id': organizationId },
           });
           if (!result.ok) {

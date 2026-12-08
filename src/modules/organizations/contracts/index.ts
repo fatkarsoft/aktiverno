@@ -1,10 +1,9 @@
 /** Public API of the organizations module (ADR-0002, ADR-0008). Other code imports only from here. */
 export * from './permissions';
-export { CURRENCIES, type Currency } from '../domain/organization';
 export {
   authorize,
   listMemberships,
-  requireCapability,
+  requireKind,
   resolveOrganizationContext,
   type Membership,
   type OrganizationContext,

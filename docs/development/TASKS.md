@@ -116,4 +116,18 @@ configurable in the UI with organization defaults and per-activity overrides (Q-
 | ID | Description | Status | Verification |
 |---|---|---|---|
 | SPR-004-T001 | Resource pools (quantity or tracked units), units, unavailability windows; capacity never exceeded by unavailability; screens | DONE | `resources.int.test.ts` ✓ (7 incl. concurrency, tenant isolation); `capacity.test.ts`, `zoned-time.test.ts` ✓; browser run ✓ |
-| SPR-004-T002 | Activities: booking mode (SESSION/RENTAL) + unit (PARTICIPANT/RESOURCE), durations/buffers, rental rules, participant categories, resource requirements, policies; organization default cut-offs; screens | IN_REVIEW | `activities.int.test.ts` ✓ (5); `activity.test.ts` ✓; browser run ✓ |
+| SPR-004-T002 | Activities: booking mode (SESSION/RENTAL) + unit (PARTICIPANT/RESOURCE), durations/buffers, rental rules, participant categories, resource requirements, policies; organization default cut-offs; screens | DONE (PR #10) | `activities.int.test.ts` ✓ (5); `activity.test.ts` ✓; browser run ✓ |
+
+---
+
+## Sprint 4b — Model correction (ADR-0012, owner 2026-12-08)
+
+Owner decisions: tenants are **Organizasyon** (provider) or **Acente** (agency); no public sign-up — the Aktiverno administration
+creates tenants; agencies see all providers; every agency booking is approved by the provider; Turkish only, Europe/Istanbul, TRY;
+one organization per user for now (model stays multi-organization).
+
+| ID | Description | Status | Verification |
+|---|---|---|---|
+| SPR-004B-T001 | Organization kinds (`PROVIDER`/`AGENCY`) replace capabilities; partnerships and `partnership:*` removed; Turkish-only (English catalogue, switcher, per-org locale/time zone/currency removed; `{tr,en}` texts → text); forms and labels | IN_REVIEW | `pnpm check` ✓ (129 unit); `pnpm test:integration` ✓ (63); `pnpm build`; browser run |
+| SPR-004B-T002 | Disable sign-up and self-service onboarding; super admin bootstrap (CLI); `/admin` panel: create organization/agency + first user with set-password link, suspend; owners add staff with set-password links; hide organization switcher | TODO | – |
+| SPR-004B-T003 | PR #10 P2 follow-ups: participant min ≤ max, multiple opening ranges per weekday in the editor, reject archived requirements, requirement replace vs. archival | TODO | – |

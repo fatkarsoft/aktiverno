@@ -26,18 +26,18 @@ Never implement around an open question by inventing a rule; implement the propo
 | audit:read | ✓ | ✓ | – | – | – |
 
 - BR-ROL-01 Roles are permission bundles; code checks permissions, never role names.
-- BR-ROL-02 Permissions only apply where the organization has the relevant capability (e.g. `activity:manage` requires `OPERATOR`).
+- BR-ROL-02 Permissions only apply where the organization's kind allows them (ADR-0012): catalogue, resource, schedule and pricing management and `booking:complete` require a `PROVIDER` (Organizasyon); an `AGENCY` (Acente) books and reads. Mismatch → 403 `KIND_REQUIRED`.
 - BR-ROL-03 An organization always has at least one active Owner.
 - BR-ROL-04 "Sales Staff — own only": sees reports for bookings they created. [ASSUMPTION]
 - Platform Super Admin is a user-level flag, outside organization roles.
 
-## 3. Partnerships
+## 3. Tenant Kinds and Agency Access (ADR-0012; replaces partnerships)
 
-- BR-PRT-01 A partner can view availability and book only for operators with an `ACTIVE` partnership and only for activities the partnership allows.
-- BR-PRT-02 Partnership states: `INVITED → ACTIVE`, `INVITED → DECLINED`, `INVITED → EXPIRED`, `ACTIVE ↔ SUSPENDED`, `ACTIVE|SUSPENDED → TERMINATED` (terminal).
-- BR-PRT-03 Suspension/termination blocks new bookings and modifications by that partner. Existing future bookings remain valid; operator decides whether to cancel them. [PENDING Q-10]
-- BR-PRT-04 One partnership per (operator, partner) pair; re-partnering after termination creates a new record.
-- BR-PRT-05 An organization cannot partner with itself (own bookings are "direct bookings").
+- BR-PRT-01 Every tenant is either a `PROVIDER` (Organizasyon: ATV, balloon…) or an `AGENCY` (Acente). The kind is set by the platform administration at creation and cannot be changed by the tenant.
+- BR-PRT-02 Agencies see and book every `ACTIVE` provider; there is no partnership step in the MVP.
+- BR-PRT-03 Agency bookings are always created `PENDING` (capacity held) and confirmed or rejected by the provider. The activity's confirmation mode applies only to the future direct-customer channel.
+- BR-PRT-04 Tenants are created by the platform administration (no public sign-up). A user belongs to one organization for now; memberships stay many-to-many.
+- BR-PRT-05 Locale is fixed: Turkish UI, `Europe/Istanbul`, `TRY`.
 
 ## 4. Capacity Model
 

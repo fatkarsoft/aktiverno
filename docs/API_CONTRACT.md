@@ -46,21 +46,18 @@ Initial problem codes: `VALIDATION_FAILED` (400/422), `UNAUTHENTICATED` (401), `
 
 ## 3. Endpoint Overview (v1)
 
-Capability column: O = operator, P = partner, A = platform admin, U = any authenticated user.
+Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGENCY`), A = platform admin, U = any authenticated user. Wrong kind → 403 `KIND_REQUIRED`.
 
 | Method & path | Purpose | Cap. | Permission |
 |---|---|---|---|
 | `GET /me` | `{ user, memberships[], activeOrganizationId, permissions[] }` (Sprint 3) | U | – |
 | `POST /me/active-organization` | Switch active organization `{ organizationId }` → 204; non-member → 404 | U | membership |
-| `GET /organizations`, `POST /organizations` | My organizations; create (caller becomes Owner, becomes active) | U | verified email |
-| `GET/PATCH /organization` | Active organization profile (GET: any member, incl. own roles/permissions) | O/P | PATCH: `organization:update` |
+| `GET /organizations`, `POST /organizations` | My organizations; create `{name, legalName, kind, taxNumber?, contactEmail?, contactPhone?}` (caller becomes Owner, becomes active). Moves to the platform admin panel in PR 2 (ADR-0012) | U | verified email |
+| `GET/PATCH /organization` | Active organization profile (GET: any member, incl. own roles/permissions); PATCH cannot change `kind` (422) | O/P | PATCH: `organization:update` |
 | `GET /members`, `PATCH/DELETE /members/{id}` | Members (GET: any member; PATCH `{role}`; DELETE also = leave). Owner role only granted/changed by owners; last owner protected (409 `LAST_OWNER`) | O/P | `member:update` / `member:remove` |
 | `POST /invitations`, `GET /invitations`, `DELETE /invitations/{id}` | Employee invitations (7 days; email sent by the worker via the outbox) | O/P | `member:invite` |
 | `GET /me/invitations`, `GET /me/invitations/{id}`, `POST /me/invitations/{id}/accept`, `POST /me/invitations/{id}/decline` | Invitations addressed to the signed-in user's verified email (others: 404) | U | – |
-| `GET /partners` | Operator: my partners | O | `partnership:read` |
-| `GET /operators` | Partner: my operators | P | `partnership:read` |
-| `POST /partnerships`, `POST /partnerships/{id}:accept|decline|suspend|resume|terminate` | Partnership lifecycle | O/P | `partnership:manage` |
-| `PUT /partnerships/{id}/activities` | Allowed activities | O | `partnership:manage` |
+| `GET /providers` (planned) | Agency: browse all active providers and their activities (replaces partnerships, ADR-0012) | P | `activity:read` |
 | `GET/POST /activity-types`, `GET/PATCH /activity-types/{id}` | Activity types | O | `activity:manage` |
 | `GET/POST /activities`, `GET/PATCH /activities/{id}`, `POST /activities/{id}:archive` | Activities incl. participant categories | O (P read via partnership) | `activity:*` |
 | `PUT /activities/{id}/resource-requirements` | Replace requirements (modes PER_PARTICIPANT/PER_BOOKING/PER_GROUP, or PER_UNIT for activities booked by resource count, ADR-0011) | O | `activity:manage` |
@@ -115,7 +112,6 @@ Event names are past tense, versioned (`BookingCreated.v1`). Payloads contain ID
 |---|---|---|
 | `OrganizationCreated` | organizations | subscriptions (default plan), audit |
 | `MemberInvited` | organizations | notifications (email) |
-| `PartnerInvited`, `PartnershipActivated`, `PartnershipSuspended`, `PartnershipTerminated` | partnerships | notifications, realtime |
 | `ActivityCreated`, `ActivityUpdated` | catalog | (realtime) |
 | `ResourceUnavailable`, `CapacityChanged` | reservations | realtime (availability refresh) |
 | `BookingCreated`, `BookingUpdated`, `BookingConfirmed`, `BookingCancelled`, `BookingCompleted`, `BookingMarkedNoShow`, `BookingHoldExpired` | reservations | notifications, realtime |

@@ -2,11 +2,6 @@
   "common": {
     "appName": "Aktiverno",
     "tagline": "Her deneyimin gücü.",
-    "language": "Dil",
-    "languages": {
-      "tr": "Türkçe",
-      "en": "English"
-    },
     "theme": {
       "toggle": "Temayı değiştir",
       "light": "Açık tema",
@@ -100,15 +95,19 @@
       "title": "Hoş geldiniz, {name}",
       "subtitle": "{organization} çalışma alanınız.",
       "emptyTitle": "Kurulum devam ediyor",
-      "emptyBody": "Aktiviteler, kaynaklar ve partnerlikler sonraki adımlarda eklenecek."
+      "emptyBody": "Randevular ve raporlar sonraki adımlarda eklenecek."
     }
   },
   "org": {
     "switcher": "Organizasyon değiştir",
     "create": "Yeni organizasyon",
-    "capabilities": {
-      "OPERATOR": "Operatör",
-      "PARTNER": "Acente / Partner"
+    "kinds": {
+      "PROVIDER": "Organizasyon",
+      "AGENCY": "Acente"
+    },
+    "kindHints": {
+      "PROVIDER": "Aktivite düzenler ve kapasite sunar (ATV, balon, tekne…).",
+      "AGENCY": "Organizasyonların aktiviteleri için randevu alır (acente, otel…)."
     },
     "roles": {
       "owner": "Sahip",
@@ -120,21 +119,14 @@
     "form": {
       "name": "Organizasyon adı",
       "namePlaceholder": "Örn. Kapadokya Balon Turları",
-      "nameHint": "Ekipte ve partnerlerinizde görünen ad.",
+      "nameHint": "Ekibinizde ve iş ortaklarınızda görünen ad.",
       "legalName": "Ticari unvan",
       "legalNamePlaceholder": "Örn. Kapadokya Balon Turizm A.Ş.",
-      "capabilities": "Organizasyon türü",
-      "capabilitiesHint": "Birini veya ikisini seçin.",
-      "operatorHint": "Aktivite düzenliyor ve kapasite satıyorum (ATV, balon, tekne…).",
-      "partnerHint": "Operatörlerin aktivitelerini müşterilerime satıyorum (acente, otel…).",
-      "country": "Ülke kodu",
-      "timeZone": "Saat dilimi",
-      "currency": "Varsayılan para birimi",
-      "locale": "Varsayılan dil",
       "taxNumber": "Vergi numarası (isteğe bağlı)",
       "contactEmail": "İletişim e-postası (isteğe bağlı)",
       "contactPhone": "İletişim telefonu (isteğe bağlı)",
-      "capabilitiesRequired": "En az bir tür seçin."
+      "kind": "Tür",
+      "kindFixed": "Tür, hesap oluşturulduktan sonra değiştirilemez."
     },
     "onboarding": {
       "title": "Organizasyonunuzu oluşturun",
@@ -313,8 +305,7 @@
       "title": "Yeni aktivite",
       "type": "Tür",
       "typePlaceholder": "Örn. ATV, Balon, Tekne",
-      "nameTr": "Ad (Türkçe)",
-      "nameEn": "Ad (İngilizce)",
+      "name": "Ad",
       "mode": "Satış modu",
       "unit": "Rezervasyon birimi",
       "submit": "Aktivite oluştur"
@@ -323,11 +314,8 @@
       "back": "Aktiviteler",
       "general": "Genel bilgiler",
       "description": "Açıklama",
-      "descriptionTr": "Açıklama (Türkçe)",
-      "descriptionEn": "Açıklama (İngilizce)",
       "meetingPoint": "Buluşma noktası",
-      "requirementsTr": "Koşullar / uyarılar (Türkçe)",
-      "requirementsEn": "Koşullar / uyarılar (İngilizce)",
+      "requirements": "Gereksinimler",
       "timing": "Süre ve zamanlama",
       "duration": "Seans süresi (dakika)",
       "preparation": "Hazırlık süresi (dakika)",
@@ -355,10 +343,9 @@
       "confirmation": "Onay",
       "confirmationModes": {
         "AUTO": "Otomatik onay",
-        "MANUAL": "Operatör onayı gerekir"
+        "MANUAL": "Organizasyon onayı gerekir"
       },
-      "policyTr": "İptal politikası (Türkçe)",
-      "policyEn": "İptal politikası (İngilizce)",
+      "policy": "İptal politikası",
       "fee": "İptal ücreti (%) — sadece bilgi",
       "save": "Kaydet",
       "saved": "Kaydedildi."
@@ -367,8 +354,7 @@
       "title": "Katılımcı türleri",
       "hint": "Kapasite ağırlığı: kişinin kaç yer kapladığı (bebek için 0).",
       "code": "Kod",
-      "nameTr": "Ad (Türkçe)",
-      "nameEn": "Ad (İngilizce)",
+      "name": "Ad",
       "weight": "Ağırlık",
       "minAge": "En az yaş",
       "maxAge": "En çok yaş",
@@ -420,8 +406,7 @@
       "subtitle": "Tüm aktiviteler için varsayılanlar. Aktivite bazında değiştirilebilir.",
       "bookingCutoff": "Satış kapanışı (başlangıçtan önce, dakika)",
       "cancellationCutoff": "Ücretsiz iptal sınırı (başlangıçtan önce, dakika)",
-      "policyTr": "Varsayılan iptal politikası (Türkçe)",
-      "policyEn": "Varsayılan iptal politikası (İngilizce)",
+      "policy": "Varsayılan iptal politikası",
       "save": "Kaydet",
       "saved": "Kaydedildi.",
       "readOnly": "Bu ayarları yalnızca sahip ve yöneticiler değiştirebilir."

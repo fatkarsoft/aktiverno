@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         user={{ name: user.name, email: user.email }}
         organizations={memberships.map(({ organizationId, name }) => ({ organizationId, name }))}
         activeOrganizationId={active.organization.organizationId}
-        isOperator={active.organization.capabilities.includes('OPERATOR')}
+        isProvider={active.organization.kind === 'PROVIDER'}
       />
       <main className="mx-auto w-full max-w-container flex-1 px-4 py-8 md:px-8">{children}</main>
     </div>

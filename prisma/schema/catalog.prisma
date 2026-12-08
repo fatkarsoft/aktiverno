@@ -29,13 +29,13 @@ enum ConfirmationMode {
   @@map("confirmation_mode")
 }
 
-/// Bookable activity (FR-CAT-02). Texts are `{ "tr": …, "en": … }`. Null cut-offs use the organization defaults (Q-05).
+/// Bookable activity (FR-CAT-02). Turkish-only texts (ADR-0012). Null cut-offs use the organization defaults (Q-05).
 model Activity {
   id                         String                @id @db.Uuid
   organizationId             String                @map("organization_id")
   type                       String
-  name                       Json
-  description                Json?
+  name                       String
+  description                String?
   bookingMode                BookingMode           @map("booking_mode")
   bookingUnit                BookingUnit           @map("booking_unit")
   /// SESSION: length of a session. RENTAL: unused (the customer chooses the range).
@@ -54,12 +54,12 @@ model Activity {
   /// RESOURCE unit: informational maximum riders per resource (e.g. 2 per ATV).
   maxParticipantsPerResource Int?                  @map("max_participants_per_resource")
   meetingPoint               String?               @map("meeting_point")
-  requirements               Json?
+  requirements               String?
   confirmationMode           ConfirmationMode      @default(AUTO) @map("confirmation_mode")
   bookingCutoffMinutes       Int?                  @map("booking_cutoff_minutes")
   cancellationCutoffMinutes  Int?                  @map("cancellation_cutoff_minutes")
   /// Recorded only, not enforced or charged (Q-06).
-  cancellationPolicy         Json?                 @map("cancellation_policy")
+  cancellationPolicy         String?               @map("cancellation_policy")
   cancellationFeePercent     Int?                  @map("cancellation_fee_percent")
   status                     ActivityStatus        @default(DRAFT)
   version                    Int                   @default(0)
@@ -78,7 +78,7 @@ model ParticipantCategory {
   activityId     String   @map("activity_id") @db.Uuid
   activity       Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
   code           String
-  name           Json
+  name           String
   capacityWeight Int      @map("capacity_weight")
   minAge         Int?     @map("min_age")
   maxAge         Int?     @map("max_age")
@@ -94,7 +94,7 @@ model CatalogSettings {
   organizationId            String   @id @map("organization_id")
   bookingCutoffMinutes      Int      @default(60) @map("booking_cutoff_minutes")
   cancellationCutoffMinutes Int      @default(1440) @map("cancellation_cutoff_minutes")
-  cancellationPolicy        Json?    @map("cancellation_policy")
+  cancellationPolicy        String?  @map("cancellation_policy")
   updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("catalog_settings")

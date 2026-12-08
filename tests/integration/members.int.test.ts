@@ -62,11 +62,7 @@ describe('members and invitations', () => {
       body: {
         name,
         legalName: `${name} Ltd.`,
-        capabilities: ['OPERATOR'],
-        country: 'TR',
-        timeZone: 'Europe/Istanbul',
-        defaultCurrency: 'EUR',
-        defaultLocale: 'en',
+        kind: 'PROVIDER',
       },
     });
     return (await response.json()) as { organizationId: string };
@@ -85,10 +81,10 @@ describe('members and invitations', () => {
     const { invitationId } = await response.json();
 
     // the email is sent by the worker, not by the request
-    expect(outbox.some((m) => m.to === invitee.email && m.subject.includes('invited'))).toBe(false);
+    expect(outbox.some((m) => m.to === invitee.email && m.subject.includes('davet'))).toBe(false);
     expect(await dispatchOutbox(outboxHandlers)).toMatchObject({ processed: expect.any(Number), failed: 0 });
     const email = outbox.findLast((m) => m.to === invitee.email);
-    expect(email?.subject).toBe('Aktiverno — Antalya ATV Tours invited you to their team');
+    expect(email?.subject).toBe('Aktiverno — Antalya ATV Tours sizi ekibine davet ediyor');
     expect(linkFrom(email)).toBe(`${BASE_URL}/invitations/${invitationId}`);
     expect(email?.text).toContain('Olivia Owner');
 

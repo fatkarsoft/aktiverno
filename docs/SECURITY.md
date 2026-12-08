@@ -52,7 +52,7 @@ Order of checks for every protected use case (implemented once in an `authorize(
 
 1. Authenticated identity (session valid, user not banned).
 2. Active organization present and membership `ACTIVE`; organization not `SUSPENDED`.
-3. Required capability (`OPERATOR`/`PARTNER`).
+3. Required organization kind (`PROVIDER`/`AGENCY`, ADR-0012).
 4. Required permission (`resource:action`) from the member's role(s).
 5. Resource ownership: target belongs to the active organization **or** is visible through a relationship (partner's own booking).
 6. Active partnership for cross-organization actions (partner reading availability / booking).

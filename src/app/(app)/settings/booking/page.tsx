@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function BookingSettingsPage() {
   const t = await getTranslations('activities.settings');
   const { active } = await requireWorkspace();
-  if (!active.organization.capabilities.includes('OPERATOR')) notFound();
+  if (active.organization.kind !== 'PROVIDER') notFound();
   const settings = await getCatalogSettings(active);
   return (
     <div className="flex max-w-3xl flex-col gap-6">

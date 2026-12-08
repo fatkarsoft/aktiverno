@@ -82,7 +82,7 @@ async function revalidateActor(
   );
   const roles = rows[0] ? parseRoles(rows[0].role) : [];
   if (roles.length === 0) throw new AppError('NOT_FOUND', 'Organization not found.');
-  if (permission && !effectivePermissions(roles, orgCtx.organization.capabilities).includes(permission)) {
+  if (permission && !effectivePermissions(roles, orgCtx.organization.kind).includes(permission)) {
     throw new AppError('FORBIDDEN', 'You do not have permission to do this.', { extensions: { permission } });
   }
   return roles;
@@ -365,21 +365,12 @@ export async function respondToInvitation(ctx: AuthenticatedContext, invitationI
 
 /* ---------- Outbox handler (worker) ---------- */
 
-const ROLE_LABELS: Record<'tr' | 'en', Record<Role, string>> = {
-  tr: {
-    owner: 'Sahip',
-    manager: 'Yönetici',
-    reservationStaff: 'Rezervasyon personeli',
-    salesStaff: 'Satış personeli',
-    operationsStaff: 'Operasyon personeli',
-  },
-  en: {
-    owner: 'Owner',
-    manager: 'Manager',
-    reservationStaff: 'Reservation staff',
-    salesStaff: 'Sales staff',
-    operationsStaff: 'Operations staff',
-  },
+const ROLE_LABELS: Record<Role, string> = {
+  owner: 'Sahip',
+  manager: 'Yönetici',
+  reservationStaff: 'Rezervasyon personeli',
+  salesStaff: 'Satış personeli',
+  operationsStaff: 'Operasyon personeli',
 };
 
 /** Sends the invitation email for a `MemberInvited` event; skipped when the invitation is no longer pending. */
@@ -389,14 +380,13 @@ export async function sendInvitationEmail(invitationId: string): Promise<void> {
     include: { organization: { include: { profile: true } }, inviter: { select: { name: true } } },
   });
   if (!invitation) return;
-  const locale = invitation.organization.profile?.defaultLocale === 'en' ? 'en' : 'tr';
   const role = invitation.role && isRole(invitation.role) ? invitation.role : 'reservationStaff';
   const url = new URL(`/invitations/${invitation.id}`, serverEnv().BETTER_AUTH_URL).toString();
   await mailer().send(
-    invitationEmail(locale, invitation.email, {
+    invitationEmail(invitation.email, {
       inviterName: invitation.inviter.name,
       organizationName: invitation.organization.name,
-      roleLabel: ROLE_LABELS[locale][role],
+      roleLabel: ROLE_LABELS[role],
       url,
     }),
   );

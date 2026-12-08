@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowLeft, CheckCircle, Plus, Trash01 } from '@untitledui/icons';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { FormAlert } from '@/features/auth/auth-card';
 import { apiRequest } from '@/features/organizations/api-client';
@@ -12,7 +12,6 @@ import { Button } from '@/ui/components/base/buttons/button';
 import { Checkbox } from '@/ui/components/base/checkbox/checkbox';
 import { Input } from '@/ui/components/base/input/input';
 import { NativeSelect } from '@/ui/components/base/select/select-native';
-import { pick } from './localized';
 import { useActivityAction } from './use-activity-action';
 
 const num = (value: string) => (value.trim() === '' ? null : Number(value));
@@ -45,7 +44,6 @@ export function ActivityEditor({
   canManage: boolean;
 }) {
   const t = useTranslations('activities');
-  const locale = useLocale();
   const headers = { 'x-organization-id': organizationId };
   const a = detail.activity;
   const url = `/api/v1/activities/${a.id}`;
@@ -57,7 +55,7 @@ export function ActivityEditor({
           {t('editor.back')}
         </Button>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-display-xs font-semibold text-primary">{pick(a.name, locale) || '—'}</h1>
+          <h1 className="text-display-xs font-semibold text-primary">{a.name || '—'}</h1>
           <Badge color={a.status === 'ACTIVE' ? 'success' : 'gray'} size="md">
             {t(`status.${a.status}`)}
           </Badge>
@@ -151,13 +149,10 @@ function DetailsForm({
   const [saved, setSaved] = useState(false);
   const [v, setV] = useState({
     type: a.type,
-    nameTr: a.name.tr ?? '',
-    nameEn: a.name.en ?? '',
-    descTr: a.description?.tr ?? '',
-    descEn: a.description?.en ?? '',
+    name: a.name,
+    description: a.description ?? '',
     meetingPoint: a.meetingPoint ?? '',
-    reqTr: a.requirements?.tr ?? '',
-    reqEn: a.requirements?.en ?? '',
+    requirements: a.requirements ?? '',
     duration: str(a.durationMinutes),
     preparation: str(a.preparationMinutes),
     buffer: str(a.bufferMinutes),
@@ -171,8 +166,7 @@ function DetailsForm({
     bookingCutoff: str(a.bookingCutoffMinutes),
     cancellationCutoff: str(a.cancellationCutoffMinutes),
     confirmation: a.confirmationMode,
-    policyTr: a.cancellationPolicy?.tr ?? '',
-    policyEn: a.cancellationPolicy?.en ?? '',
+    policy: a.cancellationPolicy ?? '',
     fee: str(a.cancellationFeePercent),
   });
   const [hours, setHours] = useState<OpeningHours>(a.openingHours ?? []);
@@ -193,17 +187,16 @@ function DetailsForm({
       ),
     );
 
-  const text = (tr: string, en: string) =>
-    tr.trim() || en.trim() ? { tr: tr.trim() || null, en: en.trim() || null } : null;
+  const text = (value: string) => value.trim() || null;
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSaved(false);
     const body: Record<string, unknown> = {
       type: v.type.trim(),
-      name: { tr: v.nameTr.trim() || null, en: v.nameEn.trim() || null },
-      description: text(v.descTr, v.descEn),
+      name: v.name.trim(),
+      description: text(v.description),
       meetingPoint: v.meetingPoint.trim() || null,
-      requirements: text(v.reqTr, v.reqEn),
+      requirements: text(v.requirements),
       preparationMinutes: num(v.preparation) ?? 0,
       bufferMinutes: num(v.buffer) ?? 0,
       minParticipants: num(v.minParticipants),
@@ -211,7 +204,7 @@ function DetailsForm({
       bookingCutoffMinutes: num(v.bookingCutoff),
       cancellationCutoffMinutes: num(v.cancellationCutoff),
       confirmationMode: v.confirmation,
-      cancellationPolicy: text(v.policyTr, v.policyEn),
+      cancellationPolicy: text(v.policy),
       cancellationFeePercent: num(v.fee),
     };
     if (a.bookingMode === 'SESSION') {
@@ -232,16 +225,13 @@ function DetailsForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-6">
       <Section title={t('editor.general')}>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Input label={t('create.type')} {...field('type')} isRequired hideRequiredIndicator maxLength={60} />
-          <Input label={t('create.nameTr')} {...field('nameTr')} maxLength={120} />
-          <Input label={t('create.nameEn')} {...field('nameEn')} maxLength={120} />
+          <Input label={t('create.name')} {...field('name')} isRequired hideRequiredIndicator maxLength={120} />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input label={t('editor.descriptionTr')} {...field('descTr')} maxLength={4000} />
-          <Input label={t('editor.descriptionEn')} {...field('descEn')} maxLength={4000} />
-          <Input label={t('editor.requirementsTr')} {...field('reqTr')} maxLength={2000} />
-          <Input label={t('editor.requirementsEn')} {...field('reqEn')} maxLength={2000} />
+          <Input label={t('editor.description')} {...field('description')} maxLength={4000} />
+          <Input label={t('editor.requirements')} {...field('requirements')} maxLength={2000} />
         </div>
         <Input label={t('editor.meetingPoint')} {...field('meetingPoint')} maxLength={500} />
       </Section>
@@ -354,8 +344,7 @@ function DetailsForm({
             }))}
           />
           <Input label={t('editor.fee')} type="number" {...field('fee')} />
-          <Input label={t('editor.policyTr')} {...field('policyTr')} maxLength={4000} />
-          <Input label={t('editor.policyEn')} {...field('policyEn')} maxLength={4000} />
+          <Input label={t('editor.policy')} {...field('policy')} maxLength={4000} />
         </div>
       </Section>
 
@@ -378,8 +367,7 @@ function CategoriesForm({ url, headers, activity, canManage }: FormProps) {
   const [rows, setRows] = useState(
     activity.categories.map((c) => ({
       code: c.code,
-      nameTr: c.name.tr ?? '',
-      nameEn: c.name.en ?? '',
+      name: c.name,
       weight: String(c.capacityWeight),
       minAge: str(c.minAge),
       maxAge: str(c.maxAge),
@@ -397,7 +385,7 @@ function CategoriesForm({ url, headers, activity, canManage }: FormProps) {
         body: {
           categories: rows.map((r) => ({
             code: r.code.trim(),
-            name: { tr: r.nameTr.trim() || null, en: r.nameEn.trim() || null },
+            name: r.name.trim(),
             capacityWeight: Number(r.weight),
             minAge: num(r.minAge),
             maxAge: num(r.maxAge),
@@ -409,7 +397,7 @@ function CategoriesForm({ url, headers, activity, canManage }: FormProps) {
     <Section title={t('title')} hint={t('hint')}>
       {action.error && <FormAlert>{action.error}</FormAlert>}
       {rows.map((row, index) => (
-        <div key={index} className="grid items-end gap-3 sm:grid-cols-[7rem_1fr_1fr_5rem_5rem_5rem_auto]">
+        <div key={index} className="grid items-end gap-3 sm:grid-cols-[7rem_1fr_5rem_5rem_5rem_auto]">
           <Input
             label={t('code')}
             value={row.code}
@@ -418,15 +406,9 @@ function CategoriesForm({ url, headers, activity, canManage }: FormProps) {
             maxLength={20}
           />
           <Input
-            label={t('nameTr')}
-            value={row.nameTr}
-            onChange={(value) => update(index, 'nameTr', value)}
-            isDisabled={!canManage}
-          />
-          <Input
-            label={t('nameEn')}
-            value={row.nameEn}
-            onChange={(value) => update(index, 'nameEn', value)}
+            label={t('name')}
+            value={row.name}
+            onChange={(value) => update(index, 'name', value)}
             isDisabled={!canManage}
           />
           <Input
@@ -468,10 +450,7 @@ function CategoriesForm({ url, headers, activity, canManage }: FormProps) {
             size="md"
             iconLeading={Plus}
             onPress={() =>
-              setRows((current) => [
-                ...current,
-                { code: '', nameTr: '', nameEn: '', weight: '1', minAge: '', maxAge: '' },
-              ])
+              setRows((current) => [...current, { code: '', name: '', weight: '1', minAge: '', maxAge: '' }])
             }
           >
             {t('add')}

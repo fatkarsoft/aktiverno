@@ -3,11 +3,11 @@
  * them without depending on organization use cases (avoids an import cycle with identity).
  */
 export {
-  CAPABILITIES,
+  ORGANIZATION_KINDS,
   ROLES,
   rolePermissions,
   statements,
-  type Capability,
+  type OrganizationKind,
   type Permission,
   type Role,
 } from '../domain/permissions';

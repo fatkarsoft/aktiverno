@@ -29,11 +29,7 @@ export default async function OrganizationSettingsPage() {
         initial={{
           name: organization.name,
           legalName: organization.legalName,
-          capabilities: organization.capabilities,
-          country: organization.country,
-          timeZone: organization.timeZone,
-          defaultCurrency: organization.defaultCurrency as 'TRY' | 'EUR' | 'USD',
-          defaultLocale: organization.defaultLocale as 'tr' | 'en',
+          kind: organization.kind,
           taxNumber: organization.taxNumber ?? '',
           contactEmail: organization.contactEmail ?? '',
           contactPhone: organization.contactPhone ?? '',

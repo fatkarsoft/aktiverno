@@ -21,7 +21,6 @@ import {
   type Role,
 } from '@/modules/organizations/contracts/permissions';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/shared/password-policy';
-import { localeFromHeaders, resolveLocale } from '@/shared/request-context';
 import { uuidv7 } from '@/shared/ids';
 
 /**
@@ -86,7 +85,6 @@ export type AuthDependencies = {
 };
 
 export function createAuth(deps: AuthDependencies) {
-  const localeOf = (request?: Request) => (request ? localeFromHeaders(request.headers) : resolveLocale(null));
   // Not awaited: response time must not reveal whether an account exists, and an SMTP outage must not
   // break sign-up (the user can request a new link). Failures are logged without the recipient address.
   const sendInBackground = (kind: string, message: EmailMessage) => {
@@ -130,16 +128,16 @@ export function createAuth(deps: AuthDependencies) {
       maxPasswordLength: PASSWORD_MAX_LENGTH,
       resetPasswordTokenExpiresIn: 60 * 60,
       revokeSessionsOnPasswordReset: true,
-      sendResetPassword: async ({ user, url }, request) => {
-        sendInBackground('password-reset', passwordResetEmail(localeOf(request), user.email, user.name, url));
+      sendResetPassword: async ({ user, url }) => {
+        sendInBackground('password-reset', passwordResetEmail(user.email, user.name, url));
       },
     },
     emailVerification: {
       sendOnSignUp: true,
       autoSignInAfterVerification: true,
       expiresIn: 60 * 60 * 24,
-      sendVerificationEmail: async ({ user, url }, request) => {
-        sendInBackground('email-verification', verificationEmail(localeOf(request), user.email, user.name, url));
+      sendVerificationEmail: async ({ user, url }) => {
+        sendInBackground('email-verification', verificationEmail(user.email, user.name, url));
       },
     },
     rateLimit: {

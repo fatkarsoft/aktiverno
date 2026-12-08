@@ -1,7 +1,8 @@
 # ADR-0008: Better Auth Organization Plugin and Code-Defined Permissions
 
 ## Status
-Proposed (2026-12-07); **validated by spike SPR-002-T001 (2026-12-08)** — awaiting owner acceptance
+Proposed (2026-12-07); **validated by spike SPR-002-T001 (2026-12-08)** — awaiting owner acceptance.
+The capability restriction (`OPERATOR`/`PARTNER`) is **superseded by ADR-0012** (organization kinds `PROVIDER`/`AGENCY`).
 
 ## Context
 Better Auth is approved. Its organization plugin provides organizations, members, invitations, active organization in session and an

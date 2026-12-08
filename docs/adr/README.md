@@ -16,3 +16,5 @@ Never edit the decision of an accepted ADR silently.
 | [0008](ADR-0008-better-auth-organizations.md) | Better Auth organization plugin + code-defined permissions | Proposed (spike validated) |
 | [0009](ADR-0009-git-branching.md) | Git branching: main + short-lived branches | Proposed |
 | [0010](ADR-0010-realtime-pubb.md) | Realtime notifications with Pubb | Proposed |
+| [0011](ADR-0011-booking-modes.md) | Booking modes (sessions, rentals) and booking unit | Accepted (decision) |
+| [0012](ADR-0012-tenant-kinds-platform-onboarding.md) | Tenant kinds (Organization/Agency), platform-managed onboarding, Turkish-only | Accepted |

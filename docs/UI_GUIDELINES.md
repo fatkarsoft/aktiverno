@@ -25,12 +25,12 @@ Tokens are centralized in the Tailwind theme (`src/ui/styles/theme.css`); compon
 ## 3. Principles
 
 - Mobile-first, responsive (operations staff use phones in the field; partners use desktop).
-- Role- and capability-aware navigation: menu items appear according to the active organization's capabilities and the user's permissions.
+- Role- and kind-aware navigation: menu items appear according to the active organization's kind (provider/agency) and the user's permissions.
 - Organization switcher always visible in the app shell.
 - Every data view has **loading** (skeleton), **empty** (explanation + primary action) and **error** (message + retry) states.
 - Forms: inline validation, server errors mapped to fields via problem `errors[].pointer`, disabled submit while pending, idempotent submission.
 - Light and dark mode (system default, user override).
-- Turkish and English; never hardcode user-facing strings; format dates/times in the organization time zone with locale formatting.
+- Turkish only (ADR-0012); never hardcode user-facing strings; format dates/times in `Europe/Istanbul` with Turkish formatting.
 - Accessibility: WCAG 2.1 AA, keyboard navigation, focus states, sufficient contrast in both themes.
 - Show capacity as numbers and color + text (not color alone).
 
@@ -57,8 +57,7 @@ Tokens are centralized in the Tailwind theme (`src/ui/styles/theme.css`); compon
 
 ## Implementation notes (Sprint 2)
 
-- Language: no locale in URLs; the switcher sets the `NEXT_LOCALE` cookie (TD-012). All UI text comes from `src/i18n/messages/{tr,en}.json`
-  (same keys and ICU placeholders, enforced by `src/i18n/messages.test.ts`).
+- Language: Turkish only; all UI text comes from `src/i18n/messages/tr.json` (type-checked keys).
 - Theme: light/dark via next-themes on the `<html>` class (`light-mode` / `dark-mode`, Untitled UI's dark variant); default = system.
 - Links and menus use React Aria components; `src/ui/providers.tsx` wires React Aria navigation to the Next.js router.
 - Screen code lives in `src/features/<area>/`; `src/app/**/page.tsx` stays thin.

@@ -1,44 +1,37 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { FormAlert } from '@/features/auth/auth-card';
 import { Button } from '@/ui/components/base/buttons/button';
-import { Checkbox } from '@/ui/components/base/checkbox/checkbox';
 import { Input } from '@/ui/components/base/input/input';
-import { NativeSelect } from '@/ui/components/base/select/select-native';
+import { RadioButton, RadioGroup } from '@/ui/components/base/radio-buttons/radio-buttons';
 import { invalidFields, type Problem } from './api-client';
+
+export type OrganizationKind = 'PROVIDER' | 'AGENCY';
 
 export type OrganizationFormValues = {
   name: string;
   legalName: string;
-  capabilities: ('OPERATOR' | 'PARTNER')[];
-  country: string;
-  timeZone: string;
-  defaultCurrency: 'TRY' | 'EUR' | 'USD';
-  defaultLocale: 'tr' | 'en';
+  kind: OrganizationKind;
   taxNumber: string;
   contactEmail: string;
   contactPhone: string;
 };
 
-export const defaultOrganizationValues = (locale: 'tr' | 'en'): OrganizationFormValues => ({
+export const defaultOrganizationValues = (): OrganizationFormValues => ({
   name: '',
   legalName: '',
-  capabilities: [],
-  country: 'TR',
-  timeZone: 'Europe/Istanbul',
-  defaultCurrency: 'TRY',
-  defaultLocale: locale,
+  kind: 'PROVIDER',
   taxNumber: '',
   contactEmail: '',
   contactPhone: '',
 });
 
-/** Form values → API body: optional empty strings become null. */
-export const toRequestBody = (values: OrganizationFormValues) => ({
+/** Form values → API body: optional empty strings become null; `kind` is sent only when creating. */
+export const toRequestBody = ({ kind, ...values }: OrganizationFormValues, includeKind: boolean) => ({
   ...values,
-  country: values.country.trim().toUpperCase(),
+  ...(includeKind ? { kind } : {}),
   taxNumber: values.taxNumber.trim() || null,
   contactEmail: values.contactEmail.trim() || null,
   contactPhone: values.contactPhone.trim() || null,
@@ -49,12 +42,15 @@ export function OrganizationForm({
   initial,
   submitLabel,
   readOnly = false,
+  kindEditable = false,
   onSubmit,
   secondaryAction,
 }: {
   initial: OrganizationFormValues;
   submitLabel: string;
   readOnly?: boolean;
+  /** The kind is chosen once, at creation; afterwards it is shown read-only. */
+  kindEditable?: boolean;
   onSubmit: (values: OrganizationFormValues) => Promise<{ ok: true } | { ok: false; problem: Problem }>;
   secondaryAction?: React.ReactNode;
 }) {
@@ -62,33 +58,15 @@ export function OrganizationForm({
   const [values, setValues] = useState(initial);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [capabilitiesMissing, setCapabilitiesMissing] = useState(false);
   const invalid = problem ? invalidFields(problem) : new Set<string>();
-  // The stored zone stays selectable even if this browser's list does not contain it (e.g. `UTC`, aliases).
-  const timeZones = useMemo(() => {
-    const zones = Intl.supportedValuesOf('timeZone');
-    return (zones.includes(initial.timeZone) ? zones : [initial.timeZone, ...zones]).map((zone) => ({
-      label: zone,
-      value: zone,
-    }));
-  }, [initial.timeZone]);
 
   // Editing clears server-side field errors: React Aria blocks native submission while a field is invalid.
   const set = <K extends keyof OrganizationFormValues>(key: K, value: OrganizationFormValues[K]) => {
     setProblem(null);
     setValues((current) => ({ ...current, [key]: value }));
   };
-  const toggleCapability = (capability: 'OPERATOR' | 'PARTNER', on: boolean) => {
-    setCapabilitiesMissing(false);
-    set(
-      'capabilities',
-      on ? [...values.capabilities, capability] : values.capabilities.filter((c) => c !== capability),
-    );
-  };
-
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (values.capabilities.length === 0) return setCapabilitiesMissing(true);
     setPending(true);
     setProblem(null);
     try {
@@ -138,68 +116,22 @@ export function OrganizationForm({
           isDisabled={readOnly}
           maxLength={200}
         />
-        <div className="flex flex-col gap-3" role="group" aria-labelledby="capabilities-label">
-          <span id="capabilities-label" className="text-sm font-medium text-secondary">
-            {t('form.capabilities')}
+        <div className="flex flex-col gap-3">
+          <span id="kind-label" className="text-sm font-medium text-secondary">
+            {t('form.kind')}
           </span>
-          {(['OPERATOR', 'PARTNER'] as const).map((capability) => (
-            <Checkbox
-              key={capability}
-              size="md"
-              label={t(`capabilities.${capability}`)}
-              hint={t(capability === 'OPERATOR' ? 'form.operatorHint' : 'form.partnerHint')}
-              isSelected={values.capabilities.includes(capability)}
-              onChange={(on) => toggleCapability(capability, on)}
-              isDisabled={readOnly}
-            />
-          ))}
-          <span
-            className={
-              capabilitiesMissing || invalid.has('capabilities')
-                ? 'text-sm text-error-primary'
-                : 'text-sm text-tertiary'
-            }
+          <RadioGroup
+            aria-labelledby="kind-label"
+            value={values.kind}
+            onChange={(value) => set('kind', value as OrganizationKind)}
+            isDisabled={readOnly || !kindEditable}
+            size="md"
           >
-            {capabilitiesMissing ? t('form.capabilitiesRequired') : t('form.capabilitiesHint')}
-          </span>
-        </div>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Input
-            label={t('form.country')}
-            value={values.country}
-            onChange={(v) => set('country', v.toUpperCase().slice(0, 2))}
-            isRequired
-            hideRequiredIndicator
-            isInvalid={invalid.has('country')}
-            isDisabled={readOnly}
-            maxLength={2}
-          />
-          <NativeSelect
-            label={t('form.timeZone')}
-            value={values.timeZone}
-            onChange={(event) => set('timeZone', event.target.value)}
-            options={timeZones}
-            disabled={readOnly}
-          />
-          <NativeSelect
-            label={t('form.currency')}
-            value={values.defaultCurrency}
-            onChange={(event) =>
-              set('defaultCurrency', event.target.value as OrganizationFormValues['defaultCurrency'])
-            }
-            options={['TRY', 'EUR', 'USD'].map((value) => ({ label: value, value }))}
-            disabled={readOnly}
-          />
-          <NativeSelect
-            label={t('form.locale')}
-            value={values.defaultLocale}
-            onChange={(event) => set('defaultLocale', event.target.value as OrganizationFormValues['defaultLocale'])}
-            options={[
-              { label: 'Türkçe', value: 'tr' },
-              { label: 'English', value: 'en' },
-            ]}
-            disabled={readOnly}
-          />
+            {(['PROVIDER', 'AGENCY'] as const).map((kind) => (
+              <RadioButton key={kind} value={kind} label={t(`kinds.${kind}`)} hint={t(`kindHints.${kind}`)} />
+            ))}
+          </RadioGroup>
+          {!kindEditable && <span className="text-sm text-tertiary">{t('form.kindFixed')}</span>}
         </div>
         <Input
           label={t('form.taxNumber')}
