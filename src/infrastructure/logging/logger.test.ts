@@ -34,4 +34,15 @@ describe('logger', () => {
     }
     expect(text).toContain('AKT-7K3M9Q');
   });
+
+  it.each(['password', 'token', 'accessToken', 'refreshToken', 'apiKey', 'secret'])(
+    'redacts %s at the top level and one level deep',
+    (key) => {
+      const { lines, logger } = capture();
+      logger.info({ [key]: 'top-level-value', nested: { [key]: 'nested-value' } });
+      const text = JSON.stringify(lines[0]);
+      expect(text).not.toContain('top-level-value');
+      expect(text).not.toContain('nested-value');
+    },
+  );
 });

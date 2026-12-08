@@ -1,6 +1,6 @@
 import { serverEnv } from '@/config/env';
 import { pingRedis } from '@/infrastructure/cache/redis-ping';
-import { db } from '@/infrastructure/database/client';
+import { probeDatabase } from '@/infrastructure/database/probe';
 import { checkReadiness, readinessHttpStatus } from '@/infrastructure/health/health';
 import { logger } from '@/infrastructure/logging/logger';
 
@@ -11,11 +11,7 @@ export const runtime = 'nodejs';
 export async function GET(): Promise<Response> {
   const redisUrl = process.env.REDIS_URL || undefined;
   const report = await checkReadiness({
-    database: async () => {
-      serverEnv();
-      await db().$queryRaw`SELECT 1`;
-      return true;
-    },
+    database: () => probeDatabase(serverEnv().DATABASE_URL),
     redis: redisUrl ? () => pingRedis(redisUrl) : undefined,
   });
   if (report.status !== 'ready') logger.warn({ event: 'health.ready', ...report }, 'readiness degraded');

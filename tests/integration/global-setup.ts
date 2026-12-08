@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Client } from 'pg';
+import { openTestClient } from './pg-client';
 import type { TestProject } from 'vitest/node';
 
 /**
@@ -33,8 +33,8 @@ export default async function setup(project: TestProject) {
 
   const adminUrl = new URL(url);
   adminUrl.pathname = '/postgres';
-  const admin = new Client({ connectionString: adminUrl.toString() });
-  await admin.connect();
+  // Bounded connection attempts: a server that accepts TCP but never answers fails setup instead of hanging.
+  const admin = await openTestClient(adminUrl.toString());
   try {
     // The name is validated above; identifiers cannot be bound as parameters.
     await admin.query(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
@@ -43,8 +43,7 @@ export default async function setup(project: TestProject) {
     await admin.end();
   }
 
-  const client = new Client({ connectionString: databaseUrl });
-  await client.connect();
+  const client = await openTestClient(databaseUrl);
   try {
     const migrationsDir = join(process.cwd(), 'prisma', 'migrations');
     const migrations = (await readdir(migrationsDir, { withFileTypes: true }))

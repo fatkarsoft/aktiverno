@@ -35,7 +35,7 @@ Migration `20261208000000_baseline`: `CREATE EXTENSION IF NOT EXISTS btree_gist`
 ## Commands Executed (agent sandbox: Node 22.23, pnpm 10.28, PostgreSQL 16.16 via apt; no Docker)
 - `pnpm install` (lockfile created), `pnpm db:generate` ✓, `pnpm db:deploy` ✓
 - `pnpm typecheck` ✓, `pnpm lint` ✓, `pnpm format:check` ✓, `pnpm depcruise` ✓ (26 modules, no violations)
-- `pnpm test` → 13 files, 54 tests ✓ (after review fixes)
+- `pnpm test` → 13 files, 61 tests ✓; `pnpm test:integration` → 3 files, 9 tests ✓ (after review round 2)
 - `TEST_DATABASE_URL=…/aktiverno_test pnpm test:integration` → 2 files, 5 tests ✓
 - `pnpm build` ✓; standalone `node server.js` smoke test: `/api/health/live` 200, `/api/health/ready` 200 (`database: up`), `/api/v1/openapi.json` 200; SIGTERM stops the server.
 
@@ -43,7 +43,7 @@ Migration `20261208000000_baseline`: `CREATE EXTENSION IF NOT EXISTS btree_gist`
 Build ✓ in sandbox. Docker image **not built** (no Docker). CI not run yet.
 
 ## Test Results
-Unit 54/54 ✓, integration 5/5 ✓ (PostgreSQL 16 in sandbox). PR #2 CI run on `5374df1`: `verify` ✓ (Node 24, PostgreSQL 17).
+Unit 61/61 ✓, integration 9/9 ✓ (PostgreSQL 16 in sandbox). PR #2 CI run on `5374df1`: `verify` ✓ (Node 24, PostgreSQL 17).
 
 ## Known Issues
 - `binaries.prisma.sh` had to be allowed in the agent's network settings for Prisma engines (done by owner 2026-12-08).
@@ -69,8 +69,18 @@ CI ✓; local Inkspect: changes requested; Inkspect Cloud: changes requested; Co
 - Readiness probes are bounded (3 s default); Redis probe settles on `end`/`close` + wall-clock deadline; pg pool `connectionTimeoutMillis` 5 s;
   test proves an unresponsive "PostgreSQL" yields `not_ready` quickly and leaves no open sockets.
 
+## Review Round 2 (PR #2, commit `18e8570`)
+CI ✓, both Inkspect checks ✓ (success) with 5 new P2 comments; Codex no new findings. Fixed in the follow-up commit:
+- Readiness no longer uses the shared Prisma pool: `src/infrastructure/database/probe.ts` opens a dedicated pg connection whose socket is
+  destroyed at the deadline, so a query stalled after authentication is cancelled and cannot exhaust the app pool.
+  Integration test: a TCP proxy in front of the real DB stalls replies after the first query; 12 parallel probes return `not_ready` < 1.5 s,
+  no client sockets remain, and probes succeed again after the stall ends.
+- Integration setup clients have a 10 s connection deadline (`tests/integration/pg-client.ts`), tested against a silent server.
+- Logger redacts top-level `accessToken`, `refreshToken`, `apiKey` (tests for six keys at two levels).
+- UUIDv7 tests use an explicit clock and reset generator state (no real-date or order dependence).
+
 ## Next Action
-1. Owner approves pushing the review-fix commit to `feature/SPR-001-foundation`; reply "fixed" on review threads.
+1. Owner approves pushing the round-2 fix commit; reply on the five threads.
 2. Fix CI/Inkspect findings; owner merges.
 3. Owner pulls on Windows and verifies: `corepack enable`, copy `.env.example` → `.env` and set `POSTGRES_PASSWORD` + URLs, `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:migrate`, `pnpm dev`, `pnpm test:integration`, optionally `docker build .`.
 4. Start Sprint 2 (SPR-002-T001 Better Auth spike) after approval.

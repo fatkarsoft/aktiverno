@@ -38,7 +38,7 @@ Status after the first implementation pass. `IN_REVIEW` = acceptance criteria ve
 | SPR-001-T004 | Prisma 7.10 config (multi-file schema, no dotenv), `pg` adapter client, transaction helper, baseline migration (`btree_gist`) | IN_REVIEW | `prisma generate` ✓, `prisma migrate deploy` ✓ (PostgreSQL 16 in sandbox) |
 | SPR-001-T005 | Shared kernel: AppError, RFC 9457 mapper, Money, UUIDv7, RequestContext/locale, request ID, pagination, env validation | IN_REVIEW | unit tests ✓ |
 | SPR-001-T006 | Pino logger with redaction; `/api/health/live`, `/api/health/ready` | IN_REVIEW | unit + integration tests ✓; standalone server smoke test ✓ (200s, SIGTERM stop) |
-| SPR-001-T007 | Vitest projects `unit` / `integration`; integration resets `*_test` DB and applies migrations | IN_REVIEW | `pnpm test` 54 ✓, `pnpm test:integration` 5 ✓; CI on PR #2 ✓ |
+| SPR-001-T007 | Vitest projects `unit` / `integration`; integration resets `*_test` DB and applies migrations | IN_REVIEW | `pnpm test` 61 ✓, `pnpm test:integration` 9 ✓; CI on PR #2 ✓ |
 | SPR-001-T008 | Multi-stage Dockerfile (node:24-alpine, non-root, healthcheck), `.dockerignore` | IN_REVIEW | **Image not built** (no Docker in sandbox); standalone output verified instead |
 | SPR-001-T009 | GitHub Actions CI (PostgreSQL 17 service): install → generate → typecheck → lint → format → depcruise → unit → migrate deploy → integration → build | IN_REVIEW | First run on PR #2 (`5374df1`) ✓ |
 | SPR-001-T010 | OpenAPI 3.1 document from Zod at `/api/v1/openapi.json` | IN_REVIEW | unit + route tests ✓ (structural checks; no external validator) |

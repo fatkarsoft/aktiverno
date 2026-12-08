@@ -7,6 +7,9 @@ import pino, { type Logger } from 'pino';
 export const REDACTED_PATHS = [
   'password',
   'token',
+  'accessToken',
+  'refreshToken',
+  'apiKey',
   'secret',
   'authorization',
   'cookie',
