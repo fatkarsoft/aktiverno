@@ -21,8 +21,21 @@ import type { AdminCreateOrganizationInput } from './organization-input';
 /**
  * Platform administration of tenants (ADR-0012, FR-ADM): the Aktiverno administration creates organizations and
  * agencies with their first user, suspends and reactivates them, and issues set-password links. Platform admins are
- * not members of the organizations they manage; every action is audited on the target organization.
+ * not members of the organizations they manage; every action — reads of tenant data included (FR-ADM-04) — is audited
+ * with actor type `PLATFORM_ADMIN`, on the target organization where there is one.
  */
+
+const readAudit = (ctx: AuthenticatedContext, action: string, target: { type: string; id: string }, extra: object) =>
+  inTransaction((tx) =>
+    recordAudit(tx, {
+      actor: { type: 'PLATFORM_ADMIN', userId: ctx.user.id },
+      action,
+      target,
+      requestId: ctx.requestId,
+      ...clientInfo(ctx),
+      ...extra,
+    }),
+  );
 
 async function uniqueSlug(tx: TransactionClient, name: string, randomSuffix: boolean): Promise<string> {
   const base = slugify(name);
@@ -99,11 +112,11 @@ async function createOnce(
       },
     });
     await recordAudit(tx, {
-      actor: { type: 'USER', userId: ctx.user.id },
+      actor: { type: 'PLATFORM_ADMIN', userId: ctx.user.id },
       organizationId,
       action: 'organization.created',
       target: { type: 'organization', id: organizationId },
-      changes: { name: input.name, kind: input.kind, ownerUserId: owner.userId, byPlatformAdmin: true },
+      changes: { name: input.name, kind: input.kind, ownerUserId: owner.userId },
       requestId: ctx.requestId,
       ...clientInfo(ctx),
     });
@@ -145,6 +158,14 @@ export async function adminListOrganizations(ctx: AuthenticatedContext): Promise
       members: { select: { role: true, user: { select: { name: true, email: true } } } },
     },
   });
+  await readAudit(
+    ctx,
+    'platform.organizations_listed',
+    { type: 'organization', id: '*' },
+    {
+      changes: { count: rows.length },
+    },
+  );
   return rows.map((row) => ({
     organizationId: row.id,
     name: row.name,
@@ -178,6 +199,7 @@ export async function adminGetOrganization(
     select: { id: true, role: true, createdAt: true, user: { select: { id: true, name: true, email: true } } },
   });
   const withoutPassword = await usersWithoutPassword(rows.map((r) => r.user.id));
+  await readAudit(ctx, 'organization.viewed', { type: 'organization', id: organizationId }, { organizationId });
   return {
     organization,
     members: rows.map((row) => ({
@@ -207,11 +229,11 @@ export async function adminSetOrganizationStatus(
     if (rows[0].status !== status) {
       await tx.organizationProfile.update({ where: { organizationId }, data: { status } });
       await recordAudit(tx, {
-        actor: { type: 'USER', userId: ctx.user.id },
+        actor: { type: 'PLATFORM_ADMIN', userId: ctx.user.id },
         organizationId,
         action: status === 'SUSPENDED' ? 'organization.suspended' : 'organization.reactivated',
         target: { type: 'organization', id: organizationId },
-        changes: { status: { from: rows[0].status, to: status }, byPlatformAdmin: true },
+        changes: { status: { from: rows[0].status, to: status } },
         requestId: ctx.requestId,
         ...clientInfo(ctx),
       });
@@ -232,11 +254,10 @@ export async function adminIssueSetPasswordLink(
     if (!member) throw new AppError('NOT_FOUND', 'Member not found.');
     const link = await issueSetPasswordLink(member.userId, { tx });
     await recordAudit(tx, {
-      actor: { type: 'USER', userId: ctx.user.id },
+      actor: { type: 'PLATFORM_ADMIN', userId: ctx.user.id },
       organizationId,
       action: 'member.set_password_link_issued',
       target: { type: 'member', id: memberId },
-      changes: { byPlatformAdmin: true },
       requestId: ctx.requestId,
       ...clientInfo(ctx),
     });

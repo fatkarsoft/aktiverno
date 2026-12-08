@@ -179,13 +179,24 @@ function DetailsForm({
     },
     isDisabled: !canManage,
   });
-  const dayHours = (weekday: number) => hours.find((h) => h.weekday === weekday);
-  const setDay = (weekday: number, slot: { open: string; close: string } | null) =>
-    setHours((current) =>
-      [...current.filter((h) => h.weekday !== weekday), ...(slot ? [{ weekday, ...slot }] : [])].sort(
-        (x, y) => x.weekday - y.weekday,
-      ),
-    );
+  // Several opening ranges per weekday are allowed (e.g. 09:00–12:00 and 14:00–18:00); the server rejects overlaps.
+  const rangesOf = (weekday: number) =>
+    hours.map((slot, index) => ({ ...slot, index })).filter((slot) => slot.weekday === weekday);
+  const changeHours = (next: (current: OpeningHours) => OpeningHours) => {
+    setSaved(false);
+    action.clearError();
+    setHours((current) => next(current).sort((x, y) => x.weekday - y.weekday || x.open.localeCompare(y.open)));
+  };
+  const setDayOpen = (weekday: number, open: boolean) =>
+    changeHours((current) => [
+      ...current.filter((h) => h.weekday !== weekday),
+      ...(open ? [{ weekday, open: '09:00', close: '18:00' }] : []),
+    ]);
+  const addRange = (weekday: number) =>
+    changeHours((current) => [...current, { weekday, open: '19:00', close: '22:00' }]);
+  const updateRange = (index: number, patch: { open?: string; close?: string }) =>
+    changeHours((current) => current.map((slot, i) => (i === index ? { ...slot, ...patch } : slot)));
+  const removeRange = (index: number) => changeHours((current) => current.filter((_, i) => i !== index));
 
   const text = (value: string) => value.trim() || null;
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -263,34 +274,58 @@ function DetailsForm({
           <div className="flex flex-col gap-3">
             <span className="text-sm font-medium text-secondary">{t('editor.openingHours')}</span>
             {[1, 2, 3, 4, 5, 6, 7].map((weekday) => {
-              const slot = dayHours(weekday);
+              const ranges = rangesOf(weekday);
               return (
-                <div key={weekday} className="grid grid-cols-[8rem_auto_1fr_1fr] items-center gap-3">
-                  <span className="text-sm text-secondary">{t(`weekdays.${weekday}` as 'weekdays.1')}</span>
-                  <Checkbox
-                    aria-label={t('editor.closed')}
-                    label={slot ? '' : t('editor.closed')}
-                    isSelected={Boolean(slot)}
-                    isDisabled={!canManage}
-                    onChange={(on) => setDay(weekday, on ? { open: '09:00', close: '18:00' } : null)}
-                  />
-                  {slot && (
-                    <>
-                      <Input
-                        aria-label={t('editor.open')}
-                        type="time"
-                        value={slot.open}
-                        isDisabled={!canManage}
-                        onChange={(open) => setDay(weekday, { ...slot, open })}
-                      />
-                      <Input
-                        aria-label={t('editor.close')}
-                        type="time"
-                        value={slot.close}
-                        isDisabled={!canManage}
-                        onChange={(close) => setDay(weekday, { ...slot, close })}
-                      />
-                    </>
+                <div key={weekday} className="grid grid-cols-[8rem_auto_1fr] items-start gap-3">
+                  <span className="pt-2.5 text-sm text-secondary">{t(`weekdays.${weekday}` as 'weekdays.1')}</span>
+                  <div className="pt-2.5">
+                    <Checkbox
+                      aria-label={t('editor.closed')}
+                      label={ranges.length > 0 ? '' : t('editor.closed')}
+                      isSelected={ranges.length > 0}
+                      isDisabled={!canManage}
+                      onChange={(on) => setDayOpen(weekday, on)}
+                    />
+                  </div>
+                  {ranges.length > 0 && (
+                    <div className="flex flex-col gap-2">
+                      {ranges.map((slot) => (
+                        <div key={slot.index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-3">
+                          <Input
+                            aria-label={t('editor.open')}
+                            type="time"
+                            value={slot.open}
+                            isDisabled={!canManage}
+                            onChange={(open) => updateRange(slot.index, { open })}
+                          />
+                          <Input
+                            aria-label={t('editor.close')}
+                            type="time"
+                            value={slot.close}
+                            isDisabled={!canManage}
+                            onChange={(close) => updateRange(slot.index, { close })}
+                          />
+                          {canManage && ranges.length > 1 ? (
+                            <Button
+                              color="tertiary"
+                              size="md"
+                              iconLeading={Trash01}
+                              aria-label={t('editor.removeRange')}
+                              onPress={() => removeRange(slot.index)}
+                            />
+                          ) : (
+                            <span className="w-10" />
+                          )}
+                        </div>
+                      ))}
+                      {canManage && (
+                        <div>
+                          <Button size="sm" color="link-gray" iconLeading={Plus} onPress={() => addRange(weekday)}>
+                            {t('editor.addRange')}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               );
@@ -516,7 +551,10 @@ function RequirementsForm({
                 value={row.poolId}
                 disabled={!canManage}
                 onChange={(event) => update(index, 'poolId', event.target.value)}
-                options={usable.map((p) => ({ value: p.id, label: `${p.name} (${p.quantity})` }))}
+                options={usable.map((p) => ({
+                  value: p.id,
+                  label: p.archived ? `${p.name} — ${t('archivedPool')}` : `${p.name} (${p.quantity})`,
+                }))}
               />
               <NativeSelect
                 label={t('mode')}

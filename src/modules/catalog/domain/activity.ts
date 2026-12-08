@@ -52,6 +52,11 @@ export function openingHoursValid(hours: OpeningHours): boolean {
   return true;
 }
 
+/** Participant limits per booking: the minimum may not exceed the maximum (either may be unset). */
+export function participantLimitsValid(min: number | null, max: number | null): boolean {
+  return min === null || max === null || min <= max;
+}
+
 /** Requirement modes allowed for a booking unit (ADR-0011): RESOURCE → exactly one PER_UNIT (+ PER_BOOKING extras). */
 export function requirementModesValid(unit: BookingUnit, modes: readonly RequirementMode[]): boolean {
   if (unit === 'RESOURCE') {

@@ -2,12 +2,12 @@ import { Truck01 } from '@untitledui/icons';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { requireWorkspace } from '@/features/organizations/workspace';
 import { CreatePoolForm } from '@/features/resources/create-pool-form';
 import { listPools } from '@/modules/reservations';
 import { Badge } from '@/ui/components/base/badges/badges';
 import { FeaturedIcon } from '@/ui/components/foundations/featured-icon/featured-icon';
+import { ProviderOnlyNotice } from '@/features/organizations/provider-only-notice';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations('resources'))('title') };
@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ResourcesPage() {
   const t = await getTranslations('resources');
   const { active } = await requireWorkspace();
-  if (active.organization.kind !== 'PROVIDER') notFound();
+  if (active.organization.kind !== 'PROVIDER') return <ProviderOnlyNotice />;
   const pools = await listPools(active, { includeArchived: true });
   const canManage = active.permissions.includes('resource:manage');
   return (

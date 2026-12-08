@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { openingHoursValid, readinessIssues, requirementModesValid, type ActivityFacts } from './activity';
+import {
+  openingHoursValid,
+  participantLimitsValid,
+  readinessIssues,
+  requirementModesValid,
+  type ActivityFacts,
+} from './activity';
 
 const base: ActivityFacts = {
   name: 'ATV Turu',
@@ -93,5 +99,15 @@ describe('openingHoursValid', () => {
       ]),
     ).toBe(false);
     expect(openingHoursValid([{ weekday: 3, open: '9:00', close: '12:00' }])).toBe(false);
+  });
+});
+
+describe('participantLimitsValid', () => {
+  it('allows unset limits and min ≤ max only', () => {
+    expect(participantLimitsValid(null, null)).toBe(true);
+    expect(participantLimitsValid(2, null)).toBe(true);
+    expect(participantLimitsValid(null, 2)).toBe(true);
+    expect(participantLimitsValid(2, 2)).toBe(true);
+    expect(participantLimitsValid(3, 2)).toBe(false);
   });
 });

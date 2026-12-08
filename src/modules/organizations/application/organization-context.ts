@@ -84,9 +84,28 @@ export async function authorize(ctx: AuthenticatedContext, permission?: Permissi
       extensions: { reason: 'ORGANIZATION_SUSPENDED' },
     });
   }
+  requirePermission(orgCtx, permission);
+  return orgCtx;
+}
+
+function requirePermission(orgCtx: OrganizationContext, permission?: Permission) {
   if (permission && !orgCtx.permissions.includes(permission)) {
     throw new AppError('FORBIDDEN', 'You do not have permission to do this.', { extensions: { permission } });
   }
+}
+
+/**
+ * `authorize` for use cases that exist only for one organization kind: the kind is checked before the permission, so
+ * the wrong kind always answers `KIND_REQUIRED` (kind-restricted permissions are filtered out of its bundle anyway).
+ */
+export async function authorizeForKind(
+  ctx: AuthenticatedContext,
+  kind: OrganizationKind,
+  permission?: Permission,
+): Promise<OrganizationContext> {
+  const orgCtx = await authorize(ctx);
+  requireKind(orgCtx, kind);
+  requirePermission(orgCtx, permission);
   return orgCtx;
 }
 

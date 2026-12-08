@@ -7,6 +7,7 @@ import { getPool } from '@/modules/reservations';
 import { isAppError } from '@/shared/errors';
 import { isUuid } from '@/shared/ids';
 import { TIME_ZONE } from '@/shared/locale';
+import { ProviderOnlyNotice } from '@/features/organizations/provider-only-notice';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations('resources'))('title') };
@@ -15,7 +16,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PoolPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { active } = await requireWorkspace();
-  if (!isUuid(id) || active.organization.kind !== 'PROVIDER') notFound();
+  if (active.organization.kind !== 'PROVIDER') return <ProviderOnlyNotice />;
+  if (!isUuid(id)) notFound();
   const detail = await getPool(active, id).catch((error: unknown) => {
     if (isAppError(error) && error.code === 'NOT_FOUND') return null;
     throw error;

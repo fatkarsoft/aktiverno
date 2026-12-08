@@ -6,14 +6,14 @@ _Last updated: 2026-12-08 (Sprint 4b) by Claude Code (Opus 5.5)_
 |---|---|
 | Current phase | Sprint 4b — Model correction (ADR-0012) |
 | Current sprint | S4b |
-| Current task | SPR-004B-T002 (platform-managed onboarding, admin panel) in review; PR #11 merged |
-| Branch | `feature/SPR-004B-platform-onboarding` |
+| Current task | SPR-004B-T003 (review follow-ups) in review; PRs #11, #12 merged |
+| Branch | `feature/SPR-004B-followups` |
 
 ## Implemented features
 Identity: Better Auth email/password, verification, reset, `/api/v1/me`, auth rate limits (Redis optional). Web UI: Untitled UI shell, Turkish only (next-intl catalogue), light/dark, auth screens. Organizations: provider/agency kinds (ADR-0012), created by the platform admin panel (`/admin`, set-password links, suspend), switch/settings, code-defined roles and permissions, tenant isolation tests, audit log. Team members added by owners with set-password links, transactional outbox + background worker. Resource pools, units, unavailability. Activities (sessions/rentals, booked by people or vehicles), participant types, resource requirements, booking rules. Engineering foundation: Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
 
 ## Incomplete / next
-- Sprint 4b: merge PR 2 (sign-up removal, super admin, `/admin` panel, staff set-password links); then SPR-004B-T003 (P2 follow-ups). Then Sprint 5 (schedules, sessions, rental availability, base prices).
+- Sprint 4b: merge SPR-004B-T003 (follow-ups). Then Sprint 5 (owner questions first; schedules, sessions, rental availability, base prices).
 - Owner approval of ADR-0001…0010 (still `Proposed`); answers to business questions Q-01…Q-18 (`docs/BUSINESS_RULES.md` §9).
 
 ## Current architecture (proposed)

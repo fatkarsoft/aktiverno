@@ -16,7 +16,7 @@ import {
   type updateActivitySchema,
 } from '@/modules/catalog';
 import type { AuthenticatedContext } from '@/modules/identity';
-import { authorize, requireKind, type Permission } from '@/modules/organizations';
+import { authorizeForKind, type Permission } from '@/modules/organizations';
 import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
 
@@ -60,11 +60,7 @@ export type ActivityDetail = { activity: ActivityView; requirements: Requirement
 /** Organization of the (already authorized) caller; used to scope requirement reads. */
 const organizationOf = async (ctx: AuthenticatedContext) => (await provider(ctx)).organization.organizationId;
 
-async function provider(ctx: AuthenticatedContext, permission?: Permission) {
-  const orgCtx = await authorize(ctx, permission);
-  requireKind(orgCtx, 'PROVIDER');
-  return orgCtx;
-}
+const provider = (ctx: AuthenticatedContext, permission?: Permission) => authorizeForKind(ctx, 'PROVIDER', permission);
 
 /**
  * Requirement modes of an activity, always scoped to the organization from the server-side context. Requirements whose pool
@@ -146,7 +142,10 @@ export async function editParticipantCategories(
   return getActivityDetail(ctx, activityId);
 }
 
-/** FR-CAT-04: replace the resource requirements of an activity. Pools must be the organization's and not archived. */
+/**
+ * FR-CAT-04: replace the resource requirements of an activity. Pools must be the organization's (else 404) and not
+ * archived: a requirement on an archived pool is refused (409 `POOL_ARCHIVED`), never silently dropped.
+ */
 export async function replaceRequirements(
   ctx: AuthenticatedContext,
   activityId: string,
@@ -163,10 +162,16 @@ export async function replaceRequirements(
       );
     }
     const pools = await tx.resourcePool.findMany({
-      where: { id: { in: input.requirements.map((r) => r.poolId) }, organizationId, archivedAt: null },
-      select: { id: true },
+      where: { id: { in: poolIds }, organizationId },
+      select: { id: true, archivedAt: true },
     });
-    if (pools.length !== input.requirements.length) throw new AppError('NOT_FOUND', 'Resource pool not found.');
+    if (pools.length !== new Set(poolIds).size) throw new AppError('NOT_FOUND', 'Resource pool not found.');
+    const archived = pools.filter((p) => p.archivedAt !== null).map((p) => p.id);
+    if (archived.length > 0) {
+      throw new AppError('CONFLICT', 'Archived resource pools cannot be required.', {
+        extensions: { reason: 'POOL_ARCHIVED', poolIds: archived },
+      });
+    }
     const modes = input.requirements.map((r) => r.mode);
     const issues = activity.issuesWith(modes);
     if (issues.includes('REQUIREMENT_MODE_INVALID')) {

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { notFound } from 'next/navigation';
 import { BookingSettingsForm } from '@/features/activities/booking-settings-form';
 import { requireWorkspace } from '@/features/organizations/workspace';
 import { getCatalogSettings } from '@/modules/catalog';
+import { ProviderOnlyNotice } from '@/features/organizations/provider-only-notice';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations('activities.settings'))('title') };
@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function BookingSettingsPage() {
   const t = await getTranslations('activities.settings');
   const { active } = await requireWorkspace();
-  if (active.organization.kind !== 'PROVIDER') notFound();
+  if (active.organization.kind !== 'PROVIDER') return <ProviderOnlyNotice />;
   const settings = await getCatalogSettings(active);
   return (
     <div className="flex max-w-3xl flex-col gap-6">

@@ -64,7 +64,8 @@ Order of checks for every protected use case (implemented once in an `authorize(
 
 - Never trust client-supplied organization IDs, roles or permissions.
 - Platform admin actions are separate endpoints (`/api/v1/admin/*`), require the user-level admin flag (others get 404) and are always
-  audited on the target organization. Platform admins are not members of the tenants they manage.
+  audited with actor type `PLATFORM_ADMIN` on the target organization — reads of tenant data included (organization list and
+  detail, FR-ADM-04). Platform admins are not members of the tenants they manage.
 - Enumeration safety: invisible resources return 404.
 
 ## 3. Tenant Isolation (multi-tenancy risks)

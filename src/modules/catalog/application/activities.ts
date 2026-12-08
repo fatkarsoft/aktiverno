@@ -3,11 +3,12 @@ import { Prisma } from '@/generated/prisma/client';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
 import { recordAudit } from '@/modules/audit';
 import type { AuthenticatedContext } from '@/modules/identity';
-import { authorize, requireKind, type OrganizationContext, type Permission } from '@/modules/organizations';
+import { authorizeForKind, type OrganizationContext, type Permission } from '@/modules/organizations';
 import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
 import {
   openingHoursValid,
+  participantLimitsValid,
   readinessIssues,
   type ActivityFacts,
   type BookingMode,
@@ -151,11 +152,7 @@ export type CatalogSettingsView = {
 
 const DEFAULT_SETTINGS = { bookingCutoffMinutes: 60, cancellationCutoffMinutes: 1440, cancellationPolicy: null };
 
-async function provider(ctx: AuthenticatedContext, permission?: Permission) {
-  const orgCtx = await authorize(ctx, permission);
-  requireKind(orgCtx, 'PROVIDER');
-  return orgCtx;
-}
+const provider = (ctx: AuthenticatedContext, permission?: Permission) => authorizeForKind(ctx, 'PROVIDER', permission);
 
 const audit = (
   tx: TransactionClient,
@@ -400,6 +397,13 @@ export async function updateActivity(
       },
       include: { participantCategories: true },
     });
+    // Checked on the merged result: a partial update may change either limit.
+    if (!participantLimitsValid(after.minParticipants, after.maxParticipantsPerBooking)) {
+      throw new AppError('VALIDATION_FAILED', 'The minimum number of participants exceeds the maximum.', {
+        errors: [{ pointer: '/minParticipants', code: 'MIN_ABOVE_MAX' }],
+        extensions: { reason: 'MIN_ABOVE_MAX' },
+      });
+    }
     if (structural && after.bookingUnit === 'RESOURCE')
       await tx.participantCategory.deleteMany({ where: { activityId } });
     if (after.status === 'ACTIVE') {

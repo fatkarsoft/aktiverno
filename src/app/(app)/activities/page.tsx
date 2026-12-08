@@ -2,12 +2,12 @@ import { Compass03 } from '@untitledui/icons';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { notFound } from 'next/navigation';
 import { CreateActivityForm } from '@/features/activities/create-activity-form';
 import { requireWorkspace } from '@/features/organizations/workspace';
 import { listActivities } from '@/modules/catalog';
 import { Badge } from '@/ui/components/base/badges/badges';
 import { FeaturedIcon } from '@/ui/components/foundations/featured-icon/featured-icon';
+import { ProviderOnlyNotice } from '@/features/organizations/provider-only-notice';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations('activities'))('title') };
@@ -18,7 +18,7 @@ const STATUS_COLOR = { DRAFT: 'gray', ACTIVE: 'success', ARCHIVED: 'gray' } as c
 export default async function ActivitiesPage() {
   const t = await getTranslations('activities');
   const { active } = await requireWorkspace();
-  if (active.organization.kind !== 'PROVIDER') notFound();
+  if (active.organization.kind !== 'PROVIDER') return <ProviderOnlyNotice />;
   const activities = await listActivities(active);
   return (
     <div className="flex max-w-5xl flex-col gap-6">

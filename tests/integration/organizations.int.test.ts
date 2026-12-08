@@ -81,7 +81,7 @@ describe('organizations', () => {
     const member = await db().member.findFirstOrThrow({ where: { organizationId: created.organizationId } });
     expect(member).toMatchObject({ userId: created.owner.userId, role: 'owner' });
     const audit = await db().auditLog.findFirstOrThrow({ where: { organizationId: created.organizationId } });
-    expect(audit).toMatchObject({ action: 'organization.created', actorUserId: admin.id, actorType: 'USER' });
+    expect(audit).toMatchObject({ action: 'organization.created', actorUserId: admin.id, actorType: 'PLATFORM_ADMIN' });
 
     expect((await setPassword(created.setPasswordLink.url)).status).toBe(200);
     const jar = await signIn(email);
@@ -259,6 +259,17 @@ describe('organizations', () => {
 
     const list = (await (await call(adminListOrganizations, admin.jar)).json()).data as { organizationId: string }[];
     expect(list.some((o) => o.organizationId === org.organizationId)).toBe(true);
+    // admin reads of tenant data are audited too (FR-ADM-04)
+    await call(adminGetOrganization, admin.jar, { params });
+    const reads = await db().auditLog.findMany({
+      where: { actorUserId: admin.id, action: { in: ['platform.organizations_listed', 'organization.viewed'] } },
+      orderBy: { occurredAt: 'desc' },
+      take: 2,
+    });
+    expect(reads.map((r) => [r.action, r.actorType, r.organizationId])).toEqual([
+      ['organization.viewed', 'PLATFORM_ADMIN', org.organizationId],
+      ['platform.organizations_listed', 'PLATFORM_ADMIN', null],
+    ]);
   });
 
   it('issues new set-password links only while a member has no password', async () => {
