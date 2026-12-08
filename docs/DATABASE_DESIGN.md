@@ -110,7 +110,8 @@ Constraints: `operator ≠ partner`; partial unique index on `(operator_organiza
 ### resource_pool / resource_unit / resource_unavailability
 - `resource_pool`: `id`, `organization_id`, `name`, `kind` (free text label), `quantity int CHECK (quantity >= 0)`, `tracks_units bool`, `version`.
 - `resource_unit`: `id`, `pool_id`, `organization_id`, `code`, `name`, `status` (`ACTIVE`, `RETIRED`). When `tracks_units`, pool quantity = active units (enforced in app).
-- `resource_unavailability`: `id`, `organization_id`, `pool_id`, `unit_id?`, `quantity`, `period tstzrange`, `reason` (`MAINTENANCE`, `BREAKDOWN`, `OTHER`), `note`, `created_by`.
+- `resource_unavailability`: `id`, `organization_id`, `pool_id`, `unit_id?`, `quantity`, `starts_at`, `ends_at` (period = `tstzrange(starts_at, ends_at)`), `reason` (`MAINTENANCE`, `BREAKDOWN`, `OTHER`), `note`, `created_by`.
+  Implemented (S4): CHECKs (quantity > 0, ends > starts, unit window = 1), GiST exclusion: no overlapping windows per unit; pool `archived_at`; unique pool name per organization and unit code per pool.
 
 ### activity_resource_requirement
 `id`, `organization_id`, `activity_id`, `pool_id`, `mode` (`PER_PARTICIPANT`, `PER_BOOKING`, `PER_GROUP`), `quantity`, `group_size?`.

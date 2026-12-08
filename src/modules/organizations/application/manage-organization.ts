@@ -102,7 +102,15 @@ async function createOnce(
     );
   }
   // Built from the committed values: a failing read after commit must not turn a successful create into an error.
-  return { organizationId, name: input.name, slug, roles: ['owner'], capabilities, status: 'ACTIVE' };
+  return {
+    organizationId,
+    name: input.name,
+    slug,
+    roles: ['owner'],
+    capabilities,
+    status: 'ACTIVE',
+    timeZone: input.timeZone,
+  };
 }
 
 /** Switch the session's active organization. Organizations the user is not a member of are reported as not found. */

@@ -1,26 +1,49 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 3
+Claude Code (Claude Opus 5.5) — 2026-12-08, Sprint 4
 
 ## Current Branch
-`feature/SPR-003-members-invitations` (based on `main` `643cae9`, PR #7 merged) — PR 2 of Sprint 3.
+`feature/SPR-004-resources` (based on `main` `7ae8979`, PR #8 merged) — PR 1 of Sprint 4 (resources).
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
-- Merge rule: CI (`verify`, `docker`) green and no open P1/security finding → merge; P2/P3 are answered and collected into the next PR.
-- The owner runs the app locally: `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:deploy`, `pnpm dev`,
-  and now `pnpm worker` in a second terminal (sends invitation emails to Mailpit, http://localhost:8025).
+- Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.
+- Owner runs locally: `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:deploy`, `pnpm dev`, `pnpm worker`.
+- The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it was preserved (stash/pop) when updating.
 
 ## Last Completed Task
-SPR-003-T001…T006 (PR #7). Its P2 findings are fixed here: settings bound to the displayed organization (`X-Organization-Id` → 412),
-stored time zone kept in the selector, profile updates serialized before the audit snapshot, create response built from committed
-values, switcher ignores overlapping switches.
+Sprint 3 closed (PRs #7, #8).
 
 ## Current Task
-SPR-003-T007 (members, invitations, team page) and T008 (outbox + worker) → IN_REVIEW.
+SPR-004-T001 (resources) → IN_REVIEW. Owner decisions recorded: ADR-0011 (SESSION/RENTAL modes, PARTICIPANT/RESOURCE unit),
+Q-05 (configurable cut-offs), Q-06 (policies recorded only), Q-08 (no branches).
 
 ## Summary of Changes
+- Migration `…_resources`: `resource_pool`, `resource_unit`, `resource_unavailability` with CHECKs and a GiST exclusion per unit.
+- `reservations` module (first part): `domain/capacity.ts` (`peakQuantity` sweep over half-open ranges), `application/resources.ts`
+  (pool row lock serializes capacity changes; unit-tracking pools keep quantity = active units; unavailability never exceeds the pool;
+  quantity/retire never below already-unavailable peak; audit for every change). Booking allocations join these checks in S6 (BR-CAP-06).
+- `src/shared/zoned-time.ts`: wall time in the organization time zone ↔ UTC (no dependency); `Membership.timeZone`; `requireCapability`.
+- API `/api/v1/resource-pools[/{id}[/units]]`, `/api/v1/resource-units/{id}`, `/api/v1/resource-unavailabilities[/{id}]` (UUID params → 404); OpenAPI.
+- UI: "Kaynaklar" nav (operators), pool list + create, pool detail (settings, archive, units, unavailable periods).
+
+## Commands Executed (sandbox: Node 22, PostgreSQL 16, Redis)
+- `pnpm check` ✓ (137 unit tests); `resources.int.test.ts` ✓ (7); `pnpm build` ✓.
+- Browser run: create organization → create "ATV (tek kişilik)" × 12 → add 3-unit maintenance window (shown in Istanbul time) →
+  10-unit overlap refused → shrinking to 2 refused → unit-tracked "Atlar" with two horses → unit window → retiring that horse refused.
+
+## Next Action
+1. This PR: CI green and no P1/security finding → merge.
+2. SPR-004-T002: activities (ADR-0011 fields), participant categories, resource requirements, organization default cut-offs.
+
+---
+
+## History (previous handoffs)
+
+### Sprint 3 PR 2 (members, invitations, outbox)
+
+#### Summary of Changes
 - `outbox_event` table + `src/infrastructure/outbox/outbox.ts` (enqueue in the business transaction; SKIP LOCKED dispatch; backoff).
 - Worker `src/worker/` bundled to `dist/worker.mjs` (esbuild, TD-033); in the image as `node worker.mjs`; CI runs it once against
   the migrated compose database.
@@ -32,26 +55,13 @@ SPR-003-T007 (members, invitations, team page) and T008 (outbox + worker) → IN
   `/invitations/{id}` landing (sign-in with return), pending invitations on onboarding.
 - Fixed in copied Untitled UI `select-native`: label and select shared one id.
 
-## Commands Executed (sandbox: Node 22, PostgreSQL 16, Redis)
+#### Commands Executed (sandbox: Node 22, PostgreSQL 16, Redis)
 - `pnpm check` ✓ (132 unit tests); `pnpm test:integration` ✓ (7 files / 48 tests); `pnpm build` ✓ (incl. worker bundle).
 - Browser run with `next start` + `node dist/worker.mjs` + an SMTP sink: create organization → invite → worker sent the email →
   invitation link anonymously → sign-in with return → accept → member; last owner cannot leave; owner changes role and removes
   the member; removed user lands on onboarding; audit: created, invited, joined, role_changed, removed.
 
-## Known Issues / Notes
-- `processed_event` deferred (ADR-0005 note). Outbox cleanup job not yet implemented.
-- No resend button for invitations (re-inviting the same address replaces the pending one).
 
-## Pending Decisions
-ADR-0001…0010 still `Proposed`; Q-01…Q-06, Q-08…Q-10, Q-13…Q-18; TD-009, TD-014, TD-020, TD-032.
-
-## Next Action
-1. This PR: CI green and no P1/security finding → merge; Sprint 3 then complete.
-2. Sprint 4 (operator setup: catalog + resources) — confirm scope and Q-01/Q-02/Q-15 with the owner first.
-
----
-
-## History (previous handoffs)
 
 ### Sprint 3 PR 1 (organizations core)
 

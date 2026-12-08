@@ -5,6 +5,7 @@ Format based on Keep a Changelog. Versions follow SemVer once the application is
 ## [Unreleased]
 
 ### Added
+- 2026-12-08: Resources — pools by quantity or individually tracked units, unavailable periods (maintenance/breakdown) in the organization's time zone, capacity never exceeded; booking modes decided (ADR-0011). (SPR-004-T001)
 - 2026-12-08: Team management — invite by email with a role, accept/decline, change roles, remove or leave (last owner protected); transactional outbox and background worker (`pnpm worker`) for invitation emails. (SPR-003-T007, T008)
 - 2026-12-08: Organizations — create (caller becomes Owner), switch, profile settings; predefined roles and permissions with capability rules; tenant isolation tests; audit log; same-origin check for API writes. (SPR-003-T001…T006)
 - 2026-12-08: Web UI — Untitled UI app shell, Turkish/English (next-intl, language cookie), light/dark mode, sign-in, sign-up, email verification, forgot/reset password screens. (SPR-002-T005, T006)

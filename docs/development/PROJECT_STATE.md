@@ -4,16 +4,16 @@ _Last updated: 2026-12-08 (Sprint 2) by Claude Code (Opus 5.5)_
 
 | Item | Value |
 |---|---|
-| Current phase | Sprint 3 — Organizations |
-| Current sprint | S3 |
-| Current task | SPR-003 PR 2 (members, invitations, outbox + worker: T007/T008) in review; PR #7 merged |
-| Branch | `feature/SPR-003-members-invitations` |
+| Current phase | Sprint 4 — Operator setup |
+| Current sprint | S4 |
+| Current task | SPR-004-T001 (resources) in review; Sprint 3 closed (PRs #7, #8) |
+| Branch | `feature/SPR-004-resources` |
 
 ## Implemented features
-Identity: Better Auth email/password, verification, reset, `/api/v1/me`, auth rate limits (Redis optional). Web UI: Untitled UI shell, tr/en (next-intl, cookie locale), light/dark, auth screens. Organizations: create/switch/settings, code-defined roles and permissions, tenant isolation tests, audit log. In review: team members, email invitations, transactional outbox + background worker. Engineering foundation: Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
+Identity: Better Auth email/password, verification, reset, `/api/v1/me`, auth rate limits (Redis optional). Web UI: Untitled UI shell, tr/en (next-intl, cookie locale), light/dark, auth screens. Organizations: create/switch/settings, code-defined roles and permissions, tenant isolation tests, audit log. Team members, email invitations, transactional outbox + background worker. In review: resource pools, units, unavailability. Engineering foundation: Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
 
 ## Incomplete / next
-- Sprint 3: merge PR 2 (T007, T008). Then Sprint 4 (operator setup: catalog + resources).
+- Sprint 4: merge resources PR; then activities/catalog (SPR-004-T002).
 - Owner approval of ADR-0001…0010 (still `Proposed`); answers to business questions Q-01…Q-18 (`docs/BUSINESS_RULES.md` §9).
 
 ## Current architecture (proposed)

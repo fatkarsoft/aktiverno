@@ -14,6 +14,12 @@ describe('OpenAPI document', () => {
       '/api/v1/me/active-organization',
       '/api/v1/organizations',
       '/api/v1/organization',
+      '/api/v1/resource-pools',
+      '/api/v1/resource-pools/{id}',
+      '/api/v1/resource-pools/{id}/units',
+      '/api/v1/resource-units/{id}',
+      '/api/v1/resource-unavailabilities',
+      '/api/v1/resource-unavailabilities/{id}',
       '/api/v1/openapi.json',
     ]);
   });

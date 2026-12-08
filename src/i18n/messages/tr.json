@@ -207,5 +207,79 @@
       "organization": "Organizasyon",
       "team": "Ekip"
     }
+  },
+  "resources": {
+    "nav": "Kaynaklar",
+    "title": "Kaynaklar",
+    "subtitle": "Araç, ekipman ve diğer kapasite birimleriniz. Aktiviteler bu havuzlardan kapasite kullanır.",
+    "empty": "Henüz kaynak havuzu yok.",
+    "emptyHint": "Örneğin \"ATV (tek kişilik)\" havuzunu 12 adet olarak ekleyin.",
+    "create": {
+      "title": "Yeni kaynak havuzu",
+      "name": "Havuz adı",
+      "namePlaceholder": "Örn. ATV (tek kişilik)",
+      "kind": "Tür",
+      "kindPlaceholder": "Örn. ATV, At, Tekne",
+      "quantity": "Adet",
+      "tracksUnits": "Tek tek takip et",
+      "tracksUnitsHint": "Her aracı plaka/isimle ayrı kaydedin; adet, aktif araç sayısından hesaplanır.",
+      "submit": "Havuz oluştur"
+    },
+    "columns": {
+      "quantity": "Adet",
+      "units": "Takip edilen",
+      "unavailable": "Planlı kesinti"
+    },
+    "tracked": "{count} araç",
+    "untracked": "Adetle",
+    "archived": "Arşivlendi",
+    "detail": {
+      "back": "Kaynaklar",
+      "save": "Kaydet",
+      "saved": "Kaydedildi.",
+      "archive": "Arşivle",
+      "unarchive": "Arşivden çıkar",
+      "quantityFromUnits": "Adet, aktif birim sayısından hesaplanır."
+    },
+    "units": {
+      "title": "Birimler",
+      "code": "Kod / plaka / isim",
+      "name": "Açıklama (isteğe bağlı)",
+      "add": "Birim ekle",
+      "retire": "Kullanımdan kaldır",
+      "reactivate": "Tekrar etkinleştir",
+      "retired": "Kullanım dışı",
+      "empty": "Henüz birim yok."
+    },
+    "unavailability": {
+      "title": "Kullanılamaz dönemler",
+      "subtitle": "Bakım, arıza veya diğer nedenlerle kullanılamayan kaynaklar. Saatler {timeZone} saat dilimindedir.",
+      "add": "Dönem ekle",
+      "start": "Başlangıç",
+      "end": "Bitiş",
+      "quantity": "Adet",
+      "unit": "Birim",
+      "anyUnit": "Belirli bir birim değil",
+      "reason": "Neden",
+      "note": "Not (isteğe bağlı)",
+      "reasons": {
+        "MAINTENANCE": "Bakım",
+        "BREAKDOWN": "Arıza",
+        "OTHER": "Diğer"
+      },
+      "empty": "Planlı kesinti yok.",
+      "delete": "Sil"
+    },
+    "errors": {
+      "DUPLICATE_NAME": "Bu isimde bir havuz zaten var.",
+      "DUPLICATE_CODE": "Bu kodla bir birim zaten var.",
+      "CAPACITY_CONFLICT": "Bu değişiklik kapasiteyi aşıyor: aynı anda havuzdaki adetten fazla kaynak kullanılamaz olamaz.",
+      "UNIT_ALREADY_UNAVAILABLE": "Bu birim o dönemde zaten kullanılamaz.",
+      "UNIT_HAS_UNAVAILABILITY": "Önce birimin planlı kesintilerini silin.",
+      "QUANTITY_FROM_UNITS": "Bu havuzun adedi birim sayısından hesaplanır.",
+      "validation": "Lütfen işaretli alanları kontrol edin.",
+      "forbidden": "Bu işlem için yetkiniz yok.",
+      "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+    }
   }
 }
