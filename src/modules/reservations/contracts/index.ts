@@ -70,6 +70,18 @@ export {
   quoteSchema,
   rejectBooking,
 } from '../application/bookings';
-export type { BookingPage, BookingView, Quote } from '../application/bookings';
+export type { BookingPage, BookingView, PendingChangeView, Quote } from '../application/bookings';
+export {
+  approveBookingChange,
+  changeSlotSchema,
+  getBookingHistory,
+  markBookingOutcome,
+  modifyBooking,
+  modifyBookingSchema,
+  quoteBookingChange,
+  rejectBookingChange,
+  withdrawBookingChange,
+} from '../application/booking-lifecycle';
+export type { BookingHistoryEntry } from '../application/booking-lifecycle';
 export { getProviderOffer, listProviderOffers } from '../application/agency-catalog';
 export type { OfferView } from '../application/agency-catalog';

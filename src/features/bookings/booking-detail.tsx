@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { FormAlert } from '@/features/auth/auth-card';
 import { apiRequest } from '@/features/organizations/api-client';
 import { formatLira } from '@/features/shared/money';
-import type { BookingView } from '@/modules/reservations/contracts/views';
+import type { BookingHistoryEntry, BookingView } from '@/modules/reservations/contracts/views';
 import { Button } from '@/ui/components/base/buttons/button';
 import { Input } from '@/ui/components/base/input/input';
 import { BookingStatusBadge } from './status-badge';
@@ -21,30 +21,54 @@ export function BookingDetail({
   isAgency,
   canCancel,
   canConfirm,
+  canEdit,
+  canComplete,
+  history,
 }: {
   organizationId: string;
   booking: BookingView;
   isAgency: boolean;
   canCancel: boolean;
   canConfirm: boolean;
+  canEdit: boolean;
+  canComplete: boolean;
+  history: BookingHistoryEntry[];
 }) {
   const t = useTranslations('bookings');
   const router = useRouter();
-  const [cancelling, setCancelling] = useState<'cancel' | 'reject' | null>(null);
+  const [cancelling, setCancelling] = useState<'cancel' | 'reject' | 'change/reject' | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const cancellable =
-    (b.status === 'CONFIRMED' || b.status === 'PENDING') && new Date(`${b.end}:00+03:00`) > new Date();
+  const actionLabel = (action: string) => {
+    const key = `detail.actions.${action.replace(/^booking\./, '')}` as 'detail.actions.other';
+    return t.has(key) ? t(key) : t('detail.actions.other');
+  };
+  const now = new Date();
+  const open = b.status === 'CONFIRMED' || b.status === 'PENDING';
+  const cancellable = open && new Date(`${b.end}:00+03:00`) > now;
+  const started = new Date(`${b.start}:00+03:00`) <= now;
+  const change = b.pendingChange;
 
-  const KNOWN = ['HOLD_EXPIRED', 'CANCELLATION_CUTOFF_PASSED', 'NOT_PENDING', 'BOOKING_ENDED'] as const;
-  const act = async (action: 'cancel' | 'reject' | 'confirm') => {
+  const KNOWN = [
+    'HOLD_EXPIRED',
+    'CANCELLATION_CUTOFF_PASSED',
+    'NOT_PENDING',
+    'BOOKING_ENDED',
+    'NO_PENDING_CHANGE',
+    'NOT_STARTED',
+    'NOT_CONFIRMED',
+  ] as const;
+  type Action =
+    'cancel' | 'reject' | 'confirm' | 'complete' | 'no-show' | 'change/approve' | 'change/reject' | 'change/withdraw';
+  const needsReason = (action: Action) => action === 'cancel' || action === 'reject' || action === 'change/reject';
+  const act = async (action: Action) => {
     setBusy(true);
     setError(null);
     try {
       const result = await apiRequest(`/api/v1/bookings/${b.id}/${action}`, {
         method: 'POST',
-        body: action === 'confirm' ? {} : { reason: reason.trim() },
+        body: needsReason(action) ? { reason: reason.trim() } : {},
         headers: { 'x-organization-id': organizationId },
       });
       if (!result.ok) {
@@ -52,9 +76,9 @@ export function BookingDetail({
         if (code && (KNOWN as readonly string[]).includes(code))
           setError(t(`detail.errors.${code}` as 'detail.errors.HOLD_EXPIRED'));
         else if (result.problem.status === 422)
-          setError(action === 'reject' ? t('detail.reasonRequiredReject') : t('detail.reasonRequired'));
+          setError(action === 'cancel' ? t('detail.reasonRequired') : t('detail.reasonRequiredReject'));
         else setError(t('form.errors.generic'));
-        if (code === 'HOLD_EXPIRED' || code === 'NOT_PENDING') router.refresh();
+        if (code === 'HOLD_EXPIRED' || code === 'NOT_PENDING' || code === 'NO_PENDING_CHANGE') router.refresh();
         return;
       }
       setCancelling(null);
@@ -124,12 +148,50 @@ export function BookingDetail({
           <span className="tabular-nums">{formatLira(b.totalMinor)} TL</span>
         </div>
       </section>
+      {change && (
+        <section className="flex flex-col gap-3 rounded-xl border border-brand bg-primary p-4 text-sm shadow-xs md:p-6">
+          <h2 className="text-md font-semibold text-primary">{t('detail.changeTitle')}</h2>
+          <p className="text-secondary">
+            {t(isAgency ? 'detail.changeAgency' : 'detail.changeProvider', {
+              until: `${change.holdExpiresAt.slice(0, 10)} ${change.holdExpiresAt.slice(11)}`,
+            })}
+          </p>
+          <p className="font-medium text-primary">
+            {t('detail.changeNew', {
+              when: `${change.start.slice(0, 10)} ${change.start.slice(11)}–${change.end.slice(11)}`,
+            })}
+            {' · '}
+            {change.units > 0 ? t('units', { count: change.units }) : t('people', { count: change.participants })}
+            {' · '}
+            {t('detail.changeTotal', { total: formatLira(change.listTotalMinor) })}
+          </p>
+          {!cancelling && (
+            <div className="flex flex-wrap gap-3">
+              {canConfirm && (
+                <Button size="md" isLoading={busy} onPress={() => void act('change/approve')}>
+                  {t('detail.approveChange')}
+                </Button>
+              )}
+              {canConfirm && canCancel && (
+                <Button size="md" color="secondary-destructive" onPress={() => setCancelling('change/reject')}>
+                  {t('detail.rejectChange')}
+                </Button>
+              )}
+              {isAgency && canEdit && (
+                <Button size="md" color="secondary" isLoading={busy} onPress={() => void act('change/withdraw')}>
+                  {t('detail.withdrawChange')}
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
+      )}
       {error && <FormAlert>{error}</FormAlert>}
       {cancelling ? (
         <section className="flex flex-col gap-3 rounded-xl border border-error_subtle bg-primary p-4 sm:flex-row sm:items-end">
           <Input
             className="flex-1"
-            label={cancelling === 'reject' ? t('detail.rejectReason') : t('detail.reason')}
+            label={cancelling === 'cancel' ? t('detail.reason') : t('detail.rejectReason')}
             value={reason}
             onChange={setReason}
             maxLength={500}
@@ -139,7 +201,11 @@ export function BookingDetail({
               {t('form.cancel')}
             </Button>
             <Button size="md" color="primary-destructive" isLoading={busy} onPress={() => void act(cancelling)}>
-              {cancelling === 'reject' ? t('detail.reject') : t('detail.cancel')}
+              {cancelling === 'cancel'
+                ? t('detail.cancel')
+                : cancelling === 'reject'
+                  ? t('detail.reject')
+                  : t('detail.rejectChange')}
             </Button>
           </div>
         </section>
@@ -155,11 +221,43 @@ export function BookingDetail({
               {t('detail.reject')}
             </Button>
           )}
+          {canEdit && open && !started && (
+            <Button size="md" color="secondary" href={`/bookings/${b.id}/edit`}>
+              {t('detail.edit')}
+            </Button>
+          )}
+          {canComplete && b.status === 'CONFIRMED' && started && (
+            <>
+              <Button size="md" isLoading={busy} onPress={() => void act('complete')}>
+                {t('detail.complete')}
+              </Button>
+              <Button size="md" color="secondary" isLoading={busy} onPress={() => void act('no-show')}>
+                {t('detail.noShow')}
+              </Button>
+            </>
+          )}
           {canCancel && cancellable && (isAgency || b.status === 'CONFIRMED') && (
             <Button size="md" color="secondary-destructive" onPress={() => setCancelling('cancel')}>
               {t('detail.cancel')}
             </Button>
           )}
+        </section>
+      )}
+      {history.length > 0 && (
+        <section className="flex flex-col gap-3 rounded-xl border border-secondary bg-primary p-4 text-sm shadow-xs md:p-6">
+          <h2 className="text-md font-semibold text-primary">{t('detail.history')}</h2>
+          <ol className="flex flex-col gap-2">
+            {history.map((h) => (
+              <li key={h.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="text-tertiary tabular-nums">
+                  {h.at.slice(0, 10)} {h.at.slice(11)}
+                </span>
+                <span className="font-medium text-primary">{actionLabel(h.action)}</span>
+                <span className="text-tertiary">{h.system ? t('detail.system') : (h.actor ?? '')}</span>
+                {typeof h.details.reason === 'string' && <span className="text-secondary">— {h.details.reason}</span>}
+              </li>
+            ))}
+          </ol>
         </section>
       )}
     </div>

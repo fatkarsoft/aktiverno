@@ -29,7 +29,27 @@ const REASONS = [
   'RENTAL_RULES',
   'PARTICIPANTS_OUT_OF_RANGE',
   'BEYOND_HORIZON',
+  'CHANGE_PENDING',
+  'MODIFICATION_CUTOFF_PASSED',
+  'VERSION_MISMATCH',
+  'HOLD_EXPIRED',
+  'BOOKING_STARTED',
 ] as const;
+
+export type EditTarget = {
+  bookingId: string;
+  version: number;
+  date: string;
+  sessionId?: string;
+  start?: string;
+  end?: string;
+  counts?: Record<string, string>;
+  units?: string;
+  manualTotal?: string;
+  guest: { name: string; phone: string; pickup: string; notes: string; reference: string };
+  /** Agency editing a confirmed booking: a change of time/amounts goes to the provider for approval. */
+  needsApproval: boolean;
+};
 
 /**
  * New booking: activity → time → amounts → live price → guest → confirm. Provider staff book their own activities
@@ -46,6 +66,7 @@ export function NewBookingForm({
   forAgency = false,
   backHref = '/bookings',
   initialActivityId,
+  edit,
 }: {
   organizationId: string;
   activities: ActivityOption[];
@@ -56,6 +77,8 @@ export function NewBookingForm({
   forAgency?: boolean;
   backHref?: string;
   initialActivityId?: string;
+  /** Modify an existing booking (S8): its values prefill the form; only what changed is sent. */
+  edit?: EditTarget;
 }) {
   const t = useTranslations('bookings.form');
   const router = useRouter();
@@ -64,17 +87,17 @@ export function NewBookingForm({
     activities.find((a) => a.id === initialActivityId)?.id ?? activities[0]?.id ?? '',
   );
   const activity = activities.find((a) => a.id === activityId);
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(edit?.date ?? today);
   // Async results are stored with the request they answer; a stale answer is simply not shown.
   const [sessionsFor, setSessionsFor] = useState<{ key: string; data: SessionAvailability[] } | null>(null);
-  const [sessionId, setSessionId] = useState('');
-  const [start, setStart] = useState('10:00');
-  const [end, setEnd] = useState('11:00');
-  const [counts, setCounts] = useState<Record<string, string>>({});
-  const [units, setUnits] = useState('1');
+  const [sessionId, setSessionId] = useState(edit?.sessionId ?? '');
+  const [start, setStart] = useState(edit?.start ?? '10:00');
+  const [end, setEnd] = useState(edit?.end ?? '11:00');
+  const [counts, setCounts] = useState<Record<string, string>>(edit?.counts ?? {});
+  const [units, setUnits] = useState(edit?.units ?? '1');
   const [quoteFor, setQuoteFor] = useState<{ key: string; quote: Quote | null; error: string | null } | null>(null);
-  const [manualTotal, setManualTotal] = useState('');
-  const [guest, setGuest] = useState({ name: '', phone: '', pickup: '', notes: '', reference: '' });
+  const [manualTotal, setManualTotal] = useState(edit?.manualTotal ?? '');
+  const [guest, setGuest] = useState(edit?.guest ?? { name: '', phone: '', pickup: '', notes: '', reference: '' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // One key per form: a double click or a retry after a network error never books twice.
@@ -123,18 +146,23 @@ export function NewBookingForm({
 
   // Live price and feasibility.
   const quoteKey = slot ? JSON.stringify(slot) : null;
+  // Editing: the slot is sent (and re-planned) only when it differs from the booking's current one.
+  const [initialSlotKey] = useState(quoteKey);
+  const slotChanged = !edit || quoteKey !== initialSlotKey;
+  const quoteUrl = edit ? `/api/v1/bookings/${edit.bookingId}/quote-change` : `${apiBase}/bookings/quote`;
   const quote = quoteFor && quoteFor.key === quoteKey ? quoteFor.quote : null;
   const quoteError = quoteFor && quoteFor.key === quoteKey ? quoteFor.error : null;
   useEffect(() => {
     if (!quoteKey) return;
     const timer = setTimeout(() => {
-      void apiRequest<Quote>(`${apiBase}/bookings/quote`, { method: 'POST', body: JSON.parse(quoteKey), headers }).then(
-        (result) =>
-          setQuoteFor({
-            key: quoteKey,
-            quote: result.ok ? result.data : null,
-            error: result.ok ? null : messageFor(result.problem),
-          }),
+      const body = JSON.parse(quoteKey) as Record<string, unknown>;
+      if (edit) delete body.activityId;
+      void apiRequest<Quote>(quoteUrl, { method: 'POST', body, headers }).then((result) =>
+        setQuoteFor({
+          key: quoteKey,
+          quote: result.ok ? result.data : null,
+          error: result.ok ? null : messageFor(result.problem),
+        }),
       );
     }, 250);
     return () => clearTimeout(timer);
@@ -148,19 +176,35 @@ export function NewBookingForm({
     if (total !== null && Number.isNaN(total)) return setError(t('errors.amount'));
     setBusy(true);
     setError(null);
+    const guestFields = {
+      leadGuestName: guest.name.trim(),
+      leadGuestPhone: guest.phone.trim(),
+      pickupInfo: guest.pickup.trim() || null,
+      notes: guest.notes.trim() || null,
+      ...(forAgency ? { agencyReference: guest.reference.trim() || null } : {}),
+    };
     try {
+      if (edit) {
+        const { activityId: _activity, ...slotFields } = slot;
+        const result = await apiRequest<BookingView>(`/api/v1/bookings/${edit.bookingId}`, {
+          method: 'PATCH',
+          headers,
+          body: {
+            expectedVersion: edit.version,
+            ...guestFields,
+            ...(slotChanged ? slotFields : {}),
+            ...(canOverride ? { totalMinor: total } : {}),
+          },
+        });
+        if (!result.ok) return setError(messageFor(result.problem));
+        router.push(`/bookings/${edit.bookingId}`);
+        router.refresh();
+        return;
+      }
       const response = await fetch(`${apiBase}/bookings`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'idempotency-key': idempotencyKey.current, ...headers },
-        body: JSON.stringify({
-          ...slot,
-          leadGuestName: guest.name.trim(),
-          leadGuestPhone: guest.phone.trim(),
-          pickupInfo: guest.pickup.trim() || null,
-          notes: guest.notes.trim() || null,
-          ...(forAgency ? { agencyReference: guest.reference.trim() || null } : {}),
-          ...(total !== null ? { totalMinor: total } : {}),
-        }),
+        body: JSON.stringify({ ...slot, ...guestFields, ...(total !== null ? { totalMinor: total } : {}) }),
       });
       const body: unknown = await response.json();
       if (!response.ok) {
@@ -195,6 +239,7 @@ export function NewBookingForm({
             setSessionId('');
           }}
           options={activities.map((a) => ({ value: a.id, label: a.name }))}
+          disabled={!!edit}
         />
         <div className="grid gap-4 sm:grid-cols-3">
           <Input
@@ -354,14 +399,21 @@ export function NewBookingForm({
         </div>
       </section>
 
-      {forAgency && <FormAlert tone="info">{t('requestHint')}</FormAlert>}
+      {edit?.needsApproval && slotChanged && <FormAlert tone="info">{t('changeHint')}</FormAlert>}
+      {forAgency && !edit && <FormAlert tone="info">{t('requestHint')}</FormAlert>}
       {error && <FormAlert>{error}</FormAlert>}
       <div className="flex justify-end gap-3">
         <Button color="secondary" size="lg" href={backHref}>
           {t('cancel')}
         </Button>
         <Button type="submit" size="lg" isLoading={busy} isDisabled={!quote} showTextWhileLoading>
-          {forAgency ? t('submitRequest') : t('submit')}
+          {edit
+            ? edit.needsApproval && slotChanged
+              ? t('submitChangeRequest')
+              : t('save')
+            : forAgency
+              ? t('submitRequest')
+              : t('submit')}
         </Button>
       </div>
     </form>

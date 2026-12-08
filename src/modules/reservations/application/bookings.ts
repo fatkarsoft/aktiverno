@@ -90,6 +90,8 @@ export const bookingListSchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   status: z.enum(['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']).optional(),
+  /** `true`: only bookings waiting for the provider — pending requests and confirmed bookings with a change request. */
+  needsDecision: z.enum(['true', 'false']).optional(),
   activityId: z.uuid().optional(),
   /** Opaque `nextCursor` of the previous page. */
   cursor: z.string().max(200).optional(),
@@ -147,26 +149,55 @@ export type BookingView = {
   agencyName: string | null;
   /** Pending bookings: when the hold lapses (wall time in the organization's time zone). */
   holdExpiresAt: string | null;
+  /** Optimistic concurrency token for modifications (`expectedVersion`). */
+  version: number;
+  /** An agency's change request waiting for the provider (S8); the booking itself is unchanged until approved. */
+  pendingChange: PendingChangeView | null;
+};
+
+export type PendingChangeView = {
+  id: string;
+  start: string;
+  end: string;
+  seats: number;
+  units: number;
+  participants: number;
+  lines: QuoteLine[];
+  listTotalMinor: number;
+  holdExpiresAt: string;
+  createdAt: string;
 };
 
 export type BookingPage = { data: BookingView[]; nextCursor: string | null };
 
-const bookingError = (
+export const bookingError = (
   code: 'CONFLICT' | 'CAPACITY_EXCEEDED' | 'CUTOFF_PASSED' | 'SESSION_NOT_BOOKABLE' | 'INVALID_STATE_TRANSITION',
   message: string,
   reason: string,
   extra: Record<string, unknown> = {},
 ) => new AppError(code, message, { extensions: { reason, ...extra } });
-const invalid = (pointer: string, code: string, message: string) =>
+export const invalid = (pointer: string, code: string, message: string) =>
   new AppError('VALIDATION_FAILED', message, { errors: [{ pointer, code }], extensions: { reason: code } });
 
-type SlotInput = z.infer<typeof quoteSchema>;
+export type SlotInput = z.infer<typeof quoteSchema>;
+
+/**
+ * What a booking already holds, counted as available to its own change request (S8): its seats in a session and, when
+ * the occupied range stays exactly the same, its units per pool. Anything else is held in addition until decided.
+ */
+export type Credit = {
+  sessionId: string | null;
+  seats: number;
+  range: { start: number; end: number };
+  perPool: Map<string, number>;
+};
 
 /**
  * Validate the requested slot and amounts against the activity, lock what has to be locked and compute everything a
- * booking needs. Throws domain errors; never writes.
+ * booking needs. Throws domain errors; never writes. With a `credit`, only what exceeds it must be free (`heldSeats`,
+ * `extraAllocations`).
  */
-async function plan(tx: TransactionClient, organizationId: string, input: SlotInput) {
+export async function plan(tx: TransactionClient, organizationId: string, input: SlotInput, credit?: Credit) {
   const activity = await readActivityForBooking(tx, organizationId, input.activityId);
   if (activity.status !== 'ACTIVE') {
     throw bookingError('CONFLICT', 'This activity is not on sale.', 'ACTIVITY_NOT_ACTIVE');
@@ -226,9 +257,10 @@ async function plan(tx: TransactionClient, organizationId: string, input: SlotIn
     if (row.startsAt.getTime() <= latest)
       throw bookingError('CUTOFF_PASSED', 'Booking for this time has closed.', 'CUTOFF_PASSED');
     const cap = row.capacityCap ?? activity.sessionCapacity;
-    if (byPeople && cap !== null && row.bookedSeats + seats > cap) {
+    const own = credit?.sessionId === row.id ? credit.seats : 0;
+    if (byPeople && cap !== null && row.bookedSeats - own + seats > cap) {
       throw bookingError('CAPACITY_EXCEEDED', 'Not enough places left at this time.', 'CAPACITY_EXCEEDED', {
-        remaining: Math.max(0, cap - row.bookedSeats),
+        remaining: Math.max(0, cap - row.bookedSeats + own),
       });
     }
     startsAt = row.startsAt;
@@ -282,20 +314,26 @@ async function plan(tx: TransactionClient, organizationId: string, input: SlotIn
   );
   const busy = await busyWindows(tx, organizationId, [...pools.keys()], new Date(range.start), new Date(range.end));
   const allocations: { poolId: string; quantity: number }[] = [];
+  const extraAllocations: { poolId: string; quantity: number }[] = [];
+  const sameRange = credit !== undefined && credit.range.start === range.start && credit.range.end === range.end;
   for (const r of requirements) {
     const needed = unitsNeeded(r, { seats, units });
     if (needed === 0) continue;
     const pool = pools.get(r.poolId);
     const free = pool && !pool.archivedAt ? freeUnits(pool.quantity, busy.get(r.poolId) ?? [], range) : 0;
-    if (needed > free) {
+    const held = sameRange ? Math.min(needed, credit.perPool.get(r.poolId) ?? 0) : 0;
+    if (needed - held > free) {
       throw bookingError('CAPACITY_EXCEEDED', 'Not enough resources are free for this time.', 'CAPACITY_EXCEEDED', {
         poolId: r.poolId,
         needed,
-        free,
+        free: free + held,
       });
     }
     allocations.push({ poolId: r.poolId, quantity: needed });
+    if (needed > held) extraAllocations.push({ poolId: r.poolId, quantity: needed - held });
   }
+  const heldSeats =
+    session && seats > 0 ? Math.max(0, seats - (credit?.sessionId === session.id ? credit.seats : 0)) : 0;
 
   // Prices of the booked day (seasons apply by the start's calendar day in the organization's time zone).
   const table = await priceTableInTx(tx, organizationId, activity.id);
@@ -321,11 +359,14 @@ async function plan(tx: TransactionClient, organizationId: string, input: SlotIn
     participants,
     lines: priced,
     allocations,
+    extraAllocations,
+    heldSeats,
     listTotalMinor,
   };
 }
+export type Plan = Awaited<ReturnType<typeof plan>>;
 
-const quoteOf = (p: Awaited<ReturnType<typeof plan>>): Quote => ({
+export const quoteOf = (p: Plan): Quote => ({
   start: utcToWallTime(p.startsAt, TIME_ZONE),
   end: utcToWallTime(p.endsAt, TIME_ZONE),
   seats: p.seats,
@@ -341,7 +382,7 @@ const quoteOf = (p: Awaited<ReturnType<typeof plan>>): Quote => ({
   listTotalMinor: p.listTotalMinor,
 });
 
-class RollbackWith<T> extends Error {
+export class RollbackWith<T> extends Error {
   constructor(readonly value: T) {
     super('rollback');
   }
@@ -527,10 +568,10 @@ async function createAs(
 
 /* ---------- state changes ---------- */
 
-type LockedBooking = NonNullable<Awaited<ReturnType<typeof lockBooking>>>;
+export type LockedBooking = NonNullable<Awaited<ReturnType<typeof lockBooking>>>;
 
 /** Lock a booking the acting organization may see: the provider's bookings, or the agency's own (404 otherwise). */
-async function lockBooking(tx: TransactionClient, orgCtx: OrganizationContext, bookingId: string) {
+export async function lockBooking(tx: TransactionClient, orgCtx: OrganizationContext, bookingId: string) {
   const own = orgCtx.organization.organizationId;
   const scope =
     orgCtx.organization.kind === 'AGENCY'
@@ -543,9 +584,9 @@ async function lockBooking(tx: TransactionClient, orgCtx: OrganizationContext, b
 }
 
 /** Give back what a booking holds: its resource allocations and session seats (BR-BKG-07). Booking row is locked. */
-async function release(tx: TransactionClient, booking: LockedBooking, now: Date) {
+export async function release(tx: TransactionClient, booking: LockedBooking, now: Date) {
   await tx.resourceAllocation.updateMany({
-    where: { bookingId: booking.id, releasedAt: null },
+    where: { bookingId: booking.id, changeId: null, releasedAt: null },
     data: { releasedAt: now },
   });
   if (booking.sessionId && booking.seats > 0) {
@@ -557,7 +598,7 @@ async function release(tx: TransactionClient, booking: LockedBooking, now: Date)
   }
 }
 
-const notInState = (status: string, reason = 'INVALID_STATE') =>
+export const notInState = (status: string, reason = 'INVALID_STATE') =>
   bookingError('INVALID_STATE_TRANSITION', 'This booking cannot be changed this way.', reason, { status });
 
 /**
@@ -597,6 +638,7 @@ export async function cancelBooking(
         );
       }
     }
+    await discardPendingChange(tx, booking.id, 'WITHDRAWN', 'BOOKING_CANCELLED', now);
     await release(tx, booking, now);
     const source = byAgency ? 'AGENCY_CANCELLED' : 'PROVIDER_CANCELLED';
     await tx.booking.update({
@@ -671,10 +713,27 @@ export async function expireHeldBookings(limit = 100): Promise<{ expired: number
       ORDER BY hold_expires_at, id
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED`);
+    // Change requests (S8) whose hold lapsed: lock their bookings the same way; the booking itself stays as it was.
+    const dueChanges = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT b.id FROM booking b
+      WHERE EXISTS (
+        SELECT 1 FROM booking_change c
+        WHERE c.booking_id = b.id AND c.status = 'PENDING' AND c.hold_expires_at <= now())
+      ORDER BY b.id
+      LIMIT ${limit}
+      FOR UPDATE SKIP LOCKED`);
     const now = new Date();
     const bookings = await tx.booking.findMany({ where: { id: { in: due.map((d) => d.id) } } });
+    const changes = await tx.bookingChange.findMany({
+      where: { bookingId: { in: dueChanges.map((d) => d.id) }, status: 'PENDING' },
+    });
     // Lock the affected sessions in id order before releasing, so concurrent batches never wait on each other in a cycle.
-    const sessionIds = [...new Set(bookings.flatMap((b) => (b.sessionId && b.seats > 0 ? [b.sessionId] : [])))].sort();
+    const sessionIds = [
+      ...new Set([
+        ...bookings.flatMap((b) => (b.sessionId && b.seats > 0 ? [b.sessionId] : [])),
+        ...changes.flatMap((c) => (c.sessionId && c.heldSeats > 0 ? [c.sessionId] : [])),
+      ]),
+    ].sort();
     if (sessionIds.length > 0) {
       await tx.$queryRaw(
         Prisma.sql`SELECT id FROM activity_session WHERE id = ANY(${sessionIds}::uuid[]) ORDER BY id FOR UPDATE`,
@@ -689,13 +748,27 @@ export async function expireHeldBookings(limit = 100): Promise<{ expired: number
       });
       await audit(tx, 'SYSTEM', booking, 'booking.expired', id, { from: 'PENDING' });
     }
-    return { expired: due.length };
+    for (const change of changes) {
+      await discardPendingChange(tx, change.bookingId, 'EXPIRED', null, now);
+      await audit(
+        tx,
+        'SYSTEM',
+        { organizationId: change.organizationId, agencyOrganizationId: change.agencyOrganizationId },
+        'booking.change_expired',
+        change.bookingId,
+        { changeId: change.id },
+      );
+    }
+    return { expired: bookings.length + changes.length };
   });
 }
 
 /* ---------- reads ---------- */
 
-const bookingInclude = { lines: { orderBy: { id: 'asc' } } } as const;
+const bookingInclude = {
+  lines: { orderBy: { id: 'asc' } },
+  changes: { where: { status: 'PENDING' } },
+} as const;
 type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
 
 const scopeOf = (orgCtx: OrganizationContext) =>
@@ -746,10 +819,12 @@ async function toViews(rows: BookingRow[]): Promise<BookingView[]> {
     agencyId: row.agencyOrganizationId,
     agencyName: row.agencyOrganizationId ? (organizations.get(row.agencyOrganizationId) ?? '—') : null,
     holdExpiresAt: row.status === 'PENDING' && row.holdExpiresAt ? utcToWallTime(row.holdExpiresAt, TIME_ZONE) : null,
+    version: row.version,
+    pendingChange: row.changes[0] ? changeView(row.changes[0]) : null,
   }));
 }
 
-async function readOne(orgCtx: OrganizationContext, bookingId: string): Promise<BookingView> {
+export async function readOne(orgCtx: OrganizationContext, bookingId: string): Promise<BookingView> {
   const row = await db().booking.findFirst({ where: { id: bookingId, ...scopeOf(orgCtx) }, include: bookingInclude });
   if (!row) throw new AppError('NOT_FOUND', 'Booking not found.');
   return (await toViews([row]))[0]!;
@@ -792,10 +867,13 @@ export async function listBookings(
       ...scopeOf(orgCtx),
       startsAt: { gte: from, lt: to },
       ...(q.status ? { status: q.status } : {}),
-      ...(q.activityId ? { activityId: q.activityId } : {}),
-      ...(after
-        ? { OR: [{ startsAt: { gt: after.startsAt } }, { startsAt: after.startsAt, id: { gt: after.id } }] }
+      ...(q.needsDecision === 'true'
+        ? { OR: [{ status: 'PENDING' as const }, { changes: { some: { status: 'PENDING' as const } } }] }
         : {}),
+      ...(q.activityId ? { activityId: q.activityId } : {}),
+      AND: after
+        ? [{ OR: [{ startsAt: { gt: after.startsAt } }, { startsAt: after.startsAt, id: { gt: after.id } }] }]
+        : [],
     },
     include: bookingInclude,
     orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
@@ -811,8 +889,15 @@ export async function listBookings(
 /** Pending agency requests waiting for this provider, oldest deadline first (for the provider's start page). */
 export async function countPendingBookings(ctx: AuthenticatedContext): Promise<number> {
   const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:read');
+  const now = new Date();
   return db().booking.count({
-    where: { organizationId: orgCtx.organization.organizationId, status: 'PENDING', holdExpiresAt: { gt: new Date() } },
+    where: {
+      organizationId: orgCtx.organization.organizationId,
+      OR: [
+        { status: 'PENDING', holdExpiresAt: { gt: now } },
+        { status: 'CONFIRMED', changes: { some: { status: 'PENDING', holdExpiresAt: { gt: now } } } },
+      ],
+    },
   });
 }
 
@@ -820,7 +905,7 @@ export async function countPendingBookings(ctx: AuthenticatedContext): Promise<n
  * Audit a booking event in the provider's log and, for agency bookings, in the agency's log too (BR-BKG-09).
  * `SYSTEM` = the worker (hold expiry).
  */
-async function audit(
+export async function audit(
   tx: TransactionClient,
   by: OrganizationContext | 'SYSTEM',
   booking: { organizationId: string; agencyOrganizationId: string | null },
@@ -844,4 +929,62 @@ async function audit(
       userAgent: by === 'SYSTEM' ? null : by.headers.get('user-agent'),
     });
   }
+}
+
+/* ---------- change requests (S8): shared helpers ---------- */
+
+type ChangeRow = Prisma.BookingChangeGetPayload<object>;
+export type ChangeLine = QuoteLine & { capacityWeight: number };
+
+export const changeLines = (row: ChangeRow) => row.lines as unknown as ChangeLine[];
+
+const changeView = (row: ChangeRow): PendingChangeView => ({
+  id: row.id,
+  start: utcToWallTime(row.startsAt, TIME_ZONE),
+  end: utcToWallTime(row.endsAt, TIME_ZONE),
+  seats: row.seats,
+  units: row.units,
+  participants: row.participants,
+  lines: changeLines(row).map(({ categoryCode, categoryName, quantity, unitPriceMinor }) => ({
+    categoryCode,
+    categoryName,
+    quantity,
+    unitPriceMinor,
+  })),
+  listTotalMinor: row.listTotalMinor,
+  holdExpiresAt: utcToWallTime(row.holdExpiresAt, TIME_ZONE),
+  createdAt: row.createdAt.toISOString(),
+});
+
+/** Give back what a change request holds: its extra allocations and the seats it added. Booking row is locked. */
+export async function releaseChange(tx: TransactionClient, change: ChangeRow, now: Date) {
+  await tx.resourceAllocation.updateMany({
+    where: { changeId: change.id, releasedAt: null },
+    data: { releasedAt: now },
+  });
+  if (change.sessionId && change.heldSeats > 0) {
+    await tx.$queryRaw(Prisma.sql`SELECT id FROM activity_session WHERE id = ${change.sessionId}::uuid FOR UPDATE`);
+    await tx.activitySession.update({
+      where: { id: change.sessionId },
+      data: { bookedSeats: { decrement: change.heldSeats } },
+    });
+  }
+}
+
+/** Close the booking's open change request (if any) and release what it holds. Booking row is locked. */
+export async function discardPendingChange(
+  tx: TransactionClient,
+  bookingId: string,
+  status: 'REJECTED' | 'EXPIRED' | 'WITHDRAWN',
+  reason: string | null,
+  now: Date,
+): Promise<ChangeRow | null> {
+  const change = await tx.bookingChange.findFirst({ where: { bookingId, status: 'PENDING' } });
+  if (!change) return null;
+  await releaseChange(tx, change, now);
+  await tx.bookingChange.update({
+    where: { id: change.id },
+    data: { status, decisionReason: reason, decidedAt: now },
+  });
+  return change;
 }

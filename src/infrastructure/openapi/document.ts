@@ -11,8 +11,10 @@ import {
 } from '@/modules/organizations';
 import {
   cancelBookingSchema,
+  changeSlotSchema,
   agencyBookingSchema,
   createBookingSchema,
+  modifyBookingSchema,
   createPoolSchema,
   createSessionSchema,
   createUnavailabilitySchema,
@@ -561,6 +563,12 @@ export function buildOpenApiDocument(serverUrl = '/') {
             { name: 'from', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
             { name: 'to', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
             { name: 'status', in: 'query', required: false, schema: { type: 'string' } },
+            {
+              name: 'needsDecision',
+              in: 'query',
+              required: false,
+              schema: { type: 'string', enum: ['true', 'false'] },
+            },
             { name: 'activityId', in: 'query', required: false, schema: { type: 'string', format: 'uuid' } },
             { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 200 } },
             { name: 'cursor', in: 'query', required: false, schema: { type: 'string' } },
@@ -604,6 +612,88 @@ export function buildOpenApiDocument(serverUrl = '/') {
           tags: ['bookings'],
           summary: 'One booking (booking:read)',
           responses: { '200': { description: 'Booking.' }, '404': problemResponse('Not found.') },
+        },
+        patch: {
+          operationId: 'modifyBooking',
+          tags: ['bookings'],
+          summary:
+            "Modify (booking:update): guest details; new time/amounts applied at once, or for an agency's confirmed booking filed as a change request",
+          requestBody: jsonBody(modifyBookingSchema),
+          responses: {
+            '200': { description: 'Booking (with `pendingChange` when a change request was filed).' },
+            '409': problemResponse(
+              'CAPACITY_EXCEEDED, CUTOFF_PASSED, INVALID_STATE_TRANSITION (BOOKING_STARTED, MODIFICATION_CUTOFF_PASSED, HOLD_EXPIRED), CONFLICT (CHANGE_PENDING).',
+            ),
+            '412': problemResponse('VERSION_MISMATCH (expectedVersion).'),
+          },
+        },
+      },
+      '/api/v1/bookings/{id}/quote-change': {
+        parameters: [idParameter],
+        post: {
+          operationId: 'quoteBookingChange',
+          tags: ['bookings'],
+          summary: 'Price and feasibility of a new slot for this booking, without changing it (booking:update)',
+          requestBody: jsonBody(changeSlotSchema),
+          responses: { '200': { description: 'Quote.' }, '409': problemResponse('Not possible (see modifyBooking).') },
+        },
+      },
+      '/api/v1/bookings/{id}/change/approve': {
+        parameters: [idParameter],
+        post: {
+          operationId: 'approveBookingChange',
+          tags: ['bookings'],
+          summary: "Provider approves an agency's change request (booking:update)",
+          responses: {
+            '200': { description: 'Booking.' },
+            '409': problemResponse('NO_PENDING_CHANGE, HOLD_EXPIRED, CAPACITY_EXCEEDED.'),
+          },
+        },
+      },
+      '/api/v1/bookings/{id}/change/reject': {
+        parameters: [idParameter],
+        post: {
+          operationId: 'rejectBookingChange',
+          tags: ['bookings'],
+          summary: 'Provider rejects a change request; the booking stays as it was (booking:cancel)',
+          requestBody: jsonBody(cancelBookingSchema),
+          responses: { '200': { description: 'Booking.' }, '409': problemResponse('NO_PENDING_CHANGE.') },
+        },
+      },
+      '/api/v1/bookings/{id}/change/withdraw': {
+        parameters: [idParameter],
+        post: {
+          operationId: 'withdrawBookingChange',
+          tags: ['bookings'],
+          summary: 'Agency takes back its change request (booking:update)',
+          responses: { '200': { description: 'Booking.' }, '409': problemResponse('NO_PENDING_CHANGE.') },
+        },
+      },
+      '/api/v1/bookings/{id}/complete': {
+        parameters: [idParameter],
+        post: {
+          operationId: 'completeBooking',
+          tags: ['bookings'],
+          summary: 'Staff mark a started confirmed booking as completed (booking:complete)',
+          responses: { '200': { description: 'Booking.' }, '409': problemResponse('NOT_CONFIRMED, NOT_STARTED.') },
+        },
+      },
+      '/api/v1/bookings/{id}/no-show': {
+        parameters: [idParameter],
+        post: {
+          operationId: 'noShowBooking',
+          tags: ['bookings'],
+          summary: 'Staff mark that the guests did not come (booking:complete)',
+          responses: { '200': { description: 'Booking.' }, '409': problemResponse('NOT_CONFIRMED, NOT_STARTED.') },
+        },
+      },
+      '/api/v1/bookings/{id}/history': {
+        parameters: [idParameter],
+        get: {
+          operationId: 'getBookingHistory',
+          tags: ['bookings'],
+          summary: "What happened to the booking, from the caller's organization audit log (booking:read)",
+          responses: { '200': { description: '`{ data: HistoryEntry[] }`.' }, '404': problemResponse('Not found.') },
         },
       },
       '/api/v1/bookings/{id}/cancel': {

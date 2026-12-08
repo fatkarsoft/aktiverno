@@ -1,10 +1,10 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 7 (agency booking)
+Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 8 (booking lifecycle)
 
 ## Current Branch
-`feature/agency-booking` (based on `main` `1538a5a`).
+`feature/booking-lifecycle` (based on `main` `6874111`).
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -15,12 +15,62 @@ Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 7 (agency booking)
   never committed.
 
 ## Last Completed Task
-Sprint 6 (PR #19) and the dev seed (PR #20: `pnpm db:seed`, test accounts with password = email).
+Sprint 7 (PR #21): agency booking.
 
 ## Current Task
+SPR-008 → IN_REVIEW: booking lifecycle. Owner decisions 2026-12-09: agency changes of confirmed bookings need provider approval
+(rejected → unchanged); price recalculated; only staff mark completed/no-show; no unit assignment for now.
+
+## Summary of Changes (SPR-008)
+- Migration `…_booking_changes`: `booking_change` (one pending per booking, CHECKs, hold index), `resource_allocation.change_id`.
+- `bookings.ts`: `plan` takes an optional `Credit` (the booking's own seats and same-range units) and returns `heldSeats` /
+  `extraAllocations`; `release` only touches the booking's own allocations; change helpers (`releaseChange`,
+  `discardPendingChange`); views carry `version` and `pendingChange`; cancel discards a pending change; the expiry job also expires
+  change requests (sessions locked in id order); `needsDecision` list filter; pending count includes change requests.
+- `booking-lifecycle.ts`: `modifyBooking` (guest-only; APPLY = activity share lock → sessions in id order → release → plan → write,
+  rolls back if it does not fit; REQUEST = credit plan, change row + extra allocations + held seats), `quoteBookingChange`,
+  `approveBookingChange` (re-plans after releasing both, keeps the agency's quoted prices), `rejectBookingChange`,
+  `withdrawBookingChange`, `markBookingOutcome`, `getBookingHistory` (audit module `auditTrail` + identity `userNames`).
+- Sessions referenced by change requests are never deleted; cancelling a session counts pending change requests.
+- API: `PATCH /bookings/{id}`, `/quote-change`, `/change/approve|reject|withdraw`, `/complete`, `/no-show`, `/history`; OpenAPI.
+- UI: edit page (booking form in edit mode; slot sent only when changed; agency hint for change requests), detail with change panel,
+  Onayla/Reddet for changes, Geri çek, Tamamlandı/Gelmedi, Geçmiş; list badge "Değişiklik talebi", filters incl. Tamamlandı,
+  "Onay bekleyen" from today over the whole horizon.
+- PR #21 P2 (pending view anchored to today) done here.
+- Commands: `pnpm check` ✓ (151 unit); `pnpm test:integration` ✓ (103, 15 files; new `booking-lifecycle.int.test.ts` 7 tests);
+  browser run: agency books 2 adults → provider confirms → agency edits to 3 → change request (held, deadline shown) → provider
+  list "Onay bekleyen" with badge → approve → 3 adults 13.500 TL, history of 4 entries.
+
+## Next Action
+1. This PR: CI green and no P1/security finding → merge; sync the owner's clone.
+2. Sprint 9: notifications (Turkish e-mails for requests/decisions) and realtime refresh (Pubb).
+
+---
+
+## History (previous handoffs)
+
+### 2026-12-09 — Sprint 7
+#### Last Agent
+Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 7 (agency booking)
+
+#### Current Branch
+`feature/agency-booking` (based on `main` `1538a5a`).
+
+#### Working Agreement (owner, 2026-12-08)
+- "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
+- Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.
+- Owner runs locally: `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:deploy` (or `pnpm db:migrate`),
+  `pnpm db:seed`, `pnpm dev`, `pnpm worker`. After pulling new migrations: `pnpm db:migrate` + `pnpm db:generate`, then restart dev.
+- The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it is preserved (stash/pop) when updating and
+  never committed.
+
+#### Last Completed Task
+Sprint 6 (PR #19) and the dev seed (PR #20: `pnpm db:seed`, test accounts with password = email).
+
+#### Current Task
 SPR-007 → IN_REVIEW: agency booking. Owner decision 2026-12-09: no partnerships for now; every agency sees every active provider.
 
-## Summary of Changes (SPR-007)
+#### Summary of Changes (SPR-007)
 - Migration `…_agency_bookings`: `booking.cancel_source` enum + CHECK (set iff CANCELLED), CHECK pending ⇒ hold + agency,
   indexes `(agency_organization_id, starts_at)` and pending holds.
 - organizations `directory.ts`: `listProviders` (agencies), `activeProvider` (share-locks the profile in a transaction, so a
@@ -48,13 +98,10 @@ SPR-007 → IN_REVIEW: agency booking. Owner decision 2026-12-09: no partnership
   `pnpm build` ✓; browser run (Chrome via Playwright): acente@ → Kapadokya Balon (Test) → 06:00, 3 adults → 13.500 TL request
   JLVW-9QT5 PENDING (hold until 00:28 next day) → organizasyon@ start page "1 onay bekleyen talep" → confirm → agency sees Onaylı.
 
-## Next Action
+#### Next Action
 1. This PR: CI green and no P1/security finding → merge; sync the owner's clone.
 2. Sprint 8: booking lifecycle (modify by staff and agency, complete/no-show, unit assignment), notifications in S9.
 
----
-
-## History (previous handoffs)
 
 ### 2026-12-08 — Sprint 6
 #### Last Agent

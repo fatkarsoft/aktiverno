@@ -73,14 +73,16 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `GET /activities/{id}/availability/sessions?from&to`, `GET /activities/{id}/availability/rental?start&end` | Remaining people/resources per session; rental range check with reasons (`OUTSIDE_OPENING_HOURS`, `START_NOT_ON_STEP`, `DURATION_TOO_SHORT/LONG`, `CUTOFF_PASSED`, `BEYOND_HORIZON`, `NOT_ACTIVE`, `FULL`) (S5) | O (P in S7) | `activity:read` |
 | `GET/PUT /activities/{id}/prices` | Base price table in TRY minor units: `{categoryCode|null, validFrom|null, validTo|null, amountMinor}` rows (default + seasons); 422 row pointers (S5) | O | GET `activity:read`; PUT `pricing:manage` |
 | `GET /availability?activityId&from&to` | Remaining capacity per session | O/P | `availability:read` |
-| `GET /bookings?from&to[&status][&activityId][&limit][&cursor]`, `GET /bookings/{id}` | List (`{ data, nextCursor }`, 50 per page, max 200) / detail: the provider's bookings incl. agency requests, or an agency's own bookings at any provider; others → 404 (S6/S7) | O/P | `booking:read` |
+| `GET /bookings?from&to[&status][&needsDecision][&activityId][&limit][&cursor]`, `GET /bookings/{id}` | List (`{ data, nextCursor }`, 50 per page, max 200) / detail: the provider's bookings incl. agency requests, or an agency's own bookings at any provider; others → 404 (S6/S7) | O/P | `booking:read` |
 | `POST /bookings`, `POST /bookings/quote` | Create a confirmed booking (provider staff; optional `Idempotency-Key`; manual `totalMinor` needs `booking:update`); quote without booking. 409 `CAPACITY_EXCEEDED`, `CUTOFF_PASSED`, `SESSION_NOT_BOOKABLE`, `CONFLICT` (`PRICE_MISSING`, `ACTIVITY_NOT_ACTIVE`) | O | `booking:create` |
 | `POST /bookings/{id}/cancel` | Cancel `{reason}`; releases seats and allocations (S6). Agencies: own bookings, pending until the start, confirmed until the cancellation cut-off (409 `CANCELLATION_CUTOFF_PASSED`) (S7) | O/P | `booking:cancel` |
 | `POST /bookings/{id}/confirm`, `POST /bookings/{id}/reject` `{reason}` | Provider decides on a pending agency booking; 409 `NOT_PENDING`, `HOLD_EXPIRED` (S7) | O | `booking:update` / `booking:cancel` |
-| `PATCH /bookings/{id}` | Modify session/participants/guest data | O/P | `booking:update` |
-| `POST /bookings/{id}:confirm|cancel|complete|no-show` | State transitions | O (cancel: O/P) | per transition |
+| `PATCH /bookings/{id}` | Modify (S8): guest details; a new time/amounts (slot fields sent together) applied at once by staff and on pending requests, or filed as a change request for an agency's confirmed booking; price recalculated; `expectedVersion` → 412 `VERSION_MISMATCH`; 409 `CHANGE_PENDING`, `MODIFICATION_CUTOFF_PASSED`, `BOOKING_STARTED`, `CAPACITY_EXCEEDED` | O/P | `booking:update` |
+| `POST /bookings/{id}/quote-change` | Price and feasibility of a new slot for this booking (S8) | O/P | `booking:update` |
+| `POST /bookings/{id}/change/approve`, `…/change/reject` `{reason}`, `…/change/withdraw` | Decide / withdraw an agency's change request (S8); 409 `NO_PENDING_CHANGE`, `HOLD_EXPIRED` | O (withdraw: P) | `booking:update` / `booking:cancel` |
+| `POST /bookings/{id}/complete`, `POST /bookings/{id}/no-show` | Staff mark a started confirmed booking (S8); 409 `NOT_STARTED`, `NOT_CONFIRMED` | O | `booking:complete` |
 | `PUT /bookings/{id}/unit-assignments` | Assign specific units | O | `resource:assign` |
-| `GET /bookings/{id}/history` | Change history | O/P | `booking:read` |
+| `GET /bookings/{id}/history` | What happened to the booking, from the caller's organization audit log (S8) | O/P | `booking:read` |
 | `POST /quotes` | Price quote for a prospective booking | O/P | `availability:read` |
 | `GET/POST /price-lists`, `GET/PATCH /price-lists/{id}`, `PUT /price-lists/{id}/prices` | Pricing | O | `pricing:manage` |
 | `GET /reports/bookings`, `GET /reports/occupancy`, `GET /reports/partner-sales` (+ `?format=csv`) | Reports | O/P | `report:read` |

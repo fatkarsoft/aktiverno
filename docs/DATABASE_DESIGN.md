@@ -163,6 +163,15 @@ set exactly when `status = CANCELLED`, CHECK); CHECK pending ⇒ `hold_expires_a
 job. Agency idempotency keys are stored as `agency:{agencyId}:{key}`, staff keys as `own:{key}` (unique per provider; migration
 `…_prefix_staff_idempotency_keys` prefixed keys stored before S7).
 
+### booking_change (implemented S8, migration `…_booking_changes`)
+`id`, `booking_id`, `organization_id`, `agency_organization_id`, `status` (`PENDING`, `APPROVED`, `REJECTED`, `EXPIRED`,
+`WITHDRAWN`), requested `session_id?`/`starts_at`/`ends_at`/`seats`/`units`/`participants`, `held_seats` (seats added to the
+session while pending: only the increase when the session stays the same), `lines jsonb` (requested lines with the new day's unit
+prices), `list_total_minor`, `hold_expires_at`, `decision_reason?`, `decided_at?`, `created_by_user_id`, `created_at`. One pending
+request per booking (partial unique index); CHECKs on range, counts and decision. `resource_allocation.change_id?` marks the extra
+units a pending request holds (only what exceeds the booking's own units when the occupied range stays the same); approval
+releases the booking's and the request's allocations and allocates the new slot in one transaction.
+
 ### booking_line
 `id`, `booking_id`, `category_code?` (null = per resource), `category_name?`, `quantity`, `capacity_weight`, `unit_price_minor`
 (snapshot of the booked day's price).

@@ -8,6 +8,7 @@ export {
   normalizeEmail,
   requirePlatformAdmin,
   SET_PASSWORD_TTL_MS,
+  userNames,
   usersWithoutPassword,
   type SetPasswordLink,
 } from '../application/accounts';
