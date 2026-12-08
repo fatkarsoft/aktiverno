@@ -141,6 +141,58 @@ describe('backend transitions never grant a fresh budget inside a window', () =>
     expect((await store.consume('k', rule)).allowed).toBe(false); // 4
   });
 
+  it('keeps known usage when Redis recovers empty after a mixed online/offline sequence', async () => {
+    let now = 0;
+    let mode: 'up' | 'down' | 'empty' = 'up';
+    const original = createMemoryCounter(() => now);
+    const empty = createMemoryCounter(() => now);
+    const store = createRateLimitStore({
+      keyPrefix: '',
+      now: () => now,
+      primary: async (key, window) => {
+        if (mode === 'down') throw new Error('redis down');
+        return (mode === 'up' ? original : empty)(key, window);
+      },
+    });
+    for (let i = 0; i < 3; i++) expect((await store.consume('k', rule)).allowed).toBe(true); // exhausted in Redis
+    now = 5_000;
+    mode = 'down';
+    expect((await store.consume('k', rule)).allowed).toBe(false); // one offline request
+    now = 10_000;
+    mode = 'empty'; // Redis restarted without the key
+    expect((await store.consume('k', rule)).allowed).toBe(false);
+    expect((await store.consume('k', rule)).allowed).toBe(false);
+    now = 66_000; // original (0–60 s) and offline (5–65 s) windows are over
+    expect((await store.consume('k', rule)).allowed).toBe(true);
+  });
+
+  it('expires observed shared usage at the real shared window boundary', async () => {
+    let now = 0;
+    let up = true;
+    const shared = createMemoryCounter(() => now);
+    for (let i = 0; i < 3; i++) await shared('k', 60); // another instance exhausts the window started at t=0
+    now = 30_000;
+    const store = createRateLimitStore({
+      keyPrefix: '',
+      now: () => now,
+      primary: async (key, window) => {
+        if (!up) throw new Error('redis down');
+        return shared(key, window);
+      },
+    });
+    expect(await store.consume('k', rule)).toEqual({ allowed: false, retryAfter: 30 }); // observed, 30 s left
+    now = 61_000;
+    up = false;
+    expect((await store.consume('k', rule)).allowed).toBe(true); // shared window ended at 60 s
+  });
+
+  it('trusts Redis for concurrent requests in the same window (no over-blocking)', async () => {
+    const shared = createMemoryCounter();
+    const store = createRateLimitStore({ keyPrefix: '', primary: shared });
+    const decisions = await Promise.all(Array.from({ length: 20 }, () => store.consume('k', { window: 60, max: 10 })));
+    expect(decisions.filter((d) => d.allowed)).toHaveLength(10);
+  });
+
   it('uses the shared count when other instances consumed the budget', async () => {
     const shared = createMemoryCounter();
     for (let i = 0; i < 3; i++) await shared('k', 60); // another instance

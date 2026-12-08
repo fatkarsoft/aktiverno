@@ -45,6 +45,7 @@ export function createRedisCounter(url: string, options: RedisCounterOptions = {
   let created = 0;
   let lastErrorLog = 0;
   let closed = false;
+  let closing: RedisClientType | undefined;
 
   const logThrottled = (error: unknown) => {
     if (Date.now() - lastErrorLog > 30_000) {
@@ -97,14 +98,24 @@ export function createRedisCounter(url: string, options: RedisCounterOptions = {
   return {
     counter,
     connectionsCreated: () => created,
-    /** Bounded shutdown: QUIT gets `commandTimeoutMs * 2`; a stalled or unready connection is destroyed. */
+    /**
+     * Bounded shutdown: QUIT gets `commandTimeoutMs * 2`, then the socket is always destroyed (QUIT marks the
+     * client as not open before its reply arrives, so `isOpen` cannot be used to decide). Repeated calls retry
+     * the destroy for a client whose shutdown is still pending.
+     */
     async close() {
       closed = true;
-      const current = client;
+      const current = client ?? closing;
       client = undefined;
       if (!current) return;
+      closing = current;
       if (current.isReady) await withTimeout(current.quit(), commandTimeoutMs * 2).catch(() => {});
-      if (current.isOpen) current.destroy();
+      try {
+        current.destroy();
+      } catch {
+        // already closed
+      }
+      if (closing === current) closing = undefined;
     },
   };
 }

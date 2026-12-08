@@ -45,6 +45,9 @@ export function createMemoryCounter(now: () => number = Date.now): WindowCounter
 
 export type RateLimitStore = { consume(key: string, rule: RateLimitRule): Promise<RateLimitDecision> };
 
+/** Tolerance when comparing window starts derived from second-resolution TTLs. */
+const WINDOW_START_TOLERANCE_MS = 2000;
+
 export function createRateLimitStore(options: {
   keyPrefix: string;
   primary?: WindowCounter;
@@ -53,41 +56,67 @@ export function createRateLimitStore(options: {
 }): RateLimitStore {
   const now = options.now ?? Date.now;
   /**
-   * Local view of each window:
-   * - `shared`: highest shared (Redis) count observed in this window;
-   * - `offline`: requests this instance counted while the shared counter was unavailable (not in Redis).
+   * Local knowledge per key, with explicit expiries:
+   * - shared: highest shared (Redis) count observed in the current shared window, expiring when Redis says it does;
+   * - offline: requests served while Redis was unreachable, in their own local window.
    */
-  const windows = new Map<string, { shared: number; offline: number; resetAt: number }>();
+  type Entry = { shared: number; sharedResetAt: number; offline: number; offlineResetAt: number };
+  const entries = new Map<string, Entry>();
   let operations = 0;
+
+  const expire = (entry: Entry, at: number) => {
+    if (entry.sharedResetAt <= at) entry.shared = 0;
+    if (entry.offlineResetAt <= at) entry.offline = 0;
+  };
+
+  const retryAfter = (entry: Entry, at: number) =>
+    Math.ceil(
+      (Math.max(entry.shared > 0 ? entry.sharedResetAt : 0, entry.offline > 0 ? entry.offlineResetAt : 0) - at) / 1000,
+    );
 
   return {
     async consume(key, rule) {
       const fullKey = `${options.keyPrefix}${key}`;
       const at = now();
       if (++operations % 1000 === 0) {
-        for (const [k, w] of windows) if (w.resetAt <= at) windows.delete(k);
+        for (const [k, e] of entries) if (e.sharedResetAt <= at && e.offlineResetAt <= at) entries.delete(k);
       }
-      let entry = windows.get(fullKey);
-      if (!entry || entry.resetAt <= at) {
-        entry = { shared: 0, offline: 0, resetAt: at + rule.window * 1000 };
-        windows.set(fullKey, entry);
+      let entry = entries.get(fullKey);
+      if (!entry) {
+        entry = { shared: 0, sharedResetAt: 0, offline: 0, offlineResetAt: 0 };
+        entries.set(fullKey, entry);
       }
+      expire(entry, at);
 
       if (options.primary) {
         try {
           const result = await options.primary(fullKey, rule.window);
-          entry.shared = Math.max(entry.shared, result.count);
-          entry.resetAt = Math.max(entry.resetAt, at + result.ttlSeconds * 1000);
-          // Shared count is exact across instances; add requests that were served while Redis was unreachable.
-          const count = result.count + entry.offline;
-          return decide(count, Math.ceil((entry.resetAt - at) / 1000), rule);
+          const resetAt = at + result.ttlSeconds * 1000;
+          // Redis started a newer window while the observed one is still running → Redis lost its counter
+          // (restart/eviction): keep the known usage until the observed window really ends.
+          const redisWindowStart = resetAt - rule.window * 1000;
+          const knownWindowStart = entry.sharedResetAt - rule.window * 1000;
+          const lostCounter =
+            entry.shared > 0 &&
+            result.count < entry.shared &&
+            redisWindowStart > knownWindowStart + WINDOW_START_TOLERANCE_MS;
+          if (lostCounter) {
+            entry.shared += 1; // this request adds to the known usage
+          } else {
+            // Same window (concurrent replies may arrive out of order) or a genuinely new one: Redis is exact.
+            entry.shared = entry.sharedResetAt > at ? Math.max(entry.shared, result.count) : result.count;
+            entry.sharedResetAt = resetAt;
+          }
+          const count = (lostCounter ? entry.shared : result.count) + entry.offline;
+          return decide(count, retryAfter(entry, at), rule);
         } catch (error) {
           options.onPrimaryError?.(error);
         }
       }
-      // Fallback: continue from the last known shared usage plus this instance's offline requests.
+      // Fallback: continue from the observed shared usage plus requests served offline.
+      if (entry.offline === 0) entry.offlineResetAt = at + rule.window * 1000;
       entry.offline += 1;
-      return decide(entry.shared + entry.offline, Math.ceil((entry.resetAt - at) / 1000), rule);
+      return decide(entry.shared + entry.offline, retryAfter(entry, at), rule);
     },
   };
 }

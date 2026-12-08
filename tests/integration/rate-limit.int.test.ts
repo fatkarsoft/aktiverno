@@ -89,6 +89,7 @@ describe('redis window counter', () => {
       expect(Date.now() - closing).toBeLessThan(1000);
       await sleep(100);
       expect(state.sockets.size).toBe(0);
+      await redis.close(); // repeated close is safe
     } finally {
       await redis.close();
       await new Promise<void>((resolve) => proxy.close(() => resolve()));
