@@ -76,6 +76,7 @@ export function ResetPasswordForm({ token, linkError }: { token: string | undefi
             maxLength={PASSWORD_MAX_LENGTH}
             isRequired
             hideRequiredIndicator
+            onChange={() => setMismatch(false)}
           />
           <Input
             label={t('reset.confirmPassword')}

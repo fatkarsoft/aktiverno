@@ -26,7 +26,12 @@ export const isLocale = (value: unknown): value is Locale =>
 function cookieValue(cookieHeader: string | null | undefined, name: string): string | undefined {
   for (const part of cookieHeader?.split(';') ?? []) {
     const [key, ...rest] = part.trim().split('=');
-    if (key === name) return decodeURIComponent(rest.join('='));
+    if (key !== name) continue;
+    try {
+      return decodeURIComponent(rest.join('='));
+    } catch {
+      return undefined; // malformed encoding → treated as absent
+    }
   }
   return undefined;
 }

@@ -29,9 +29,8 @@ export const isClassComponent = (component: any): component is React.ComponentCl
  * Checks if a given value is a forward ref component.
  */
 export const isForwardRefComponent = (component: any): component is React.ForwardRefExoticComponent<any> => {
-  return (
-    typeof component === 'object' && component !== null && component.$$typeof.toString() === 'Symbol(react.forward_ref)'
-  );
+  // Local fix (review): arrays and plain objects have no $$typeof; compare the tag instead of calling a method on it.
+  return typeof component === 'object' && component !== null && component.$$typeof === Symbol.for('react.forward_ref');
 };
 
 /**

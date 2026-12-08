@@ -50,11 +50,15 @@ export function authErrorMessage(failure: AuthFailure): AuthErrorMessage {
  */
 export function safeNextPath(next: string | null | undefined): string {
   if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '/';
-  if (next === '/api' || next.startsWith('/api/')) return '/';
+  let url: URL;
   try {
-    const url = new URL(next, 'http://aktiverno.invalid');
-    return url.origin === 'http://aktiverno.invalid' ? `${url.pathname}${url.search}${url.hash}` : '/';
+    url = new URL(next, 'http://aktiverno.invalid');
   } catch {
     return '/';
   }
+  // Validate the normalized result: dot segments can turn `/a/..//host` into `//host` or `/x/../api/...` into `/api/...`.
+  const path = url.pathname;
+  if (url.origin !== 'http://aktiverno.invalid' || path.startsWith('//') || path.includes('\\')) return '/';
+  if (path === '/api' || path.startsWith('/api/')) return '/';
+  return `${path}${url.search}${url.hash}`;
 }

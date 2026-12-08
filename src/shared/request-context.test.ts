@@ -36,4 +36,9 @@ describe('localeFromHeaders', () => {
     expect(localeFromHeaders(new Headers({ cookie: 'NEXT_LOCALE=de', 'accept-language': 'en-US' }))).toBe('en');
     expect(localeFromHeaders(new Headers())).toBe('tr');
   });
+
+  it.each(['%', '%FF', '%E0%A4%A'])('falls back without throwing on a malformed cookie (%s)', (value) => {
+    expect(localeFromHeaders(new Headers({ cookie: `NEXT_LOCALE=${value}`, 'accept-language': 'en' }))).toBe('en');
+    expect(localeFromHeaders(new Headers({ cookie: `NEXT_LOCALE=${value}` }))).toBe('tr');
+  });
 });

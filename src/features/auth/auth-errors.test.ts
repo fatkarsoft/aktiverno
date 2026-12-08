@@ -39,6 +39,10 @@ describe('safeNextPath', () => {
     '\\\\evil',
     'javascript:alert(1)',
     '/api/auth/sign-out',
+    '/a/..//evil.example',
+    '/.//evil.example',
+    '/foo/../api/auth/sign-out',
+    '/%2e%2e//evil.example',
   ])('rejects %s', (next) => {
     expect(safeNextPath(next)).toBe('/');
   });
