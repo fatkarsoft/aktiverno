@@ -32,6 +32,10 @@ describe('OpenAPI document', () => {
       '/api/v1/activities/{id}/availability/sessions',
       '/api/v1/activities/{id}/availability/rental',
       '/api/v1/activities/{id}/prices',
+      '/api/v1/bookings',
+      '/api/v1/bookings/quote',
+      '/api/v1/bookings/{id}',
+      '/api/v1/bookings/{id}/cancel',
       '/api/v1/openapi.json',
     ]);
   });

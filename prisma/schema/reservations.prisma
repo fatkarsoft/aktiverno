@@ -30,6 +30,7 @@ model ResourcePool {
   units          ResourceUnit[]
   unavailability ResourceUnavailability[]
   requirements   ActivityResourceRequirement[]
+  allocations    ResourceAllocation[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -148,9 +149,99 @@ model ActivitySession {
   version        Int           @default(0)
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  bookings       Booking[]
 
   @@unique([activityId, startsAt])
   @@index([organizationId, startsAt])
   @@index([scheduleId])
   @@map("activity_session")
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+
+  @@map("booking_status")
+}
+
+/// A booking (UI: "randevu") of an activity: a session (SESSION mode) or a time range (RENTAL mode). Prices are a snapshot
+/// (BR-PRC-02). Owned by the provider organization; `agencyOrganizationId` is set for agency bookings (S7).
+model Booking {
+  id                   String               @id @db.Uuid
+  reference            String               @unique
+  organizationId       String               @map("organization_id")
+  agencyOrganizationId String?              @map("agency_organization_id")
+  activityId           String               @map("activity_id") @db.Uuid
+  sessionId            String?              @map("session_id") @db.Uuid
+  session              ActivitySession?     @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  startsAt             DateTime             @map("starts_at") @db.Timestamptz(3)
+  endsAt               DateTime             @map("ends_at") @db.Timestamptz(3)
+  status               BookingStatus
+  /// Seats taken from a session cap (Σ quantity × capacity weight); 0 for bookings by resource count.
+  seats                Int                  @default(0)
+  /// Resources booked (activities booked by resource count); 0 otherwise.
+  units                Int                  @default(0)
+  participants         Int                  @default(0)
+  leadGuestName        String               @map("lead_guest_name")
+  leadGuestPhone       String               @map("lead_guest_phone")
+  pickupInfo           String?              @map("pickup_info")
+  notes                String?
+  agencyReference      String?              @map("agency_reference")
+  currency             String               @default("TRY") @db.Char(3)
+  listTotalMinor       Int                  @map("list_total_minor")
+  totalMinor           Int                  @map("total_minor")
+  holdExpiresAt        DateTime?            @map("hold_expires_at") @db.Timestamptz(3)
+  cancelReason         String?              @map("cancel_reason")
+  cancelledAt          DateTime?            @map("cancelled_at") @db.Timestamptz(3)
+  createdByUserId      String               @map("created_by_user_id")
+  idempotencyKey       String?              @map("idempotency_key")
+  requestHash          String?              @map("request_hash")
+  version              Int                  @default(0)
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lines                BookingLine[]
+  allocations          ResourceAllocation[]
+
+  @@unique([organizationId, idempotencyKey])
+  @@index([organizationId, startsAt])
+  @@index([organizationId, status])
+  @@index([sessionId])
+  @@index([agencyOrganizationId, createdAt])
+  @@map("booking")
+}
+
+/// What was booked and at which unit price: a participant category, or the resource itself (`categoryCode` null).
+model BookingLine {
+  id             String  @id @db.Uuid
+  bookingId      String  @map("booking_id") @db.Uuid
+  booking        Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  categoryCode   String? @map("category_code")
+  categoryName   String? @map("category_name")
+  quantity       Int
+  capacityWeight Int     @map("capacity_weight")
+  unitPriceMinor Int     @map("unit_price_minor")
+
+  @@index([bookingId])
+  @@map("booking_line")
+}
+
+/// Resources held by a booking over its occupied range (BR-CAP-01, ADR-0004). Released when the booking is cancelled.
+model ResourceAllocation {
+  id             String       @id @db.Uuid
+  organizationId String       @map("organization_id")
+  bookingId      String       @map("booking_id") @db.Uuid
+  booking        Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  poolId         String       @map("pool_id") @db.Uuid
+  pool           ResourcePool @relation(fields: [poolId], references: [id], onDelete: Restrict)
+  quantity       Int
+  startsAt       DateTime     @map("starts_at") @db.Timestamptz(3)
+  endsAt         DateTime     @map("ends_at") @db.Timestamptz(3)
+  releasedAt     DateTime?    @map("released_at") @db.Timestamptz(3)
+
+  @@index([poolId, startsAt, endsAt])
+  @@index([bookingId])
+  @@map("resource_allocation")
 }

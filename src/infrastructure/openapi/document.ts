@@ -10,10 +10,13 @@ import {
   updateOrganizationSchema,
 } from '@/modules/organizations';
 import {
+  cancelBookingSchema,
+  createBookingSchema,
   createPoolSchema,
   createSessionSchema,
   createUnavailabilitySchema,
   createUnitSchema,
+  quoteSchema,
   scheduleSchema,
   updatePoolSchema,
   updateSessionSchema,
@@ -543,6 +546,68 @@ export function buildOpenApiDocument(serverUrl = '/') {
             '422': problemResponse(
               'Row problems at /prices/{i}/…: CATEGORY_REQUIRED, CATEGORY_NOT_ALLOWED, UNKNOWN_CATEGORY, PERIOD_INCOMPLETE, PERIOD_REVERSED, DUPLICATE_DEFAULT, PERIOD_OVERLAP, DEFAULT_MISSING.',
             ),
+          },
+        },
+      },
+      '/api/v1/bookings': {
+        get: {
+          operationId: 'listBookings',
+          tags: ['bookings'],
+          summary: 'Bookings starting on the given days (booking:read)',
+          parameters: [
+            { name: 'from', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+            { name: 'to', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+            { name: 'status', in: 'query', required: false, schema: { type: 'string' } },
+            { name: 'activityId', in: 'query', required: false, schema: { type: 'string', format: 'uuid' } },
+          ],
+          responses: { '200': { description: '`{ data: Booking[] }`.' } },
+        },
+        post: {
+          operationId: 'createBooking',
+          tags: ['bookings'],
+          summary: 'Confirmed booking by the provider staff (booking:create); optional Idempotency-Key header',
+          parameters: [
+            { name: 'Idempotency-Key', in: 'header', required: false, schema: { type: 'string', maxLength: 100 } },
+          ],
+          requestBody: jsonBody(createBookingSchema),
+          responses: {
+            '201': { description: 'Booking.' },
+            '200': { description: 'Same booking (retry with the same Idempotency-Key and body).' },
+            '409': problemResponse(
+              'CAPACITY_EXCEEDED, CUTOFF_PASSED, SESSION_NOT_BOOKABLE, or CONFLICT (ACTIVITY_NOT_ACTIVE, PRICE_MISSING).',
+            ),
+            '422': problemResponse('Invalid body, rental rules (RENTAL_RULES) or IDEMPOTENCY_KEY_REUSED.'),
+          },
+        },
+      },
+      '/api/v1/bookings/quote': {
+        post: {
+          operationId: 'quoteBooking',
+          tags: ['bookings'],
+          summary: 'Price and feasibility of a booking now, without booking',
+          requestBody: jsonBody(quoteSchema),
+          responses: { '200': { description: 'Quote.' }, '409': problemResponse('Not bookable (see createBooking).') },
+        },
+      },
+      '/api/v1/bookings/{id}': {
+        parameters: [idParameter],
+        get: {
+          operationId: 'getBooking',
+          tags: ['bookings'],
+          summary: 'One booking (booking:read)',
+          responses: { '200': { description: 'Booking.' }, '404': problemResponse('Not found.') },
+        },
+      },
+      '/api/v1/bookings/{id}/cancel': {
+        parameters: [idParameter],
+        post: {
+          operationId: 'cancelBooking',
+          tags: ['bookings'],
+          summary: 'Cancel a booking and release seats and resources (booking:cancel)',
+          requestBody: jsonBody(cancelBookingSchema),
+          responses: {
+            '200': { description: 'Booking.' },
+            '409': problemResponse('INVALID_STATE_TRANSITION (NOT_CANCELLABLE, BOOKING_ENDED).'),
           },
         },
       },

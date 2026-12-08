@@ -605,5 +605,98 @@
       "PASSWORD_ALREADY_SET": "Bu kullanıcı şifresini zaten belirlemiş.",
       "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
     }
+  },
+  "bookings": {
+    "nav": "Randevular",
+    "title": "Randevular",
+    "subtitle": "Organizasyonunuzun randevuları, başlangıç saatine göre.",
+    "new": "Yeni randevu",
+    "newSubtitle": "Telefonla ya da kapıdan gelen müşteri için randevu girin; doğrudan onaylanır.",
+    "range": "{from} – {to}",
+    "previous": "Önceki hafta",
+    "today": "Bu hafta",
+    "next": "Sonraki hafta",
+    "empty": "Bu tarihlerde randevu yok.",
+    "people": "{count} kişi",
+    "units": "{count} adet",
+    "columns": {
+      "when": "Tarih ve saat",
+      "activity": "Aktivite",
+      "guest": "Sorumlu kişi",
+      "amount": "Kişi/adet",
+      "total": "Tutar",
+      "status": "Durum",
+      "reference": "Randevu no"
+    },
+    "status": {
+      "PENDING": "Onay bekliyor",
+      "CONFIRMED": "Onaylı",
+      "CANCELLED": "İptal",
+      "COMPLETED": "Tamamlandı",
+      "NO_SHOW": "Gelmedi"
+    },
+    "form": {
+      "when": "Ne zaman",
+      "activity": "Aktivite",
+      "date": "Tarih",
+      "start": "Başlangıç",
+      "end": "Bitiş",
+      "time": "Randevu saati",
+      "loading": "Yükleniyor…",
+      "noTimes": "Bu gün için randevu saati yok.",
+      "open": "Açık",
+      "left": "{count} yer",
+      "unavailable": {
+        "NOT_ACTIVE": "Satışta değil",
+        "CLOSED": "Kapalı",
+        "CANCELLED": "İptal",
+        "CUTOFF_PASSED": "Satış kapandı",
+        "FULL": "Dolu"
+      },
+      "what": "Kişi / adet ve fiyat",
+      "units": "Adet",
+      "perUnit": "adet",
+      "total": "Toplam",
+      "manualTotal": "Elle tutar (TL, isteğe bağlı)",
+      "manualTotalHint": "Boş bırakılırsa liste fiyatı geçerli. Değişiklik kayıt altına alınır.",
+      "guest": "Sorumlu kişi",
+      "guestName": "Ad soyad",
+      "guestPhone": "Telefon",
+      "pickup": "Otel / alış yeri (isteğe bağlı)",
+      "notes": "Not (isteğe bağlı)",
+      "cancel": "Vazgeç",
+      "submit": "Randevuyu oluştur",
+      "noActivities": "Satışta aktivite yok. Önce bir aktiviteyi satışa açın.",
+      "noPermission": "Randevu oluşturma yetkiniz yok.",
+      "errors": {
+        "CAPACITY_EXCEEDED": "Bu saat için yeterli yer veya kaynak kalmadı.",
+        "CUTOFF_PASSED": "Bu saat için satış kapandı.",
+        "SESSION_NOT_OPEN": "Bu randevu saati satışa kapalı.",
+        "PRICE_MISSING": "Seçilenlerden birinin fiyatı girilmemiş. Aktivite sayfasından fiyatları girin.",
+        "ACTIVITY_NOT_ACTIVE": "Aktivite satışta değil.",
+        "RENTAL_RULES": "Bu saat aralığı kiralama kurallarına uymuyor (çalışma saatleri, süre veya başlangıç adımı).",
+        "PARTICIPANTS_OUT_OF_RANGE": "Kişi sayısı aktivitenin randevu başına sınırlarının dışında.",
+        "BEYOND_HORIZON": "En fazla 3 ay sonrası için randevu alınabilir.",
+        "amount": "Tutarı 1250 veya 1.250,50 biçiminde girin.",
+        "validation": "Lütfen alanları kontrol edin (ad, telefon).",
+        "forbidden": "Bu işlem için yetkiniz yok.",
+        "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+      }
+    },
+    "detail": {
+      "when": "Tarih ve saat",
+      "activity": "Aktivite",
+      "guest": "Sorumlu kişi",
+      "phone": "Telefon",
+      "pickup": "Otel / alış yeri",
+      "notes": "Not",
+      "price": "Fiyat",
+      "listTotal": "Liste fiyatı",
+      "manualTotal": "Elle belirlenen tutar",
+      "cancel": "Randevuyu iptal et",
+      "reason": "İptal nedeni",
+      "reasonRequired": "İptal nedenini yazın.",
+      "cancelledBecause": "İptal edildi: {reason}"
+    }
   }
 }

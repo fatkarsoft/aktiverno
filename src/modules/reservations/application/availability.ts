@@ -14,15 +14,15 @@ import {
   sessionRemaining,
   type RentalIssue,
 } from '../domain/availability';
-import type { Window } from '../domain/capacity';
 import { addDays, isoWeekday, SESSION_HORIZON_DAYS } from '../domain/schedule';
+import { busyWindows } from './busy';
 import { sessionRangeSchema } from './sessions';
 
 /**
  * Availability (FR-AVL-01/02, SPR-005-T002), computed from PostgreSQL only: per session for SESSION-mode activities and
  * for a requested time range for RENTAL-mode activities. `remaining` counts participants for activities booked by
  * people and resources (e.g. ATVs) for activities booked by resource count; null = nothing limits it.
- * This is a read model: a booking re-checks everything under locks (BR-CAP-04, S6).
+ * This is a read model: a booking re-checks everything under locks (BR-CAP-04).
  */
 
 const WALL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -50,31 +50,19 @@ export type RentalAvailability = {
   reasons: RentalReason[];
 };
 
-/** Required pools of an activity with their quantity and the busy windows overlapping [from, to). */
+/** Required pools of an activity with their quantity and what occupies them in [from, to) (maintenance + bookings). */
 async function resourcePicture(organizationId: string, activityId: string, from: number, to: number) {
   const requirements = await db().activityResourceRequirement.findMany({
     where: { organizationId, activityId },
     include: { pool: { select: { id: true, quantity: true, archivedAt: true } } },
   });
-  const poolIds = requirements.map((r) => r.poolId);
-  const windows = poolIds.length
-    ? await db().resourceUnavailability.findMany({
-        where: {
-          organizationId,
-          poolId: { in: poolIds },
-          startsAt: { lt: new Date(to) },
-          endsAt: { gt: new Date(from) },
-        },
-        select: { poolId: true, startsAt: true, endsAt: true, quantity: true },
-      })
-    : [];
-  // Allocations of bookings join these windows in S6 (BR-CAP-01).
-  const busy = new Map<string, Window[]>();
-  for (const w of windows) {
-    const list = busy.get(w.poolId) ?? [];
-    list.push({ start: w.startsAt.getTime(), end: w.endsAt.getTime(), quantity: w.quantity });
-    busy.set(w.poolId, list);
-  }
+  const busy = await busyWindows(
+    db(),
+    organizationId,
+    requirements.map((r) => r.poolId),
+    new Date(from),
+    new Date(to),
+  );
   return (range: { start: number; end: number }) =>
     requirements.map((r) => ({
       mode: r.mode,

@@ -265,6 +265,26 @@ export async function lockActivity(tx: TransactionClient, organizationId: string
   };
 }
 
+/**
+ * The activity as a booking sees it, inside the booking transaction: a share lock keeps rules, categories and prices
+ * stable until commit (edits take the row FOR UPDATE), while bookings of the same activity do not block each other.
+ */
+export async function readActivityForBooking(
+  tx: TransactionClient,
+  organizationId: string,
+  activityId: string,
+): Promise<ActivityView> {
+  await tx.$queryRaw(
+    Prisma.sql`SELECT id FROM activity WHERE id = ${activityId}::uuid AND organization_id = ${organizationId} FOR SHARE`,
+  );
+  const row = await tx.activity.findFirst({
+    where: { id: activityId, organizationId },
+    include: { participantCategories: true },
+  });
+  if (!row) throw new AppError('NOT_FOUND', 'Activity not found.');
+  return toView(row, await settingsOf(tx, organizationId));
+}
+
 /* ---------- queries ---------- */
 
 export async function listActivities(ctx: AuthenticatedContext): Promise<ActivityView[]> {

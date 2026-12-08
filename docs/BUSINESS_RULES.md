@@ -95,14 +95,18 @@ stateDiagram-v2
 ```
 
 - BR-BKG-01 Statuses: `PENDING`, `CONFIRMED`, `CANCELLED`, `COMPLETED`, `NO_SHOW`. `CANCELLED`, `COMPLETED`, `NO_SHOW` are terminal.
-- BR-BKG-02 Whether a booking starts `PENDING` or `CONFIRMED` is configured per activity (default: auto-confirm). [PENDING Q-01]
-- BR-BKG-03 `PENDING` bookings **hold capacity**. If not confirmed within the hold period (default 24 h, or before cut-off, whichever is earlier) they become `CANCELLED` with reason `EXPIRED`. [PENDING Q-01]
+- BR-BKG-02 **DECIDED 2026-12-08:** bookings entered by the provider's staff are `CONFIRMED` at once; agency bookings always start
+  `PENDING` and are approved by the provider (S7).
+- BR-BKG-03 `PENDING` bookings **hold capacity**. If not confirmed within the hold period (default 24 h, or before cut-off, whichever is earlier) they become `CANCELLED` with reason `EXPIRED`. [DECIDED 2026-12-08: 24 h hold; job in S7]
 - BR-BKG-04 Only `PENDING` and `CONFIRMED` bookings hold capacity ("active allocations").
 - BR-BKG-05 `COMPLETED`/`NO_SHOW` only on or after the session start; by operator roles with `booking:complete`.
 - BR-BKG-06 Modification is allowed only for `PENDING`/`CONFIRMED` bookings before the cut-off. A modification is one transaction: release old allocation, allocate new; if the new allocation fails, nothing changes.
 - BR-BKG-07 Cancellation releases capacity immediately. Cancellation fees/penalties are recorded as data only (no payment processing in MVP). [PENDING Q-06]
 - BR-BKG-08 Partners may cancel/modify their own bookings until the partner cut-off; after that only the operator may. [PENDING Q-05]
-- BR-BKG-09 Every state change is recorded in booking history with actor and reason.
+- BR-BKG-09 Every state change is recorded with actor and reason (audit log, target `booking`; S6).
+- BR-BKG-12 (S6) Guest data: lead guest name and phone required; hotel/pickup, notes and agency reference optional (Q-15 decided).
+- BR-BKG-13 (S6) The total is the price list snapshot of the booked day; staff with `booking:update` may set a manual total, kept
+  next to the list total and audited.
 - BR-BKG-10 Each create/modify/cancel request carries an `Idempotency-Key`; repeating the same key with the same payload returns the original result; same key with different payload → `422`.
 - BR-BKG-11 Bookings on a cancelled session: session cancellation requires the operator to choose to cancel all its active bookings (with reason) in the same operation. [PENDING Q-09]
 - BR-BKG-12 Optimistic concurrency on booking updates via a `version` field (`If-Match`/ETag) to avoid lost updates between two staff members.
@@ -141,7 +145,7 @@ stateDiagram-v2
 
 | ID | Question | Proposed default |
 |---|---|---|
-| Q-01 | Do partner bookings need operator approval (PENDING) or are they instantly confirmed? Do pending bookings hold capacity and for how long? | Configurable per activity; default auto-confirm; pending holds capacity for 24 h. |
+| Q-01 | Do partner bookings need operator approval (PENDING) or are they instantly confirmed? Do pending bookings hold capacity and for how long? | **DECIDED 2026-12-08:** agency bookings always PENDING until the provider approves (24 h hold, capacity held); provider staff bookings CONFIRMED. |
 | Q-02 | Is capacity always "seat-based" per session, or do operators also sell resources by duration (e.g. rent ATV for 3 h, any start time)? | **DECIDED 2026-12-08:** both — per activity `SESSION` (operator-defined slots) or `RENTAL` (customer-chosen start/end); booking unit per activity: participants or resources (ADR-0011). |
 | Q-03 | Do operators allocate fixed allotments/quotas per partner (common with agencies)? | Not in MVP; shared pool for all partners. |
 | Q-04 | How do partner prices work: net contract price per partner, discount %, or commission-based? Who sees which price? | **DECIDED 2026-12-08 (partly):** prices are entered by the provider; for now one price list for all agencies (agency-specific prices later). |
@@ -155,7 +159,7 @@ stateDiagram-v2
 | Q-12 | Subscription plans: names, limits (users, activities, bookings), trial, billing provider? | **DECIDED 2026-12-08:** None for now; later manual plan assignment by admin (Sprint 11), no billing integration. |
 | Q-13 | May platform admins view tenant booking/guest data for support? | Only via audited "support access" with reason. |
 | Q-14 | How far in advance can sessions be booked (booking horizon)? | **DECIDED 2026-12-08:** 3 months (90 days); sessions generated 90 days ahead. |
-| Q-15 | What guest data must be collected (name, phone, nationality, passport, hotel room, age, weight for balloons)? | Lead guest name + phone required; rest optional/configurable per activity. |
+| Q-15 | What guest data must be collected (name, phone, nationality, passport, hotel room, age, weight for balloons)? | **DECIDED 2026-12-08:** lead guest name + phone required; hotel/pickup, notes optional. |
 | Q-16 | Do partners pay operators through the platform? Any need for current-account (cari) tracking in MVP? | No payments; receivable report only. |
 | Q-17 | Pickup/transfer (hotel pickup times, vehicles) — part of MVP? | Pickup info as text field only. |
 | Q-18 | Which currencies must be supported at launch? | TRY, EUR, USD. |
