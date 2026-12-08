@@ -81,6 +81,14 @@ describe('redis window counter', () => {
       await warmUp(redis); // a fresh connection answers again
       expect(redis.connectionsCreated()).toBeLessThanOrEqual(3);
       expect(state.sockets.size).toBe(1);
+
+      // Shutdown is bounded even if Redis stalls with no command pending.
+      state.stalled = true;
+      const closing = Date.now();
+      await redis.close();
+      expect(Date.now() - closing).toBeLessThan(1000);
+      await sleep(100);
+      expect(state.sockets.size).toBe(0);
     } finally {
       await redis.close();
       await new Promise<void>((resolve) => proxy.close(() => resolve()));

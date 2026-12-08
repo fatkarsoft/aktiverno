@@ -41,7 +41,7 @@ describe('rate limit store', () => {
     expect(seen[0]).toBe('akt:test:a');
   });
 
-  it('keeps limiting with the in-process fallback when the primary fails (fail closed)', async () => {
+  it('keeps limiting locally when the primary fails (fail closed)', async () => {
     const errors: unknown[] = [];
     const store = createRateLimitStore({
       keyPrefix: '',
@@ -60,35 +60,21 @@ describe('rate limit store', () => {
 describe('backend transitions never grant a fresh budget inside a window', () => {
   const rule = { window: 60, max: 3 };
 
-  function switchablePrimary(now: () => number) {
-    const shared = createMemoryCounter(now);
-    const state = { up: true, empty: false };
-    let wiped = createMemoryCounter(now);
-    return {
-      state,
-      primary: async (key: string, window: number) => {
-        if (!state.up) throw new Error('redis down');
-        if (state.empty) {
-          // Simulates a recovered Redis that lost its counters.
-          state.empty = false;
-          wiped = createMemoryCounter(now);
-        }
-        return state.empty ? wiped(key, window) : shared(key, window);
-      },
-      useWiped: () => {
-        state.empty = true;
-      },
-      wiped: () => wiped,
-    };
-  }
-
   it('stays denied when Redis fails after the budget was exhausted in Redis', async () => {
     let now = 0;
-    const p = switchablePrimary(() => now);
-    const store = createRateLimitStore({ keyPrefix: '', primary: p.primary, local: createMemoryCounter(() => now) });
+    let up = true;
+    const shared = createMemoryCounter(() => now);
+    const store = createRateLimitStore({
+      keyPrefix: '',
+      now: () => now,
+      primary: async (key, window) => {
+        if (!up) throw new Error('redis down');
+        return shared(key, window);
+      },
+    });
     for (let i = 0; i < 3; i++) expect((await store.consume('k', rule)).allowed).toBe(true);
     expect((await store.consume('k', rule)).allowed).toBe(false);
-    p.state.up = false;
+    up = false;
     expect((await store.consume('k', rule)).allowed).toBe(false);
     now = 61_000; // window over
     expect((await store.consume('k', rule)).allowed).toBe(true);
@@ -96,22 +82,63 @@ describe('backend transitions never grant a fresh budget inside a window', () =>
 
   it('stays denied when Redis recovers empty after the budget was exhausted locally', async () => {
     let now = 0;
-    let primaryUp = false;
+    let up = false;
     const recovered = createMemoryCounter(() => now); // empty Redis after recovery
     const store = createRateLimitStore({
       keyPrefix: '',
+      now: () => now,
       primary: async (key, window) => {
-        if (!primaryUp) throw new Error('redis down');
+        if (!up) throw new Error('redis down');
         return recovered(key, window);
       },
-      local: createMemoryCounter(() => now),
     });
     for (let i = 0; i < 3; i++) expect((await store.consume('k', rule)).allowed).toBe(true);
     expect((await store.consume('k', rule)).allowed).toBe(false);
-    primaryUp = true;
+    up = true;
     expect((await store.consume('k', rule)).allowed).toBe(false);
     now = 61_000;
     expect((await store.consume('k', rule)).allowed).toBe(true);
+  });
+
+  it('keeps usage observed from other instances when falling back', async () => {
+    let now = 0;
+    const shared = createMemoryCounter(() => now);
+    const storeA = createRateLimitStore({ keyPrefix: '', now: () => now, primary: shared });
+    let bUp = true;
+    const storeB = createRateLimitStore({
+      keyPrefix: '',
+      now: () => now,
+      primary: async (key, window) => {
+        if (!bUp) throw new Error('redis down');
+        return shared(key, window);
+      },
+    });
+    expect((await storeA.consume('k', rule)).allowed).toBe(true); // shared 1
+    expect((await storeA.consume('k', rule)).allowed).toBe(true); // shared 2
+    expect((await storeB.consume('k', rule)).allowed).toBe(true); // shared 3 observed by B
+    bUp = false;
+    expect((await storeB.consume('k', rule)).allowed).toBe(false); // B continues from 3, not from its own 1
+    now = 61_000;
+    expect((await storeB.consume('k', rule)).allowed).toBe(true);
+  });
+
+  it('counts fallback requests against a partially used shared budget', async () => {
+    const now = 0;
+    const shared = createMemoryCounter(() => now);
+    await shared('k', 60); // another instance used 1 of 3
+    let up = true;
+    const store = createRateLimitStore({
+      keyPrefix: '',
+      now: () => now,
+      primary: async (key, window) => {
+        if (!up) throw new Error('redis down');
+        return shared(key, window);
+      },
+    });
+    expect((await store.consume('k', rule)).allowed).toBe(true); // shared 2 observed
+    up = false;
+    expect((await store.consume('k', rule)).allowed).toBe(true); // 3
+    expect((await store.consume('k', rule)).allowed).toBe(false); // 4
   });
 
   it('uses the shared count when other instances consumed the budget', async () => {

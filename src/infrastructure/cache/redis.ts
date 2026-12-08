@@ -97,12 +97,14 @@ export function createRedisCounter(url: string, options: RedisCounterOptions = {
   return {
     counter,
     connectionsCreated: () => created,
+    /** Bounded shutdown: QUIT gets `commandTimeoutMs * 2`; a stalled or unready connection is destroyed. */
     async close() {
       closed = true;
       const current = client;
       client = undefined;
-      if (current?.isReady) await current.quit().catch(() => current.destroy());
-      else current?.destroy();
+      if (!current) return;
+      if (current.isReady) await withTimeout(current.quit(), commandTimeoutMs * 2).catch(() => {});
+      if (current.isOpen) current.destroy();
     },
   };
 }

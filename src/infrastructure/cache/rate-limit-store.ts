@@ -3,9 +3,11 @@
  *
  * Each `consume` atomically counts one request for `key` and answers whether it is allowed.
  * - The shared (Redis) counter enforces limits across app instances.
- * - A local in-process counter ALWAYS counts as well, and the decision uses the higher of the two counts.
- *   So switching backends never grants a fresh budget inside a window: when Redis fails, the local count
- *   already holds this instance's requests; when Redis comes back empty, the local count still applies.
+ * - While Redis answers, its count decides (exact across instances and under concurrency). Each instance also
+ *   remembers the highest shared count it observed and the requests it served while Redis was unreachable.
+ * - Switching backends therefore never grants a fresh budget inside a window: when Redis fails, the instance
+ *   continues from the last known shared usage; when Redis returns (even empty), requests served offline are
+ *   added to the shared count.
  * - If the shared counter fails, the local one alone decides (fail closed per instance). Requests seen only
  *   by other instances during an outage are not known locally — an accepted, documented limitation.
  * Redis is never a source of truth for business data; these counters are disposable.
@@ -43,35 +45,49 @@ export function createMemoryCounter(now: () => number = Date.now): WindowCounter
 
 export type RateLimitStore = { consume(key: string, rule: RateLimitRule): Promise<RateLimitDecision> };
 
-/** The stricter of two observations of the same window. */
-function stricter(a: WindowCount, b: WindowCount | undefined): WindowCount {
-  if (!b) return a;
-  if (b.count > a.count) return b;
-  if (b.count === a.count) return { count: a.count, ttlSeconds: Math.max(a.ttlSeconds, b.ttlSeconds) };
-  return a;
-}
-
 export function createRateLimitStore(options: {
   keyPrefix: string;
   primary?: WindowCounter;
-  local?: WindowCounter;
   onPrimaryError?: (error: unknown) => void;
+  now?: () => number;
 }): RateLimitStore {
-  const local = options.local ?? createMemoryCounter();
+  const now = options.now ?? Date.now;
+  /**
+   * Local view of each window:
+   * - `shared`: highest shared (Redis) count observed in this window;
+   * - `offline`: requests this instance counted while the shared counter was unavailable (not in Redis).
+   */
+  const windows = new Map<string, { shared: number; offline: number; resetAt: number }>();
+  let operations = 0;
+
   return {
     async consume(key, rule) {
       const fullKey = `${options.keyPrefix}${key}`;
-      const localCount = await local(fullKey, rule.window);
-      let shared: WindowCount | undefined;
+      const at = now();
+      if (++operations % 1000 === 0) {
+        for (const [k, w] of windows) if (w.resetAt <= at) windows.delete(k);
+      }
+      let entry = windows.get(fullKey);
+      if (!entry || entry.resetAt <= at) {
+        entry = { shared: 0, offline: 0, resetAt: at + rule.window * 1000 };
+        windows.set(fullKey, entry);
+      }
+
       if (options.primary) {
         try {
-          shared = await options.primary(fullKey, rule.window);
+          const result = await options.primary(fullKey, rule.window);
+          entry.shared = Math.max(entry.shared, result.count);
+          entry.resetAt = Math.max(entry.resetAt, at + result.ttlSeconds * 1000);
+          // Shared count is exact across instances; add requests that were served while Redis was unreachable.
+          const count = result.count + entry.offline;
+          return decide(count, Math.ceil((entry.resetAt - at) / 1000), rule);
         } catch (error) {
           options.onPrimaryError?.(error);
         }
       }
-      const effective = stricter(localCount, shared);
-      return decide(effective.count, effective.ttlSeconds, rule);
+      // Fallback: continue from the last known shared usage plus this instance's offline requests.
+      entry.offline += 1;
+      return decide(entry.shared + entry.offline, Math.ceil((entry.resetAt - at) / 1000), rule);
     },
   };
 }
