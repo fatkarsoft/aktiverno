@@ -10,9 +10,12 @@ import {
 } from '@/modules/organizations';
 import {
   createPoolSchema,
+  createSessionSchema,
   createUnavailabilitySchema,
   createUnitSchema,
+  scheduleSchema,
   updatePoolSchema,
+  updateSessionSchema,
   updateUnitSchema,
 } from '@/modules/reservations';
 import { problemSchema } from '@/shared/problem-details';
@@ -399,6 +402,80 @@ export function buildOpenApiDocument(serverUrl = '/') {
           tags: ['resources'],
           summary: 'Remove an unavailable period',
           responses: { '204': { description: 'Deleted.' }, '404': problemResponse('NOT_FOUND') },
+        },
+      },
+      '/api/v1/activities/{id}/schedules': {
+        parameters: [idParameter],
+        get: {
+          operationId: 'listSchedules',
+          tags: ['sessions'],
+          summary: 'Session plans of an activity',
+          responses: { '200': { description: 'Plans.' }, '404': problemResponse('Activity not found.') },
+        },
+        post: {
+          operationId: 'createSchedule',
+          tags: ['sessions'],
+          summary: 'Add a session plan; sessions are generated for 90 days (schedule:manage)',
+          requestBody: jsonBody(scheduleSchema),
+          responses: {
+            '201': { description: '`{ schedule, created, removed }`.' },
+            '409': problemResponse('Not a SESSION-mode activity (NOT_SESSION_MODE) or no duration (DURATION_MISSING).'),
+            '422': problemResponse('Invalid body (VALIDATION_FAILED).'),
+          },
+        },
+      },
+      '/api/v1/schedules/{id}': {
+        parameters: [idParameter],
+        put: {
+          operationId: 'updateSchedule',
+          tags: ['sessions'],
+          summary: 'Replace a plan; future open sessions without bookings follow it (schedule:manage)',
+          requestBody: jsonBody(scheduleSchema),
+          responses: {
+            '200': { description: '`{ schedule, created, removed }`.' },
+            '404': problemResponse('Not found.'),
+          },
+        },
+        delete: {
+          operationId: 'deleteSchedule',
+          tags: ['sessions'],
+          summary: 'Delete a plan and its future open sessions without bookings (schedule:manage)',
+          responses: { '200': { description: '`{ removed }`.' }, '404': problemResponse('Not found.') },
+        },
+      },
+      '/api/v1/activities/{id}/sessions': {
+        parameters: [idParameter],
+        get: {
+          operationId: 'listSessions',
+          tags: ['sessions'],
+          summary: 'Sessions starting on the given days (?from=YYYY-MM-DD&to=YYYY-MM-DD, at most 62 days)',
+          responses: { '200': { description: 'Sessions.' }, '422': problemResponse('Invalid range.') },
+        },
+        post: {
+          operationId: 'createSession',
+          tags: ['sessions'],
+          summary: 'Add a stand-alone session (wall time in Europe/Istanbul) (schedule:manage)',
+          requestBody: jsonBody(createSessionSchema),
+          responses: {
+            '201': { description: 'Session.' },
+            '409': problemResponse('A session exists at this time (SESSION_EXISTS).'),
+            '422': problemResponse('Past or beyond the 90-day horizon (OUT_OF_RANGE).'),
+          },
+        },
+      },
+      '/api/v1/sessions/{id}': {
+        parameters: [idParameter],
+        patch: {
+          operationId: 'updateSession',
+          tags: ['sessions'],
+          summary: 'Close, reopen or cancel a future session, or change its cap (schedule:manage)',
+          requestBody: jsonBody(updateSessionSchema),
+          responses: {
+            '200': { description: 'Session.' },
+            '409': problemResponse(
+              'SESSION_STARTED, SESSION_CANCELLED, SESSION_HAS_BOOKINGS or CAPACITY_CONFLICT (cap below booked seats).',
+            ),
+          },
         },
       },
       '/api/v1/openapi.json': {

@@ -69,7 +69,7 @@ IDs: `FR-<AREA>-<NN>`. Status: all **[PROPOSED]** unless marked. Business rules 
 | ID | Requirement |
 |---|---|
 | FR-SCH-01 | Recurring schedule per activity: days of week, start times, validity date range, exceptions (closed dates). |
-| FR-SCH-02 | Sessions (bookable time slots) are materialized from schedules for a rolling horizon (default 180 days, PENDING Q-14) and can be added manually. |
+| FR-SCH-02 | Sessions (bookable time slots) are materialized from schedules for a rolling horizon (90 days, owner decision 2026-12-08) and can be added manually. |
 | FR-SCH-03 | Sessions can be closed for sale, reopened or cancelled (cancellation requires handling existing bookings — BR-SCH-03). |
 | FR-SCH-04 | Booking cut-off time per activity (e.g. no partner bookings within 2 hours of start). [PENDING Q-05 default] |
 

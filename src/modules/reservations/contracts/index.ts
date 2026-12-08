@@ -27,3 +27,19 @@ export {
   requirementsSchema,
 } from '../application/activity-setup';
 export type { ActivityDetail, RequirementView } from '../application/activity-setup';
+export {
+  createSchedule,
+  createSession,
+  createSessionSchema,
+  deleteSchedule,
+  listSchedules,
+  listSessions,
+  rollSessionsForward,
+  scheduleSchema,
+  sessionRangeSchema,
+  updateSchedule,
+  updateSession,
+  updateSessionSchema,
+} from '../application/sessions';
+export type { ScheduleView, SessionView } from '../application/sessions';
+export { addDays, isDate, SESSION_HORIZON_DAYS } from '../domain/schedule';

@@ -130,4 +130,17 @@ one organization per user for now (model stays multi-organization).
 |---|---|---|---|
 | SPR-004B-T001 | Organization kinds (`PROVIDER`/`AGENCY`) replace capabilities; partnerships and `partnership:*` removed; Turkish-only (English catalogue, switcher, per-org locale/time zone/currency removed; `{tr,en}` texts → text); forms and labels | DONE (PR #11) | `pnpm check` ✓; `pnpm test:integration` ✓ (63); `pnpm build` ✓; browser run ✓ |
 | SPR-004B-T002 | Disable sign-up and self-service onboarding; super admin bootstrap (CLI); `/admin` panel: create organization/agency + first user with set-password link, suspend; owners add staff with set-password links; hide organization switcher | DONE (PR #12) | `pnpm check` ✓ (129 unit); `pnpm test:integration` ✓ (63, incl. set-password links, admin API, member adds, concurrency); `pnpm build` ✓; CLI + browser run ✓ |
-| SPR-004B-T003 | Follow-ups from PR #10/#11/#12 reviews: audit platform-admin reads (list/detail, actor `PLATFORM_ADMIN`); kind checked before permission (`authorizeForKind`, consistent `KIND_REQUIRED`); participant min ≤ max (422 `MIN_ABOVE_MAX`); several opening ranges per weekday in the editor; requirements on archived pools refused (409 `POOL_ARCHIVED`); agency notice instead of 404 on provider pages; next-themes script warning | IN_REVIEW | `pnpm check` ✓ (130 unit); `pnpm test:integration` ✓ (64); `pnpm build` ✓; browser run ✓ |
+| SPR-004B-T003 | Follow-ups from PR #10/#11/#12 reviews: audit platform-admin reads (list/detail, actor `PLATFORM_ADMIN`); kind checked before permission (`authorizeForKind`, consistent `KIND_REQUIRED`); participant min ≤ max (422 `MIN_ABOVE_MAX`); several opening ranges per weekday in the editor; requirements on archived pools refused (409 `POOL_ARCHIVED`); agency notice instead of 404 on provider pages; next-themes script warning | DONE (PR #13) | `pnpm check` ✓ (130 unit); `pnpm test:integration` ✓ (64); `pnpm build` ✓; browser run ✓ |
+
+---
+
+## Sprint 5 — Sessions, availability, base prices (started 2026-12-08)
+
+Owner decisions (2026-12-08): booking horizon 3 months; several dated session plans per activity; prices entered by the provider
+(default price + optional dated prices); one price for all agencies for now.
+
+| ID | Description | Status | Verification |
+|---|---|---|---|
+| SPR-005-T001 | Session plans (schedules) and sessions: generation for 90 days, hourly roll-forward in the worker, stand-alone sessions, close/reopen/cancel, cap; duration changes move future sessions; sessions page | IN_REVIEW | `sessions.int.test.ts` ✓ (7 incl. concurrency, tenant isolation); `schedule.test.ts` ✓; browser run ✓ |
+| SPR-005-T002 | Availability: remaining capacity per session; free resources for a rental time range (pools − unavailability, preparation/buffer) | TODO | – |
+| SPR-005-T003 | Base prices: per participant category or per resource, default + dated prices, TRY minor units; screens | TODO | – |

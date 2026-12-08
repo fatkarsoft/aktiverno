@@ -19,6 +19,7 @@ import type { AuthenticatedContext } from '@/modules/identity';
 import { authorizeForKind, type Permission } from '@/modules/organizations';
 import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
+import { onActivityTimingChanged } from './sessions';
 
 /**
  * Activity ↔ resource setup (FR-CAT-04, ADR-0011). Resource requirements belong to `reservations` (it owns pools and
@@ -128,7 +129,13 @@ export async function editActivity(
   input: z.infer<typeof updateActivitySchema>,
 ) {
   const organizationId = await organizationOf(ctx);
-  await updateActivity(ctx, activityId, input, (tx) => modesOf(tx, organizationId, activityId));
+  await updateActivity(
+    ctx,
+    activityId,
+    input,
+    (tx) => modesOf(tx, organizationId, activityId),
+    onActivityTimingChanged,
+  );
   return getActivityDetail(ctx, activityId);
 }
 
