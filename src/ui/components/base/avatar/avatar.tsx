@@ -111,14 +111,21 @@ export const Avatar = ({
   className,
   contentClassName,
 }: AvatarProps) => {
-  const [isFailed, setIsFailed] = useState(false);
+  // Local fix (review): remember which source failed so a new `src` is tried again.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  const canShowImage = src && !isFailed;
+  const canShowImage = src && failedSrc !== src;
 
   const renderMainContent = () => {
     if (canShowImage) {
       return (
-        <img data-avatar-img className="size-full object-cover" src={src} alt={alt} onError={() => setIsFailed(true)} />
+        <img
+          data-avatar-img
+          className="size-full object-cover"
+          src={src}
+          alt={alt}
+          onError={() => setFailedSrc(src ?? null)}
+        />
       );
     }
 

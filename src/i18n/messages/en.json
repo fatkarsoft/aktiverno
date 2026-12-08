@@ -12,7 +12,8 @@
       "light": "Light theme",
       "dark": "Dark theme"
     },
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "signOutFailed": "Could not sign out. Please try again."
   },
   "auth": {
     "email": "Email",

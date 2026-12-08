@@ -87,7 +87,12 @@ const DropdownItem = ({
   );
 
   if (unstyled) {
-    return <AriaMenuItem id={label} textValue={label} {...props} />;
+    // Local fix (review): forward children, which are destructured above.
+    return (
+      <AriaMenuItem id={label} textValue={label} {...props}>
+        {children}
+      </AriaMenuItem>
+    );
   }
 
   return (

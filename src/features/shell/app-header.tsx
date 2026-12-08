@@ -3,8 +3,10 @@
 import { Home02, LogOut01 } from '@untitledui/icons';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { Button as AriaButton, Link as AriaLink } from 'react-aria-components';
 import { authClient } from '@/features/auth/auth-client';
+import { FormAlert } from '@/features/auth/auth-card';
 import { AppLogo } from '@/ui/app-logo';
 import { Avatar } from '@/ui/components/base/avatar/avatar';
 import { Dropdown } from '@/ui/components/base/dropdown/dropdown';
@@ -29,8 +31,15 @@ export function AppHeader({ user }: { user: ShellUser }) {
   const pathname = usePathname();
   const nav = [{ href: '/', label: t('app.nav.home'), icon: Home02 }];
 
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const signOut = async () => {
-    await authClient.signOut();
+    setSignOutFailed(false);
+    try {
+      const { error } = await authClient.signOut();
+      if (error) return setSignOutFailed(true); // session still valid: stay and let the user retry
+    } catch {
+      return setSignOutFailed(true);
+    }
     router.replace('/sign-in');
     router.refresh();
   };
@@ -85,6 +94,11 @@ export function AppHeader({ user }: { user: ShellUser }) {
           </Dropdown.Root>
         </div>
       </div>
+      {signOutFailed && (
+        <div className="mx-auto max-w-container px-4 pb-3 md:px-8">
+          <FormAlert>{t('common.signOutFailed')}</FormAlert>
+        </div>
+      )}
     </header>
   );
 }

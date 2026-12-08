@@ -3,9 +3,17 @@
     "appName": "Aktiverno",
     "tagline": "Her deneyimin gücü.",
     "language": "Dil",
-    "languages": { "tr": "Türkçe", "en": "English" },
-    "theme": { "toggle": "Temayı değiştir", "light": "Açık tema", "dark": "Koyu tema" },
-    "signOut": "Çıkış yap"
+    "languages": {
+      "tr": "Türkçe",
+      "en": "English"
+    },
+    "theme": {
+      "toggle": "Temayı değiştir",
+      "light": "Açık tema",
+      "dark": "Koyu tema"
+    },
+    "signOut": "Çıkış yap",
+    "signOutFailed": "Çıkış yapılamadı. Lütfen tekrar deneyin."
   },
   "auth": {
     "email": "E-posta",
@@ -82,7 +90,9 @@
     }
   },
   "app": {
-    "nav": { "home": "Ana sayfa" },
+    "nav": {
+      "home": "Ana sayfa"
+    },
     "userMenu": "Hesap menüsü",
     "home": {
       "title": "Hoş geldiniz, {name}",
