@@ -4,7 +4,7 @@
 Claude Code (Claude Opus 5.5) — 2026-12-07
 
 ## Current Branch
-`main` — repository cloned from `https://github.com/fatkarsoft/aktiverno.git`; remote was empty; **no commits yet**.
+`feature/SPR-001-inkspect-setup` (PR to `main`). `main` = `851ed17` (Phase 0 docs, pushed 2026-12-08 with owner approval).
 
 ## Last Completed Task
 SPR-000-T001 / T002 (repo inspection, agent instruction files). T003–T010 delivered and waiting for owner review (IN_REVIEW).
@@ -66,7 +66,8 @@ N/A — no tests.
 - File deletion inside the connected folder is disabled for the Claude desktop bridge by default; Git commits from Claude may need deletion permission (git removes lock files).
 
 ## Uncommitted Changes
-All Phase 0 files above are untracked. No commit has been made (requires owner authorization).
+None after the PR commit. Phase 0 committed to `main` (`851ed17`); Inkspect setup notes committed on `feature/SPR-001-inkspect-setup`.
+Commits are authored as `fatkarsoft <fatkarsoft@users.noreply.github.com>`. Pushes go through the cloud agent session (the owner's PC shell has no GitHub credentials): commit locally → git bundle → push.
 
 ## Pending Decisions
 See PROJECT_STATE.md → Pending decisions (Q-01…Q-18, TD-004/009/012/014/020/030/031/032, ADR approvals).

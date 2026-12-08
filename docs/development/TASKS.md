@@ -18,7 +18,7 @@ Only tasks of an owner-approved sprint may be started. Detailed tasks exist for 
 | SPR-000-T009 | ADRs 0001–0009 | P1 | T004 | IN_REVIEW |
 | SPR-000-T010 | Roadmap, task breakdown, PROJECT_STATE, HANDOFF | P0 | all | IN_REVIEW |
 | SPR-000-T011 | Owner review: answer open questions (BUSINESS_RULES §9, TD-009/014/020/031/032), approve/adjust ADRs | P0 | T003–T010 | TODO (owner) |
-| SPR-000-T012 | Initial commit of Phase 0 docs (local) and push to GitHub | P1 | owner approval | TODO (needs approval) |
+| SPR-000-T012 | Initial commit of Phase 0 docs (local) and push to GitHub | P1 | owner approval | DONE (`851ed17`, 2026-12-08) |
 
 Acceptance criteria (T003–T010): all files listed in AGENTS/README exist; decisions labeled approved/proposed/pending/assumption/future;
 Mermaid diagrams syntactically valid; no application code, dependencies or migrations added. Verification: owner review.
