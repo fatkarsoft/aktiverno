@@ -163,6 +163,21 @@ describe('activities', () => {
     ); // not used
   });
 
+  it('treats requirements on archived pools as missing when activating', async () => {
+    const op = await operator();
+    const { body } = await create(op.jar, { bookingMode: 'SESSION', bookingUnit: 'PARTICIPANT' });
+    const atv = await newPool(op.jar, 'Old ATVs');
+    await call(putRequirements, op.jar, {
+      id: body.id,
+      method: 'PUT',
+      body: { requirements: [{ poolId: atv, mode: 'PER_PARTICIPANT', quantity: 1 }] },
+    });
+    expect((await call(patchPool, op.jar, { id: atv, method: 'PATCH', body: { archived: true } })).status).toBe(200); // draft: allowed
+    const refused = await status(op.jar, body.id, 'ACTIVE');
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ reason: 'NOT_READY', issues: ['CAPACITY_LIMIT_MISSING'] });
+  });
+
   it('replaces participant categories and validates them', async () => {
     const op = await operator();
     const { body } = await create(op.jar, { bookingMode: 'SESSION', bookingUnit: 'PARTICIPANT' });

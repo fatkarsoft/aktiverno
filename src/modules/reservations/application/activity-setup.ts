@@ -56,14 +56,30 @@ export type RequirementView = {
 };
 export type ActivityDetail = { activity: ActivityView; requirements: RequirementView[]; readiness: ReadinessIssue[] };
 
+/** Organization of the (already authorized) caller; used to scope requirement reads. */
+const organizationOf = async (ctx: AuthenticatedContext) => (await operator(ctx)).organization.organizationId;
+
 async function operator(ctx: AuthenticatedContext, permission?: Permission) {
   const orgCtx = await authorize(ctx, permission);
   requireCapability(orgCtx, 'OPERATOR');
   return orgCtx;
 }
 
-const modesOf = async (tx: Pick<TransactionClient, 'activityResourceRequirement'>, activityId: string) =>
-  (await tx.activityResourceRequirement.findMany({ where: { activityId }, select: { mode: true } })).map((r) => r.mode);
+/**
+ * Requirement modes of an activity, always scoped to the organization from the server-side context. Requirements whose pool
+ * is archived count as missing (an archived pool cannot be sold), so activation and active checks see them as absent.
+ */
+const modesOf = async (
+  tx: Pick<TransactionClient, 'activityResourceRequirement'>,
+  organizationId: string,
+  activityId: string,
+) =>
+  (
+    await tx.activityResourceRequirement.findMany({
+      where: { activityId, organizationId, pool: { archivedAt: null } },
+      select: { mode: true },
+    })
+  ).map((r) => r.mode);
 
 export async function listRequirements(ctx: AuthenticatedContext, activityId: string): Promise<RequirementView[]> {
   const orgCtx = await operator(ctx);
@@ -91,7 +107,7 @@ export async function getActivityDetail(ctx: AuthenticatedContext, activityId: s
   const readiness = await activityReadiness(
     orgCtx,
     activityId,
-    requirements.map((r) => r.mode),
+    await modesOf(db(), orgCtx.organization.organizationId, activityId),
   );
   return { activity, requirements, readiness };
 }
@@ -101,7 +117,8 @@ export async function editActivity(
   activityId: string,
   input: z.infer<typeof updateActivitySchema>,
 ) {
-  await updateActivity(ctx, activityId, input, (tx) => modesOf(tx, activityId));
+  const organizationId = await organizationOf(ctx);
+  await updateActivity(ctx, activityId, input, (tx) => modesOf(tx, organizationId, activityId));
   return getActivityDetail(ctx, activityId);
 }
 
@@ -110,7 +127,8 @@ export async function editParticipantCategories(
   activityId: string,
   input: z.infer<typeof participantCategoriesSchema>,
 ) {
-  await replaceParticipantCategories(ctx, activityId, input, (tx) => modesOf(tx, activityId));
+  const organizationId = await organizationOf(ctx);
+  await replaceParticipantCategories(ctx, activityId, input, (tx) => modesOf(tx, organizationId, activityId));
   return getActivityDetail(ctx, activityId);
 }
 
@@ -176,7 +194,13 @@ export async function changeActivityStatus(
   const orgCtx = await operator(ctx, 'activity:manage');
   await inTransaction(async (tx) => {
     await lockActivity(tx, orgCtx.organization.organizationId, activityId);
-    await setActivityStatusInTx(tx, orgCtx, activityId, status, await modesOf(tx, activityId));
+    await setActivityStatusInTx(
+      tx,
+      orgCtx,
+      activityId,
+      status,
+      await modesOf(tx, orgCtx.organization.organizationId, activityId),
+    );
   });
   return getActivityDetail(ctx, activityId);
 }
