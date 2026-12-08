@@ -21,19 +21,19 @@ export function stubServerEnv(databaseUrl: string) {
 }
 
 /** Point the app at the test database and capture outgoing emails instead of sending them. */
-export function useTestAuth(databaseUrl: string, options: { redisUrl?: string } = {}) {
+export async function useTestAuth(databaseUrl: string, options: { redisUrl?: string } = {}) {
   const outbox: EmailMessage[] = [];
   stubServerEnv(databaseUrl);
   vi.stubEnv('REDIS_URL', options.redisUrl ?? '');
   resetServerEnvForTests();
-  resetAuthForTests();
+  await resetAuthForTests();
   setMailerForTests({ send: async (message) => void outbox.push(message) });
   return outbox;
 }
 
-export function restoreAuth() {
+export async function restoreAuth() {
   setMailerForTests(undefined);
-  resetAuthForTests();
+  await resetAuthForTests();
   vi.unstubAllEnvs();
   resetServerEnvForTests();
 }

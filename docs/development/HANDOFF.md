@@ -40,10 +40,12 @@ T001–T003, T007 DONE (PR #4). T004 + T008 rate-limit tests → IN_REVIEW in PR
 ADR-0001…0010 still `Proposed`; Q-01…Q-18; TD-009 (production email provider), TD-012 (i18n library), TD-014, TD-020, TD-032.
 
 ## PR B (rate limiting) — summary
-- `src/infrastructure/cache/rate-limit-store.ts` (fixed-window store, in-process fallback), `redis.ts` (node-redis client per URL,
-  atomic MULTI counter, 500 ms command timeout); Better Auth `rateLimit.customStorage` (per IP) + `hooks.before` (per hashed email).
+- `src/infrastructure/cache/rate-limit-store.ts` (fixed-window store; local counter always counts, stricter of local/shared decides),
+  `redis.ts` (`createRedisCounter`: atomic MULTI counter, 500 ms command deadline, stalled connection destroyed, 5 s reconnect cooldown);
+  Better Auth `rateLimit.customStorage` (per IP) + `hooks.before` (per hashed email).
+- Review round 1 fixes: backend transitions keep the budget (unit tests for both directions); stalled-Redis proxy test (bounded work, recovery).
 - Integration tests need `TEST_REDIS_URL` (CI: redis service; global setup deletes only `akt:test:*` keys).
-- Sandbox run: unit + integration 22 files / 101 tests ✓ without a developer `.env`.
+- Sandbox run: unit 17 files / 76 tests ✓, integration 5 files / 29 tests ✓ (also without a developer `.env`).
 
 ## Next Action
 1. PR B: CI + Inkspect clean → merge; add `TEST_REDIS_URL=redis://127.0.0.1:6379/1` to the owner's `.env`.

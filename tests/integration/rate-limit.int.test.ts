@@ -1,56 +1,105 @@
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { createClient } from 'redis';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { closeRedisForTests, redisClient, redisWindowCounter } from '@/infrastructure/cache/redis';
 import { createRateLimitStore } from '@/infrastructure/cache/rate-limit-store';
+import { createRedisCounter } from '@/infrastructure/cache/redis';
 import { db } from '@/infrastructure/database/client';
 import { authRequest, randomIp, restoreAuth, uniqueEmail, useTestAuth } from './auth-helpers';
 
-/** SPR-002-T004: auth rate limits with real Redis (and the in-process fallback when Redis is down). */
+/** SPR-002-T004: auth rate limits with real Redis (and the local fallback when Redis is down or stalls). */
 const signIn = (email: string, ip: string) =>
   authRequest('/api/auth/sign-in/email', {
     body: { email, password: 'not-the-password-123' },
     headers: { 'x-forwarded-for': ip },
   });
 
-async function waitForRedis(url: string) {
-  const client = redisClient(url);
-  for (let i = 0; i < 50 && !client.isReady; i++) await new Promise((r) => setTimeout(r, 50));
-  expect(client.isReady).toBe(true);
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** First consume creates the connection; wait until the counter answers from Redis. */
+async function warmUp(counter: ReturnType<typeof createRedisCounter>) {
+  for (let i = 0; i < 50; i++) {
+    try {
+      await counter.counter('akt:test:warmup', 5);
+      return;
+    } catch {
+      await sleep(50);
+    }
+  }
+  throw new Error('redis did not become ready');
 }
 
 describe('redis window counter', () => {
-  afterAll(() => closeRedisForTests());
-
   it('is atomic under concurrency: exactly max requests are allowed', async () => {
-    const url = inject('redisUrl');
-    await waitForRedis(url);
-    const store = createRateLimitStore({
-      keyPrefix: 'akt:test:counter:',
-      primary: redisWindowCounter(redisClient(url)),
-    });
+    const redis = createRedisCounter(inject('redisUrl'));
+    await warmUp(redis);
+    const store = createRateLimitStore({ keyPrefix: 'akt:test:counter:', primary: redis.counter });
     const key = `burst-${Math.random()}`;
     const decisions = await Promise.all(Array.from({ length: 50 }, () => store.consume(key, { window: 60, max: 10 })));
     expect(decisions.filter((d) => d.allowed)).toHaveLength(10);
     expect(decisions.filter((d) => !d.allowed).every((d) => (d.retryAfter ?? 0) > 0)).toBe(true);
+    await redis.close();
+  });
+
+  it('bounds outstanding work when Redis stalls on an open connection, then recovers', async () => {
+    // TCP proxy in front of the real Redis that can stop relaying replies without closing connections.
+    const target = new URL(inject('redisUrl'));
+    const state = { stalled: false, sockets: new Set<Socket>() };
+    const proxy = createServer((client) => {
+      state.sockets.add(client);
+      client.on('close', () => state.sockets.delete(client));
+      const upstream = connect(Number(target.port || 6379), target.hostname);
+      client.on('data', (chunk) => upstream.write(chunk));
+      upstream.on('data', (chunk) => {
+        if (!state.stalled) client.write(chunk);
+      });
+      client.on('close', () => upstream.destroy());
+      upstream.on('close', () => client.destroy());
+      client.on('error', () => upstream.destroy());
+      upstream.on('error', () => client.destroy());
+    });
+    await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+    const proxied = new URL(target);
+    proxied.hostname = '127.0.0.1';
+    proxied.port = String((proxy.address() as AddressInfo).port);
+
+    const redis = createRedisCounter(proxied.toString(), { commandTimeoutMs: 200, reconnectCooldownMs: 300 });
+    const store = createRateLimitStore({ keyPrefix: 'akt:test:stall:', primary: redis.counter });
+    try {
+      await warmUp(redis);
+      state.stalled = true;
+      const started = Date.now();
+      const decisions = await Promise.all(
+        Array.from({ length: 30 }, () => store.consume('k', { window: 60, max: 100 })),
+      );
+      expect(Date.now() - started).toBeLessThan(1500); // every request answered via the local fallback
+      expect(decisions.every((d) => d.allowed)).toBe(true);
+      await sleep(100);
+      expect(state.sockets.size).toBe(0); // stalled connection was destroyed, pending commands released
+
+      state.stalled = false;
+      await sleep(400); // cooldown
+      await warmUp(redis); // a fresh connection answers again
+      expect(redis.connectionsCreated()).toBeLessThanOrEqual(3);
+      expect(state.sockets.size).toBe(1);
+    } finally {
+      await redis.close();
+      await new Promise<void>((resolve) => proxy.close(() => resolve()));
+    }
   });
 });
 
 describe('auth rate limits (Redis)', () => {
-  beforeAll(async () => {
-    useTestAuth(inject('databaseUrl'), { redisUrl: inject('redisUrl') });
-    await waitForRedis(inject('redisUrl'));
-  });
+  beforeAll(() => useTestAuth(inject('databaseUrl'), { redisUrl: inject('redisUrl') }));
   afterAll(async () => {
     await db().$disconnect();
-    await closeRedisForTests();
-    restoreAuth();
+    await restoreAuth();
   });
 
   it('limits sign-in attempts per client IP (10/min) with X-Retry-After', async () => {
     const ip = randomIp();
     const statuses: number[] = [];
-    for (let i = 0; i < 11; i++) statuses.push((await signIn(uniqueEmail(), ip)).status);
-    expect(statuses.slice(0, 10).every((s) => s === 401)).toBe(true);
+    for (let i = 0; i < 10; i++) statuses.push((await signIn(uniqueEmail(), ip)).status);
+    expect(statuses.every((s) => s === 401)).toBe(true);
     const limited = await signIn(uniqueEmail(), ip);
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get('x-retry-after'))).toBeGreaterThan(0);
@@ -74,28 +123,25 @@ describe('auth rate limits (Redis)', () => {
     expect((await request()).status).toBe(429);
   });
 
-  it('stores no email addresses in Redis keys', async () => {
+  it('stores counters in Redis without email addresses in keys', async () => {
     const client = createClient({ url: inject('redisUrl') });
     await client.connect();
     const keys: string[] = [];
     for await (const batch of client.scanIterator({ MATCH: 'akt:test:auth:rl:*', COUNT: 500 })) keys.push(...batch);
     await client.quit();
-    expect(keys.length).toBeGreaterThan(0);
+    expect(keys.some((key) => key.includes(':email:'))).toBe(true);
     expect(keys.some((key) => key.includes('@'))).toBe(false);
   });
 });
 
 describe('auth rate limits when Redis is unavailable', () => {
-  beforeAll(() => {
-    useTestAuth(inject('databaseUrl'), { redisUrl: 'redis://127.0.0.1:1' });
-  });
+  beforeAll(() => useTestAuth(inject('databaseUrl'), { redisUrl: 'redis://127.0.0.1:1' }));
   afterAll(async () => {
     await db().$disconnect();
-    await closeRedisForTests();
-    restoreAuth();
+    await restoreAuth();
   });
 
-  it('keeps enforcing limits with the in-process fallback (fail closed)', async () => {
+  it('keeps enforcing limits with the local counter (fail closed)', async () => {
     const ip = randomIp();
     for (let i = 0; i < 10; i++) expect((await signIn(uniqueEmail(), ip)).status).toBe(401);
     expect((await signIn(uniqueEmail(), ip)).status).toBe(429);

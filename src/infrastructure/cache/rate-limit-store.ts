@@ -1,23 +1,28 @@
 /**
- * Fixed-window rate-limit counters (SPR-002-T004, docs/SECURITY.md §4).
+ * Fixed-window rate-limit counters (SPR-002-T004, docs/SECURITY.md §1).
  *
  * Each `consume` atomically counts one request for `key` and answers whether it is allowed.
- * Redis is used when available (shared across app instances); if Redis is not configured or fails,
- * an in-process store takes over so limits stay enforced ("fail closed" for auth endpoints).
- * Redis is never a source of truth for business data — these counters are disposable.
+ * - The shared (Redis) counter enforces limits across app instances.
+ * - A local in-process counter ALWAYS counts as well, and the decision uses the higher of the two counts.
+ *   So switching backends never grants a fresh budget inside a window: when Redis fails, the local count
+ *   already holds this instance's requests; when Redis comes back empty, the local count still applies.
+ * - If the shared counter fails, the local one alone decides (fail closed per instance). Requests seen only
+ *   by other instances during an outage are not known locally — an accepted, documented limitation.
+ * Redis is never a source of truth for business data; these counters are disposable.
  */
 export type RateLimitRule = { window: number; max: number };
 export type RateLimitDecision = { allowed: boolean; retryAfter: number | null };
+export type WindowCount = { count: number; ttlSeconds: number };
 
 /** Atomically increment `key` in a window of `windowSeconds`; returns the new count and remaining TTL. */
-export type WindowCounter = (key: string, windowSeconds: number) => Promise<{ count: number; ttlSeconds: number }>;
+export type WindowCounter = (key: string, windowSeconds: number) => Promise<WindowCount>;
 
 export function decide(count: number, ttlSeconds: number, rule: RateLimitRule): RateLimitDecision {
   if (count <= rule.max) return { allowed: true, retryAfter: null };
   return { allowed: false, retryAfter: Math.max(1, ttlSeconds) };
 }
 
-/** In-process fallback counter. Expired windows are pruned lazily. */
+/** In-process counter. Expired windows are pruned lazily. */
 export function createMemoryCounter(now: () => number = Date.now): WindowCounter {
   const windows = new Map<string, { count: number; resetAt: number }>();
   let operations = 0;
@@ -38,26 +43,35 @@ export function createMemoryCounter(now: () => number = Date.now): WindowCounter
 
 export type RateLimitStore = { consume(key: string, rule: RateLimitRule): Promise<RateLimitDecision> };
 
+/** The stricter of two observations of the same window. */
+function stricter(a: WindowCount, b: WindowCount | undefined): WindowCount {
+  if (!b) return a;
+  if (b.count > a.count) return b;
+  if (b.count === a.count) return { count: a.count, ttlSeconds: Math.max(a.ttlSeconds, b.ttlSeconds) };
+  return a;
+}
+
 export function createRateLimitStore(options: {
   keyPrefix: string;
   primary?: WindowCounter;
-  fallback?: WindowCounter;
+  local?: WindowCounter;
   onPrimaryError?: (error: unknown) => void;
 }): RateLimitStore {
-  const fallback = options.fallback ?? createMemoryCounter();
+  const local = options.local ?? createMemoryCounter();
   return {
     async consume(key, rule) {
       const fullKey = `${options.keyPrefix}${key}`;
+      const localCount = await local(fullKey, rule.window);
+      let shared: WindowCount | undefined;
       if (options.primary) {
         try {
-          const { count, ttlSeconds } = await options.primary(fullKey, rule.window);
-          return decide(count, ttlSeconds, rule);
+          shared = await options.primary(fullKey, rule.window);
         } catch (error) {
           options.onPrimaryError?.(error);
         }
       }
-      const { count, ttlSeconds } = await fallback(fullKey, rule.window);
-      return decide(count, ttlSeconds, rule);
+      const effective = stricter(localCount, shared);
+      return decide(effective.count, effective.ttlSeconds, rule);
     },
   };
 }

@@ -9,8 +9,10 @@ Status: **[PROPOSED]**. Baseline: OWASP ASVS 4.x Level 2 as a guideline, OWASP T
 - Sessions: HTTP-only, `Secure`, `SameSite=Lax` cookies; session expiry and rotation per Better Auth config; "sign out all sessions".
 - Brute-force protection (SPR-002-T004, `src/infrastructure/authentication/auth.ts`): Better Auth rate limiting on all `/api/auth/*` endpoints
   per client IP, plus a per-email limit (any IP). Counters live in Redis (atomic `MULTI` INCR/EXPIRE NX), keys are
-  `akt:{env}:auth:rl:…` with **SHA-256-hashed emails** (no personal data in Redis). If Redis is down, an in-process limiter takes over
-  (fail closed). Responses: 429 + `X-Retry-After`.
+  `akt:{env}:auth:rl:…` with **SHA-256-hashed emails** (no personal data in Redis). A local in-process counter always counts too and
+  the stricter count decides, so Redis outages or recoveries never reopen a window; if Redis is down the local counter alone decides
+  (fail closed per instance — requests counted only by other instances during an outage are not known locally). A Redis connection that
+  stalls is destroyed on the first command timeout (500 ms) and recreated after a 5 s cooldown. Responses: 429 + `X-Retry-After`.
 
   | Endpoint | Per IP | Per email |
   |---|---|---|

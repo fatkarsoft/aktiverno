@@ -6,7 +6,7 @@ import { nextCookies } from 'better-auth/next-js';
 import type { PrismaClient } from '@/generated/prisma/client';
 import { serverEnv } from '@/config/env';
 import { createRateLimitStore, type RateLimitRule, type RateLimitStore } from '@/infrastructure/cache/rate-limit-store';
-import { redisClient, redisWindowCounter } from '@/infrastructure/cache/redis';
+import { createRedisCounter, type RedisCounter } from '@/infrastructure/cache/redis';
 import { db } from '@/infrastructure/database/client';
 import { passwordResetEmail, verificationEmail } from '@/infrastructure/email/auth-emails';
 import { mailer, type EmailMessage, type Mailer } from '@/infrastructure/email/mailer';
@@ -144,6 +144,7 @@ export function createAuth(deps: AuthDependencies) {
 export type Auth = ReturnType<typeof createAuth>;
 
 let instance: Auth | undefined;
+let redisCounter: RedisCounter | undefined;
 
 /** Process-wide Better Auth instance, created on first use (no env access at build time). */
 export function auth(): Auth {
@@ -158,7 +159,7 @@ export function auth(): Auth {
       production: env.NODE_ENV === 'production',
       rateLimit: createRateLimitStore({
         keyPrefix: `akt:${env.NODE_ENV}:auth:rl:`,
-        primary: env.REDIS_URL ? redisWindowCounter(redisClient(env.REDIS_URL)) : undefined,
+        primary: (redisCounter = env.REDIS_URL ? createRedisCounter(env.REDIS_URL) : undefined)?.counter,
         onPrimaryError: (error) => {
           if (Date.now() - lastFallbackLog < 30_000) return; // throttled while Redis is down
           lastFallbackLog = Date.now();
@@ -170,7 +171,10 @@ export function auth(): Auth {
   return instance;
 }
 
-/** Test helper: drop the cached instance (e.g. after changing env stubs). */
-export function resetAuthForTests(): void {
+/** Test helper: drop the cached instance and close its Redis connection. */
+export async function resetAuthForTests(): Promise<void> {
   instance = undefined;
+  const counter = redisCounter;
+  redisCounter = undefined;
+  await counter?.close();
 }
