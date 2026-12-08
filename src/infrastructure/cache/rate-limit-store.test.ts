@@ -13,6 +13,7 @@ const req = (over: Partial<CounterRequest> = {}): CounterRequest => ({
   known: null,
   publisher: 'test',
   offline: 0,
+  offlineTtlMs: 0,
   ...over,
 });
 
@@ -52,7 +53,7 @@ describe('memory counter', () => {
   it('restores a lost key from the known window with its remaining lifetime', async () => {
     const counter = createMemoryCounter(() => 0);
     const restored = await counter('k', req({ known: { windowId: 'w1', count: 3, ttlMs: 20_000 } }));
-    expect(restored).toEqual({ count: 4, ttlMs: 20_000, windowId: 'w1', published: 0 });
+    expect(restored).toEqual({ count: 4, ttlMs: 20_000, windowId: 'w1~', published: 0 });
     // the same knowledge sent again (concurrent request, retry) is not added twice
     expect((await counter('k', req({ known: { windowId: 'w1', count: 3, ttlMs: 20_000 } }))).count).toBe(5);
   });
@@ -63,6 +64,18 @@ describe('memory counter', () => {
     const merged = await counter('k', req({ known: { windowId: 'old', count: 3, ttlMs: 90_000 } }));
     expect(merged).toMatchObject({ count: 5, ttlMs: 90_000 });
     expect((await counter('k', req({ known: { windowId: 'old', count: 3, ttlMs: 90_000 } }))).count).toBe(6);
+  });
+
+  it('adds only the difference when a higher snapshot of the same lost window arrives', async () => {
+    const counter = createMemoryCounter(() => 0);
+    await counter('k', req({ known: { windowId: 'w1', count: 1, ttlMs: 20_000 } })); // 1 + 1
+    expect((await counter('k', req({ known: { windowId: 'w1', count: 3, ttlMs: 20_000 } }))).count).toBe(5);
+    expect((await counter('k', req({ known: { windowId: 'w1', count: 3, ttlMs: 20_000 } }))).count).toBe(6);
+  });
+
+  it('starts a key created from offline usage with the offline window, not a full one', async () => {
+    const counter = createMemoryCounter(() => 0);
+    expect(await counter('k', req({ offline: 3, offlineTtlMs: 30_000 }))).toMatchObject({ count: 4, ttlMs: 30_000 });
   });
 
   it('publishes offline usage per publisher exactly once', async () => {
@@ -255,6 +268,56 @@ describe('backend transitions never grant a fresh budget inside a window', () =>
     expect((await second).allowed).toBe(true);
     c.state.hold = false;
     expect((await store.consume('k', six)).allowed).toBe(false); // publishes the intervening request: 7
+  });
+
+  it('lets a lower-snapshot instance restore first without hiding a higher snapshot', async () => {
+    const shared = createMemoryCounter();
+    const c = controllable(shared);
+    const a = createRateLimitStore({ keyPrefix: '', primary: c.primary });
+    const b = createRateLimitStore({ keyPrefix: '', primary: c.primary });
+    expect((await a.consume('k', rule)).allowed).toBe(true); // A observes 1
+    expect((await b.consume('k', rule)).allowed).toBe(true); // B observes 2
+    expect((await b.consume('k', rule)).allowed).toBe(true); // B observes 3
+    c.state.counter = createMemoryCounter(); // key lost
+    expect((await a.consume('k', rule)).allowed).toBe(true); // A restores 1 → 2
+    expect((await b.consume('k', rule)).allowed).toBe(false); // B adds 2 more: 5
+    expect((await a.consume('k', rule)).allowed).toBe(false); // A follows the restored window: 6
+  });
+
+  it('keeps the offline window expiry when Redis recovers', async () => {
+    let now = 0;
+    const c = controllable(createMemoryCounter(() => now));
+    c.state.counter = null;
+    const store = createRateLimitStore({ keyPrefix: '', now: () => now, primary: c.primary });
+    for (let i = 0; i < 3; i++) await store.consume('k', rule); // exhausted offline at t=0
+    now = 30_000;
+    c.state.counter = createMemoryCounter(() => now);
+    expect((await store.consume('k', rule)).allowed).toBe(false);
+    now = 60_000; // original window boundary
+    expect((await store.consume('k', rule)).allowed).toBe(true);
+  });
+
+  it('does not credit a delayed publication to a newer offline epoch', async () => {
+    const six = { window: 60, max: 6 };
+    let now = 0;
+    const shared = createMemoryCounter(() => now);
+    const c = controllable(shared);
+    c.state.counter = null;
+    const store = createRateLimitStore({ keyPrefix: '', now: () => now, primary: c.primary });
+    for (let i = 0; i < 3; i++) await store.consume('k', six); // epoch 0: 3 offline, window ends at 60 s
+    now = 30_000;
+    await shared('k', req({ publisher: 'other' })); // another instance starts a window at 30 s: 1
+    now = 59_900;
+    c.state.counter = shared;
+    c.state.hold = true;
+    const delayed = store.consume('k', six); // publishes 3: count 5, published 3 (reply held)
+    await tick();
+    now = 60_001;
+    c.state.counter = null;
+    expect((await store.consume('k', six)).allowed).toBe(true); // epoch 1: 1 offline
+    c.held.shift()?.();
+    await delayed;
+    expect((await store.consume('k', six)).allowed).toBe(false); // shared 5 + 2 unpublished in epoch 1 = 7
   });
 
   it('ignores a late reply from an expired window', async () => {

@@ -13,7 +13,8 @@ Status: **[PROPOSED]**. Baseline: OWASP ASVS 4.x Level 2 as a guideline, OWASP T
   instances). Each shared window has an id; every request carries what the instance knows (last observed window and its usage, plus
   requests served offline) and Redis reconciles it atomically: offline usage is published exactly once per instance (idempotent under
   concurrency and retries, even if other instances advanced the count), a key lost inside a known window (restart/eviction) is restored
-  with its original expiry, and late replies from an older window are ignored. If Redis is down the instance continues from its known usage
+  with its original expiry (higher snapshots from other instances add only the difference), a key recreated from offline usage expires
+  with that offline window, and late replies from an older window are ignored. If Redis is down the instance continues from its known usage
   (fail closed per instance — usage by other instances that this instance never observed is not known locally). A Redis connection that
   stalls is destroyed on the first command timeout (500 ms) and recreated after a 5 s cooldown. Responses: 429 + `X-Retry-After`.
 

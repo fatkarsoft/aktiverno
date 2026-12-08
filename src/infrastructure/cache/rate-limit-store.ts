@@ -12,7 +12,10 @@ import { randomUUID } from 'node:crypto';
  *     added, and adds only the difference (idempotent under concurrency and retries, and independent of how
  *     far other instances advanced the count);
  *   - a key lost inside a known, unexpired window (restart/eviction) is restored to the known usage with its
- *     original expiry; a key recreated by an instance without that knowledge gets the known usage added once.
+ *     original expiry, under a successor window id (`<id>~`); the key records, per lost window, the highest
+ *     snapshot included so far, so a higher snapshot from another instance adds only the difference and
+ *     repeated snapshots add nothing;
+ *   - a key created only from offline usage expires with that offline window, not a full new one.
  * - Replies from an older window never update the knowledge of a newer one.
  * - If the shared counter fails, the local knowledge alone decides (fail closed per instance). Requests seen
  *   only by other instances during an outage are not known locally — an accepted, documented limitation.
@@ -30,6 +33,8 @@ export type CounterRequest = {
   publisher: string;
   /** Requests served offline by this instance in the current epoch (cumulative). */
   offline: number;
+  /** Time left in the current offline epoch's window (0 when `offline` is 0). */
+  offlineTtlMs: number;
 };
 export type WindowCount = { count: number; ttlMs: number; windowId: string; published: number };
 
@@ -47,7 +52,7 @@ export function createMemoryCounter(now: () => number = Date.now): WindowCounter
     count: number;
     resetAt: number;
     windowId: string;
-    merged: Set<string>;
+    restored: Map<string, number>;
     published: Map<string, number>;
   };
   const windows = new Map<string, Window>();
@@ -61,27 +66,27 @@ export function createMemoryCounter(now: () => number = Date.now): WindowCounter
     const known = request.known && request.known.ttlMs > 0 ? request.known : null;
     let w = windows.get(key);
     if (!w || w.resetAt <= at) {
-      w = known
-        ? {
-            count: known.count,
-            resetAt: at + known.ttlMs,
-            windowId: known.windowId,
-            merged: new Set(),
-            published: new Map(),
-          }
-        : {
-            count: 0,
-            resetAt: at + request.windowMs,
-            windowId: `m${at}-${++created}`,
-            merged: new Set(),
-            published: new Map(),
-          };
-      w.merged.add(w.windowId);
+      const ttl = known
+        ? known.ttlMs
+        : request.offline > 0 && request.offlineTtlMs > 0
+          ? request.offlineTtlMs
+          : request.windowMs;
+      w = {
+        count: 0,
+        resetAt: at + ttl,
+        windowId: known ? `${known.windowId}~` : `m${at}-${++created}`,
+        restored: new Map(),
+        published: new Map(),
+      };
       windows.set(key, w);
-    } else if (known && !w.merged.has(known.windowId)) {
-      w.count += known.count;
-      w.merged.add(known.windowId);
-      w.resetAt = Math.max(w.resetAt, at + known.ttlMs);
+    }
+    if (known && known.windowId !== w.windowId) {
+      const included = w.restored.get(known.windowId) ?? 0;
+      if (known.count > included) {
+        w.count += known.count - included;
+        w.restored.set(known.windowId, known.count);
+        w.resetAt = Math.max(w.resetAt, at + known.ttlMs);
+      }
     }
     const published = w.published.get(request.publisher) ?? 0;
     if (request.offline > published) {
@@ -153,27 +158,31 @@ export function createRateLimitStore(options: {
       expire(e, at);
 
       if (options.primary) {
+        const epoch = e.epoch;
         try {
           const result = await options.primary(fullKey, {
             windowMs,
             known: e.windowId
               ? { windowId: e.windowId, count: e.shared - e.sharedPublished, ttlMs: e.sharedResetAt - at }
               : null,
-            publisher: `${instance}:${e.epoch}`,
+            publisher: `${instance}:${epoch}`,
             offline: e.offline,
+            offlineTtlMs: e.offline > 0 ? e.offlineResetAt - at : 0,
           });
+          // Publication credit belongs to the submitted epoch; for a newer epoch it is plain shared usage.
+          const published = epoch === e.epoch ? result.published : 0;
           const resetAt = at + result.ttlMs; // measured from before the call: never later than the real expiry
           if (result.windowId === e.windowId) {
             if (result.count > e.shared) {
               e.shared = result.count;
-              e.sharedPublished = result.published;
+              e.sharedPublished = published;
             }
             e.sharedResetAt = Math.max(e.sharedResetAt, resetAt);
-          } else if (resetAt > e.sharedResetAt) {
-            // a newer window; replies from an older one are ignored here
+          } else if (resetAt > e.sharedResetAt || result.windowId.startsWith(`${e.windowId}~`)) {
+            // a newer window, or the restored successor of ours; replies from an older window are ignored
             e.windowId = result.windowId;
             e.shared = result.count;
-            e.sharedPublished = result.published;
+            e.sharedPublished = published;
             e.sharedResetAt = resetAt;
           }
           return decide(result.count, result.ttlMs, rule);

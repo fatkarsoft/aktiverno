@@ -19,7 +19,13 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function warmUp(counter: ReturnType<typeof createRedisCounter>) {
   for (let i = 0; i < 50; i++) {
     try {
-      await counter.counter('akt:test:warmup', { windowMs: 5_000, known: null, publisher: 'warmup', offline: 0 });
+      await counter.counter('akt:test:warmup', {
+        windowMs: 5_000,
+        known: null,
+        publisher: 'warmup',
+        offline: 0,
+        offlineTtlMs: 0,
+      });
       return;
     } catch {
       await sleep(50);
@@ -66,6 +72,24 @@ describe('redis window counter', () => {
       expect((await store.consume(key, rule)).allowed).toBe(true);
     }));
 
+  it('keeps the offline window expiry when Redis recovers', () =>
+    withRedis(async (redis) => {
+      let up = false;
+      const primary: WindowCounter = async (key, request) => {
+        if (!up) throw new Error('redis down');
+        return redis.counter(key, request);
+      };
+      const store = createRateLimitStore({ keyPrefix: `akt:test:offline:${Math.random()}:`, primary });
+      const rule = { window: 1, max: 1 };
+      const started = Date.now();
+      expect((await store.consume('k', rule)).allowed).toBe(true); // offline, window ends at ~1 s
+      await sleep(500);
+      up = true;
+      expect((await store.consume('k', rule)).allowed).toBe(false); // published into a key ending with the offline window
+      await sleep(Math.max(0, 1100 - (Date.now() - started)));
+      expect((await store.consume('k', rule)).allowed).toBe(true);
+    }));
+
   it('restores known usage after the key is lost and publishes offline usage exactly once', () =>
     withRedis(async (redis, raw) => {
       let up = true;
@@ -90,6 +114,22 @@ describe('redis window counter', () => {
       const ttl = await raw.pTTL(`${prefix}k`);
       expect(ttl).toBeGreaterThan(55_000);
       expect(ttl).toBeLessThanOrEqual(60_000); // restored usage keeps its original window
+    }));
+
+  it('reconciles a higher snapshot of a lost window from another instance', () =>
+    withRedis(async (redis, raw) => {
+      const prefix = `akt:test:snapshots:${Math.random()}:`;
+      const a = createRateLimitStore({ keyPrefix: prefix, primary: redis.counter });
+      const b = createRateLimitStore({ keyPrefix: prefix, primary: redis.counter });
+      const rule = { window: 60, max: 3 };
+      expect((await a.consume('k', rule)).allowed).toBe(true); // A observes 1
+      expect((await b.consume('k', rule)).allowed).toBe(true); // B observes 2
+      expect((await b.consume('k', rule)).allowed).toBe(true); // B observes 3
+      await raw.del(`${prefix}k`);
+      expect((await a.consume('k', rule)).allowed).toBe(true); // A restores 1 → 2
+      expect((await b.consume('k', rule)).allowed).toBe(false); // B adds its higher snapshot: 2 + 2 + 1 = 5
+      expect((await a.consume('k', rule)).allowed).toBe(false);
+      expect(Number(await raw.hGet(`${prefix}k`, 'c'))).toBe(6); // repeated snapshots are not added again
     }));
 
   it('bounds outstanding work when Redis stalls on an open connection, then recovers', async () => {
@@ -186,10 +226,13 @@ describe('auth rate limits (Redis)', () => {
 
   it('stores counters in Redis without email addresses in keys', async () => {
     const client = createClient({ url: inject('redisUrl') });
-    await client.connect();
     const keys: string[] = [];
-    for await (const batch of client.scanIterator({ MATCH: 'akt:test:auth:rl:*', COUNT: 500 })) keys.push(...batch);
-    await client.quit();
+    try {
+      await client.connect();
+      for await (const batch of client.scanIterator({ MATCH: 'akt:test:auth:rl:*', COUNT: 500 })) keys.push(...batch);
+    } finally {
+      client.destroy();
+    }
     expect(keys.some((key) => key.includes(':email:'))).toBe(true);
     expect(keys.some((key) => key.includes('@'))).toBe(false);
   });

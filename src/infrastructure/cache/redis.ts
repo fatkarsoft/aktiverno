@@ -39,47 +39,50 @@ class RedisTimeoutError extends Error {
 
 /**
  * Atomic consume — same algorithm as `createMemoryCounter` (see rate-limit-store.ts). The key is a hash:
- * `c` count, `w` window id, `m:<id>` windows whose usage is included, `p:<publisher>` offline usage published.
- * Millisecond expiry (PTTL/PEXPIRE) keeps a nearly expired window exact.
- * KEYS[1] = key; ARGV = windowMs, knownWindowId ('' = none), knownCount, knownTtlMs, publisher, offline.
+ * `c` count, `w` window id, `r:<id>` highest snapshot of lost window <id> included, `p:<publisher>` offline
+ * usage published. Millisecond expiry (PTTL/PEXPIRE) keeps a nearly expired window exact.
+ * KEYS[1] = key; ARGV = windowMs, knownWindowId ('' = none), knownCount, knownTtlMs, publisher, offline, offlineTtlMs.
  */
 const CONSUME_SCRIPT = `
 local key = KEYS[1]
 local knownId = ARGV[2]
 local knownCount = tonumber(ARGV[3])
 local knownTtl = tonumber(ARGV[4])
+local offline = tonumber(ARGV[6])
+local offlineTtl = tonumber(ARGV[7])
 if knownTtl <= 0 then knownId = '' end
 local ttl = redis.call('PTTL', key)
 local id
 if ttl <= 0 then
   redis.call('DEL', key)
   if knownId ~= '' then
-    id = knownId
+    id = knownId .. '~'
     ttl = knownTtl
-    redis.call('HSET', key, 'c', knownCount, 'w', id)
   else
     local now = redis.call('TIME')
     id = now[1] .. string.format('%06d', tonumber(now[2]))
-    ttl = tonumber(ARGV[1])
-    redis.call('HSET', key, 'c', 0, 'w', id)
+    if offline > 0 and offlineTtl > 0 then ttl = offlineTtl else ttl = tonumber(ARGV[1]) end
   end
-  redis.call('HSET', key, 'm:' .. id, 1)
+  redis.call('HSET', key, 'c', 0, 'w', id)
 else
   id = redis.call('HGET', key, 'w')
-  if knownId ~= '' and redis.call('HEXISTS', key, 'm:' .. knownId) == 0 then
-    redis.call('HINCRBY', key, 'c', knownCount)
-    redis.call('HSET', key, 'm:' .. knownId, 1)
+end
+if knownId ~= '' and knownId ~= id then
+  local field = 'r:' .. knownId
+  local included = tonumber(redis.call('HGET', key, field) or '0')
+  if knownCount > included then
+    redis.call('HINCRBY', key, 'c', knownCount - included)
+    redis.call('HSET', key, field, knownCount)
     if knownTtl > ttl then ttl = knownTtl end
   end
 end
-local field = 'p:' .. ARGV[5]
-local offline = tonumber(ARGV[6])
-local published = tonumber(redis.call('HGET', key, field) or '0')
+local pfield = 'p:' .. ARGV[5]
+local published = tonumber(redis.call('HGET', key, pfield) or '0')
 local delta = 0
 if offline > published then
   delta = offline - published
   published = offline
-  redis.call('HSET', key, field, offline)
+  redis.call('HSET', key, pfield, offline)
 end
 local count = redis.call('HINCRBY', key, 'c', delta + 1)
 redis.call('PEXPIRE', key, ttl)
@@ -143,6 +146,7 @@ export function createRedisCounter(url: string, options: RedisCounterOptions = {
             String(Math.max(0, Math.floor(request.known?.ttlMs ?? 0))),
             request.publisher,
             String(request.offline),
+            String(Math.max(0, Math.floor(request.offlineTtlMs))),
           ],
         }),
         commandTimeoutMs,
