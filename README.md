@@ -8,7 +8,7 @@ rafting and any configurable activity) with authorized sales partners such as tr
 
 ## Status
 
-**Sprint 1 — Engineering foundation.** Next.js app skeleton, shared kernel, health endpoints, tests and CI. No business features yet.
+**Sprint 1 done — engineering foundation.** Next.js app skeleton, shared kernel, health endpoints, tests and CI. No business features yet; Sprint 2 (identity) is next.
 See [`docs/development/PROJECT_STATE.md`](docs/development/PROJECT_STATE.md).
 
 ## Documentation

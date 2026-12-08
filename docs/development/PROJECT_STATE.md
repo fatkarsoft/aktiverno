@@ -6,15 +6,15 @@ _Last updated: 2026-12-08 (Sprint 1) by Claude Code (Opus 5.5)_
 |---|---|
 | Current phase | Sprint 1 — Engineering foundation |
 | Current sprint | S1 |
-| Current task | SPR-001-T001…T010 IN_REVIEW (branch `feature/SPR-001-foundation`, not pushed yet) |
-| Branch | `feature/SPR-001-foundation` (local, cloud sandbox) on top of `main` `4f0d279` |
+| Current task | Sprint 1 closed; owner verifies Docker setup (T003, T008). Next: Sprint 2 (identity) after approval |
+| Branch | `main` at `101d247` (PR #2 merged) |
 
 ## Implemented features
 Engineering foundation only (no business features): Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
 
 ## Incomplete / next
-- Sprint 1 PR: push + review + merge (owner approval needed for each push).
-- Owner-side checks on Windows: Docker Compose services, `pnpm install`, `pnpm dev`, Docker image build.
+- Owner-side checks on Windows: `docker compose up -d`, `pnpm install`, `pnpm dev`, `docker build .` (closes SPR-001-T003, T008).
+- Sprint 2 (identity) not started — requires approval.
 - Owner approval of ADR-0001…0010 (still `Proposed`); answers to business questions Q-01…Q-18 (`docs/BUSINESS_RULES.md` §9).
 
 ## Current architecture (proposed)
@@ -37,10 +37,10 @@ TD-014 (hosting/KVKK), TD-020 (proxy), TD-030 (Redis vs Valkey), TD-031 (Inkspec
 All ADRs (0001–0010) are `Proposed`.
 
 ## Last verified build status
-2026-12-08, agent sandbox (Node 22.23, PostgreSQL 16): `pnpm typecheck` ✓, `pnpm lint` ✓, `pnpm build` ✓. Docker image and CI not run yet.
+2026-12-08: CI on PR #2 final commit `fd9cb69` ✓ (Node 24, PostgreSQL 17: typecheck, lint, format, depcruise, unit, migrate deploy, integration, build). Docker image not built yet.
 
 ## Last verified test status
-2026-12-08: `pnpm test` 12 files / 45 tests ✓; `pnpm test:integration` 2 files / 5 tests ✓ (PostgreSQL 16).
+2026-12-08: unit 13 files / 61 tests ✓, integration 3 files / 9 tests ✓ (sandbox PostgreSQL 16 and CI PostgreSQL 17).
 
 ## Next recommended action
-Owner approves pushing `feature/SPR-001-foundation` and opening the PR; owner verifies `docker compose up -d`, `pnpm install`, `pnpm dev` on Windows. After merge: Sprint 2 (identity). Business questions Q-01…Q-18 still open (needed from Sprint 4).
+Owner runs the local setup from README on Windows and reports the result; then approves Sprint 2 (start with SPR-002-T001 Better Auth spike). Business questions Q-01…Q-18 needed before Sprint 4.
