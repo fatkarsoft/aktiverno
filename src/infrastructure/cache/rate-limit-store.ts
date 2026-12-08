@@ -45,9 +45,6 @@ export function createMemoryCounter(now: () => number = Date.now): WindowCounter
 
 export type RateLimitStore = { consume(key: string, rule: RateLimitRule): Promise<RateLimitDecision> };
 
-/** Tolerance when comparing window starts derived from second-resolution TTLs. */
-const WINDOW_START_TOLERANCE_MS = 2000;
-
 export function createRateLimitStore(options: {
   keyPrefix: string;
   primary?: WindowCounter;
@@ -60,9 +57,17 @@ export function createRateLimitStore(options: {
    * - shared: highest shared (Redis) count observed in the current shared window, expiring when Redis says it does;
    * - offline: requests served while Redis was unreachable, in their own local window.
    */
-  type Entry = { shared: number; sharedResetAt: number; offline: number; offlineResetAt: number };
+  type Entry = {
+    shared: number;
+    sharedResetAt: number;
+    /** Requests issued up to this sequence number were sent before `shared` was observed. */
+    sharedObservedThrough: number;
+    offline: number;
+    offlineResetAt: number;
+  };
   const entries = new Map<string, Entry>();
   let operations = 0;
+  let sequence = 0;
 
   const expire = (entry: Entry, at: number) => {
     if (entry.sharedResetAt <= at) entry.shared = 0;
@@ -78,12 +83,13 @@ export function createRateLimitStore(options: {
     async consume(key, rule) {
       const fullKey = `${options.keyPrefix}${key}`;
       const at = now();
+      const seq = ++sequence;
       if (++operations % 1000 === 0) {
         for (const [k, e] of entries) if (e.sharedResetAt <= at && e.offlineResetAt <= at) entries.delete(k);
       }
       let entry = entries.get(fullKey);
       if (!entry) {
-        entry = { shared: 0, sharedResetAt: 0, offline: 0, offlineResetAt: 0 };
+        entry = { shared: 0, sharedResetAt: 0, sharedObservedThrough: 0, offline: 0, offlineResetAt: 0 };
         entries.set(fullKey, entry);
       }
       expire(entry, at);
@@ -92,21 +98,22 @@ export function createRateLimitStore(options: {
         try {
           const result = await options.primary(fullKey, rule.window);
           const resetAt = at + result.ttlSeconds * 1000;
-          // Redis started a newer window while the observed one is still running → Redis lost its counter
-          // (restart/eviction): keep the known usage until the observed window really ends.
-          const redisWindowStart = resetAt - rule.window * 1000;
-          const knownWindowStart = entry.sharedResetAt - rule.window * 1000;
+          // Within one Redis window the counter only grows. A request sent after a higher count was observed
+          // that receives a lower count means Redis lost the key (restart/eviction/failover): keep the known
+          // usage until the observed window ends. Requests sent before that observation may legitimately
+          // return lower counts (concurrent replies arrive out of order), so they trust Redis.
           const lostCounter =
             entry.shared > 0 &&
-            result.count < entry.shared &&
-            redisWindowStart > knownWindowStart + WINDOW_START_TOLERANCE_MS;
+            entry.sharedResetAt > at &&
+            seq > entry.sharedObservedThrough &&
+            result.count < entry.shared;
           if (lostCounter) {
             entry.shared += 1; // this request adds to the known usage
           } else {
-            // Same window (concurrent replies may arrive out of order) or a genuinely new one: Redis is exact.
             entry.shared = entry.sharedResetAt > at ? Math.max(entry.shared, result.count) : result.count;
             entry.sharedResetAt = resetAt;
           }
+          entry.sharedObservedThrough = sequence;
           const count = (lostCounter ? entry.shared : result.count) + entry.offline;
           return decide(count, retryAfter(entry, at), rule);
         } catch (error) {

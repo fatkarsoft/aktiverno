@@ -166,6 +166,24 @@ describe('backend transitions never grant a fresh budget inside a window', () =>
     expect((await store.consume('k', rule)).allowed).toBe(true);
   });
 
+  it('keeps an exhausted budget when Redis loses the key one second later', async () => {
+    let now = 0;
+    let lost = false;
+    const original = createMemoryCounter(() => now);
+    const empty = createMemoryCounter(() => now);
+    const store = createRateLimitStore({
+      keyPrefix: '',
+      now: () => now,
+      primary: (key, window) => (lost ? empty : original)(key, window),
+    });
+    for (let i = 0; i < 3; i++) expect((await store.consume('k', rule)).allowed).toBe(true);
+    now = 1_000;
+    lost = true;
+    for (let i = 0; i < 5; i++) expect((await store.consume('k', rule)).allowed).toBe(false);
+    now = 61_000; // original window and the recovered Redis window (started at 1 s) are over
+    expect((await store.consume('k', rule)).allowed).toBe(true);
+  });
+
   it('expires observed shared usage at the real shared window boundary', async () => {
     let now = 0;
     let up = true;
