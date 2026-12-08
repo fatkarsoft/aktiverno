@@ -37,6 +37,31 @@ class RedisTimeoutError extends Error {
   }
 }
 
+/**
+ * Atomic consume (see WindowCounter): millisecond expiry (PTTL/PX) so a nearly expired window keeps exactly
+ * its remaining lifetime; a missing or non-expiring key starts a full window (or the floor's window when
+ * restoring known usage); a count below the floor is raised
+ * to it and its expiry extended to at least the floor's.
+ * KEYS[1] = key; ARGV = windowMs, floorCount, floorTtlMs.
+ */
+const CONSUME_SCRIPT = `
+local count = tonumber(redis.call('GET', KEYS[1]) or '0')
+local ttl = redis.call('PTTL', KEYS[1])
+local floor = tonumber(ARGV[2])
+local floorTtl = tonumber(ARGV[3])
+if ttl <= 0 then
+  count = 0
+  if floor > 0 and floorTtl > 0 then ttl = floorTtl else ttl = tonumber(ARGV[1]) end
+end
+if count < floor then
+  count = floor
+  if floorTtl > ttl then ttl = floorTtl end
+end
+count = count + 1
+redis.call('SET', KEYS[1], count, 'PX', ttl)
+return { count, ttl }
+`;
+
 export function createRedisCounter(url: string, options: RedisCounterOptions = {}): RedisCounter {
   const commandTimeoutMs = options.commandTimeoutMs ?? 500;
   const reconnectCooldownMs = options.reconnectCooldownMs ?? 5000;
@@ -80,15 +105,19 @@ export function createRedisCounter(url: string, options: RedisCounterOptions = {
     return client;
   };
 
-  const counter: WindowCounter = async (key, windowSeconds) => {
+  const counter: WindowCounter = async (key, windowMs, floor) => {
     const redis = connection();
     if (!redis?.isReady) throw new Error('redis not ready');
     try {
-      const [count, , ttl] = await withTimeout(
-        redis.multi().incr(key).expire(key, windowSeconds, 'NX').ttl(key).exec(),
+      const reply = await withTimeout(
+        redis.eval(CONSUME_SCRIPT, {
+          keys: [key],
+          arguments: [String(windowMs), String(floor.count), String(Math.max(0, Math.ceil(floor.ttlMs)))],
+        }),
         commandTimeoutMs,
       );
-      return { count: Number(count), ttlSeconds: Number(ttl) > 0 ? Number(ttl) : windowSeconds };
+      const [count, ttlMs] = reply as [number, number];
+      return { count: Number(count), ttlMs: Number(ttlMs) };
     } catch (error) {
       if (error instanceof RedisTimeoutError && client === redis) drop(); // releases pending commands
       throw error;

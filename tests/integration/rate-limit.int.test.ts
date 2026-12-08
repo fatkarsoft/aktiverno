@@ -1,7 +1,7 @@
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { createClient } from 'redis';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { createRateLimitStore } from '@/infrastructure/cache/rate-limit-store';
+import { createRateLimitStore, type WindowCounter } from '@/infrastructure/cache/rate-limit-store';
 import { createRedisCounter } from '@/infrastructure/cache/redis';
 import { db } from '@/infrastructure/database/client';
 import { authRequest, randomIp, restoreAuth, uniqueEmail, useTestAuth } from './auth-helpers';
@@ -19,7 +19,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function warmUp(counter: ReturnType<typeof createRedisCounter>) {
   for (let i = 0; i < 50; i++) {
     try {
-      await counter.counter('akt:test:warmup', 5);
+      await counter.counter('akt:test:warmup', 5_000, { count: 0, ttlMs: 0 });
       return;
     } catch {
       await sleep(50);
@@ -37,6 +37,50 @@ describe('redis window counter', () => {
     const decisions = await Promise.all(Array.from({ length: 50 }, () => store.consume(key, { window: 60, max: 10 })));
     expect(decisions.filter((d) => d.allowed)).toHaveLength(10);
     expect(decisions.filter((d) => !d.allowed).every((d) => (d.retryAfter ?? 0) > 0)).toBe(true);
+    await redis.close();
+  });
+
+  it('keeps a nearly expired window exact (millisecond expiry) and starts a fresh one after it', async () => {
+    const redis = createRedisCounter(inject('redisUrl'));
+    await warmUp(redis);
+    const store = createRateLimitStore({ keyPrefix: 'akt:test:expiry:', primary: redis.counter });
+    const key = `exp-${Math.random()}`;
+    const rule = { window: 1, max: 1 };
+    expect((await store.consume(key, rule)).allowed).toBe(true);
+    await sleep(500); // < 1 s left: TTL would round to 0
+    expect((await store.consume(key, rule)).allowed).toBe(false);
+    await sleep(600); // Redis window over
+    expect((await store.consume(key, rule)).allowed).toBe(true);
+    await redis.close();
+  });
+
+  it('restores known usage after the key is lost and publishes offline usage to other instances', async () => {
+    const redis = createRedisCounter(inject('redisUrl'));
+    await warmUp(redis);
+    const raw = createClient({ url: inject('redisUrl') });
+    await raw.connect();
+    let up = true;
+    const primary: WindowCounter = async (k, w, f) => {
+      if (!up) throw new Error('redis down');
+      return redis.counter(k, w, f);
+    };
+    const prefix = `akt:test:restore:${Math.random()}:`;
+    const a = createRateLimitStore({ keyPrefix: prefix, primary });
+    const b = createRateLimitStore({ keyPrefix: prefix, primary });
+    const rule = { window: 60, max: 3 };
+    for (let i = 0; i < 2; i++) expect((await a.consume('k', rule)).allowed).toBe(true);
+    up = false;
+    expect((await a.consume('k', rule)).allowed).toBe(true); // served offline: 3 of 3
+    await raw.del(`${prefix}k`); // Redis loses the key (restart/eviction)
+    up = true;
+    const burst = await Promise.all(Array.from({ length: 3 }, () => a.consume('k', rule)));
+    expect(burst.every((d) => !d.allowed)).toBe(true);
+    expect((await b.consume('k', rule)).allowed).toBe(false); // B sees A's restored usage
+    expect(Number(await raw.get(`${prefix}k`))).toBe(7); // 3 known + 3 burst + 1 from B, no double counting
+    const ttl = await raw.pTTL(`${prefix}k`);
+    expect(ttl).toBeGreaterThan(55_000);
+    expect(ttl).toBeLessThanOrEqual(60_000); // restored usage keeps its original window
+    await raw.quit();
     await redis.close();
   });
 
