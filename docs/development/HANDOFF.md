@@ -42,7 +42,7 @@ ADR-0001…0010 still `Proposed`; Q-01…Q-18; TD-009 (production email provider
 ## PR B (rate limiting) — summary
 - `src/infrastructure/cache/rate-limit-store.ts` (fixed-window store; Redis count decides when available, plus requests served offline;
   fallback continues from the last observed shared count),
-  `redis.ts` (`createRedisCounter`: atomic MULTI counter, 500 ms command deadline, stalled connection destroyed, 5 s reconnect cooldown);
+  `redis.ts` (`createRedisCounter`: atomic Lua counter with a known-usage floor and millisecond expiry, 500 ms command deadline, stalled connection destroyed, 5 s reconnect cooldown);
   Better Auth `rateLimit.customStorage` (per IP) + `hooks.before` (per hashed email).
 - Review fixes: backend transitions keep the budget (unit tests: both directions, usage observed from other instances, partial budgets);
   stalled-Redis proxy test (bounded work, recovery, bounded shutdown).
