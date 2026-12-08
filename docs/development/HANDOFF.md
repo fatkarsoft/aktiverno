@@ -37,7 +37,11 @@ SPR-008 → IN_REVIEW: booking lifecycle. Owner decisions 2026-12-09: agency cha
   Onayla/Reddet for changes, Geri çek, Tamamlandı/Gelmedi, Geçmiş; list badge "Değişiklik talebi", filters incl. Tamamlandı,
   "Onay bekleyen" from today over the whole horizon.
 - PR #21 P2 (pending view anchored to today) done here.
-- Commands: `pnpm check` ✓ (151 unit); `pnpm test:integration` ✓ (103, 15 files; new `booking-lifecycle.int.test.ts` 7 tests);
+- PR #22 review P2s fixed in the follow-up PR: cancel/reject/withdraw/outcome lock both sessions (booking's and change's) in id
+  order; guest-only edits save without a new quote; a manual total is sent only when edited (recalculated after slot changes);
+  approval refused after the booking started and change holds end at the booking start; no-show releases places; people count of
+  resource bookings editable (participant bookings → 422 `PARTICIPANTS_FROM_LINES`).
+- Commands: `pnpm check` ✓ (151 unit); `pnpm test:integration` ✓ (104, 15 files; `booking-lifecycle.int.test.ts` 8 tests);
   browser run: agency books 2 adults → provider confirms → agency edits to 3 → change request (held, deadline shown) → provider
   list "Onay bekleyen" with badge → approve → 3 adults 13.500 TL, history of 4 entries.
 
