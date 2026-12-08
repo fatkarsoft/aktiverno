@@ -82,10 +82,13 @@ CI ✓, both Inkspect checks ✓ (success) with 5 new P2 comments; Codex no new 
 - Logger redacts top-level `accessToken`, `refreshToken`, `apiKey` (tests for six keys at two levels).
 - UUIDv7 tests use an explicit clock and reset generator state (no real-date or order dependence).
 
+## Working Agreement (owner, 2026-12-08)
+- The owner does not run local setup steps; the agent does the development, creates local config and opens PRs (push + PR approved in general).
+- The agent created `C:\Github Projects\aktiverno\.env` from `.env.example` with a random local PostgreSQL password (git-ignored; value not recorded anywhere).
+- Docker verification (T003/T008) runs in CI job `docker` instead of on the owner's PC.
+
 ## Next Action
-1. Owner, on Windows: `corepack enable`; `Copy-Item .env.example .env`; set `POSTGRES_PASSWORD` and the two URLs; `docker compose up -d`;
-   `pnpm install`; `pnpm db:generate`; `pnpm db:migrate`; `pnpm dev` → open `/api/health/ready`; optionally `pnpm test:integration` and `docker build .`.
-2. Agent: mark T003/T008 DONE when confirmed.
+1. Closing PR (`docs/SPR-001-close`): CI `verify` + `docker` green → mark T003/T008 DONE → merge.
 3. Sprint 2 after approval: SPR-002-T001 Better Auth spike (validate ADR-0008), then T002–T008.
 
 ---
