@@ -97,3 +97,11 @@ export async function issueSetPasswordLink(
   url.searchParams.set('token', token);
   return { url: url.toString(), expiresAt: expiresAt.toISOString() };
 }
+
+/** Display names of users by id (audit trails, history views). Unknown ids are omitted. */
+export async function userNames(ids: readonly string[]): Promise<Map<string, string>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const rows = await db().user.findMany({ where: { id: { in: unique } }, select: { id: true, name: true } });
+  return new Map(rows.map((r) => [r.id, r.name]));
+}

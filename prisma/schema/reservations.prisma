@@ -113,18 +113,18 @@ enum SessionStatus {
 /// A recurring session plan of a SESSION-mode activity (FR-SCH-01): weekdays × start times within a validity period, wall
 /// times in Europe/Istanbul. An activity may have several (e.g. summer and winter times). No FK to `activity` (cross-module).
 model Schedule {
-  id             String    @id @db.Uuid
-  organizationId String    @map("organization_id")
-  activityId     String    @map("activity_id") @db.Uuid
+  id             String            @id @db.Uuid
+  organizationId String            @map("organization_id")
+  activityId     String            @map("activity_id") @db.Uuid
   name           String?
-  validFrom      DateTime  @map("valid_from") @db.Date
-  validTo        DateTime? @map("valid_to") @db.Date
+  validFrom      DateTime          @map("valid_from") @db.Date
+  validTo        DateTime?         @map("valid_to") @db.Date
   /// ISO weekdays 1 (Monday) … 7 (Sunday).
-  weekdays       Int[]     @db.SmallInt
+  weekdays       Int[]             @db.SmallInt
   /// Start times `HH:mm`, sorted.
-  startTimes     String[]  @map("start_times")
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  startTimes     String[]          @map("start_times")
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
   sessions       ActivitySession[]
 
   @@index([organizationId, activityId])
@@ -134,22 +134,23 @@ model Schedule {
 /// A bookable time slot (FR-SCH-02/03): generated from a schedule for a rolling horizon or added manually. Named
 /// `activity_session` because `session` is Better Auth's sign-in session table.
 model ActivitySession {
-  id             String        @id @db.Uuid
-  organizationId String        @map("organization_id")
-  activityId     String        @map("activity_id") @db.Uuid
-  scheduleId     String?       @map("schedule_id") @db.Uuid
-  schedule       Schedule?     @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
-  startsAt       DateTime      @map("starts_at") @db.Timestamptz(3)
-  endsAt         DateTime      @map("ends_at") @db.Timestamptz(3)
+  id             String          @id @db.Uuid
+  organizationId String          @map("organization_id")
+  activityId     String          @map("activity_id") @db.Uuid
+  scheduleId     String?         @map("schedule_id") @db.Uuid
+  schedule       Schedule?       @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  startsAt       DateTime        @map("starts_at") @db.Timestamptz(3)
+  endsAt         DateTime        @map("ends_at") @db.Timestamptz(3)
   /// Session-specific participant cap; null = the activity's session capacity (BR-CAP-03).
-  capacityCap    Int?          @map("capacity_cap")
+  capacityCap    Int?            @map("capacity_cap")
   /// Seats held by active bookings (maintained under lock from S6).
-  bookedSeats    Int           @default(0) @map("booked_seats")
-  status         SessionStatus @default(OPEN)
-  version        Int           @default(0)
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  bookedSeats    Int             @default(0) @map("booked_seats")
+  status         SessionStatus   @default(OPEN)
+  version        Int             @default(0)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
   bookings       Booking[]
+  bookingChanges BookingChange[]
 
   @@unique([activityId, startsAt])
   @@index([organizationId, startsAt])
@@ -215,6 +216,7 @@ model Booking {
   updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
   lines                BookingLine[]
   allocations          ResourceAllocation[]
+  changes              BookingChange[]
 
   @@unique([organizationId, idempotencyKey])
   @@index([organizationId, startsAt])
@@ -242,18 +244,64 @@ model BookingLine {
 
 /// Resources held by a booking over its occupied range (BR-CAP-01, ADR-0004). Released when the booking is cancelled.
 model ResourceAllocation {
-  id             String       @id @db.Uuid
-  organizationId String       @map("organization_id")
-  bookingId      String       @map("booking_id") @db.Uuid
-  booking        Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  poolId         String       @map("pool_id") @db.Uuid
-  pool           ResourcePool @relation(fields: [poolId], references: [id], onDelete: Restrict)
+  id             String         @id @db.Uuid
+  organizationId String         @map("organization_id")
+  bookingId      String         @map("booking_id") @db.Uuid
+  booking        Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  poolId         String         @map("pool_id") @db.Uuid
+  pool           ResourcePool   @relation(fields: [poolId], references: [id], onDelete: Restrict)
   quantity       Int
-  startsAt       DateTime     @map("starts_at") @db.Timestamptz(3)
-  endsAt         DateTime     @map("ends_at") @db.Timestamptz(3)
-  releasedAt     DateTime?    @map("released_at") @db.Timestamptz(3)
+  startsAt       DateTime       @map("starts_at") @db.Timestamptz(3)
+  endsAt         DateTime       @map("ends_at") @db.Timestamptz(3)
+  releasedAt     DateTime?      @map("released_at") @db.Timestamptz(3)
+  /// Set while the allocation holds capacity for a pending change request (S8); null = the booking's own allocation.
+  changeId       String?        @map("change_id") @db.Uuid
+  change         BookingChange? @relation(fields: [changeId], references: [id], onDelete: Cascade)
 
   @@index([poolId, startsAt, endsAt])
   @@index([bookingId])
   @@map("resource_allocation")
+}
+
+enum BookingChangeStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+  WITHDRAWN
+
+  @@map("booking_change_status")
+}
+
+/// An agency's request to change a confirmed booking (S8, owner decision 2026-12-09): the new time/amounts are held
+/// next to the current booking until the provider approves (booking moves) or rejects / the hold lapses (booking stays).
+model BookingChange {
+  id                   String               @id @db.Uuid
+  bookingId            String               @map("booking_id") @db.Uuid
+  booking              Booking              @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  organizationId       String               @map("organization_id")
+  agencyOrganizationId String               @map("agency_organization_id")
+  status               BookingChangeStatus
+  sessionId            String?              @map("session_id") @db.Uuid
+  session              ActivitySession?     @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  startsAt             DateTime             @map("starts_at") @db.Timestamptz(3)
+  endsAt               DateTime             @map("ends_at") @db.Timestamptz(3)
+  seats                Int                  @default(0)
+  units                Int                  @default(0)
+  participants         Int                  @default(0)
+  /// Seats added to the session while pending (only the increase when the session stays the same).
+  heldSeats            Int                  @default(0) @map("held_seats")
+  /// Requested lines with the new day's unit prices: [{categoryCode, categoryName, quantity, capacityWeight, unitPriceMinor}].
+  lines                Json
+  listTotalMinor       Int                  @map("list_total_minor")
+  holdExpiresAt        DateTime             @map("hold_expires_at") @db.Timestamptz(3)
+  decisionReason       String?              @map("decision_reason")
+  decidedAt            DateTime?            @map("decided_at") @db.Timestamptz(3)
+  createdByUserId      String               @map("created_by_user_id")
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  allocations          ResourceAllocation[]
+
+  @@index([bookingId])
+  @@index([organizationId, status])
+  @@map("booking_change")
 }

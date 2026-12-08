@@ -688,12 +688,20 @@
         "amount": "Tutarı 1250 veya 1.250,50 biçiminde girin.",
         "validation": "Lütfen alanları kontrol edin (ad, telefon).",
         "forbidden": "Bu işlem için yetkiniz yok.",
-        "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+        "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
+        "CHANGE_PENDING": "Bu randevu için onay bekleyen bir değişiklik talebi var. Önce o sonuçlanmalı.",
+        "MODIFICATION_CUTOFF_PASSED": "Değişiklik süresi geçti. Değişiklik için organizasyonla iletişime geçin.",
+        "VERSION_MISMATCH": "Randevu bu arada değişti. Sayfayı yenileyip tekrar deneyin.",
+        "HOLD_EXPIRED": "Onay süresi doldu; talep düştü.",
+        "BOOKING_STARTED": "Randevu başladı; artık değiştirilemez."
       },
       "agencyReference": "Acente referans no (isteğe bağlı)",
       "submitRequest": "Randevu talebi gönder",
       "requestHint": "Talep organizasyonun onayına gider. Yer 24 saat (ya da satış kapanana kadar) sizin için ayrılır.",
-      "activityLabel": "Aktivite"
+      "activityLabel": "Aktivite",
+      "changeHint": "Bu değişiklik organizasyonun onayına gider. Onaylanana kadar mevcut randevu geçerlidir; yeni yer 24 saat (ya da satış kapanana kadar) sizin için ayrılır.",
+      "submitChangeRequest": "Değişiklik talebi gönder",
+      "save": "Değişiklikleri kaydet"
     },
     "detail": {
       "when": "Tarih ve saat",
@@ -728,7 +736,40 @@
         "HOLD_EXPIRED": "Onay süresi doldu; talep düşürüldü.",
         "CANCELLATION_CUTOFF_PASSED": "İptal süresi geçti. İptal için organizasyonla iletişime geçin.",
         "NOT_PENDING": "Bu randevu artık onay beklemiyor. Sayfayı yenileyin.",
-        "BOOKING_ENDED": "Randevu zaten sona ermiş."
+        "BOOKING_ENDED": "Randevu zaten sona ermiş.",
+        "NO_PENDING_CHANGE": "Karar bekleyen bir değişiklik talebi yok. Sayfayı yenileyin.",
+        "NOT_STARTED": "Randevu henüz başlamadı.",
+        "NOT_CONFIRMED": "Yalnızca onaylı randevular işaretlenebilir."
+      },
+      "edit": "Düzenle",
+      "complete": "Tamamlandı olarak işaretle",
+      "noShow": "Gelmedi olarak işaretle",
+      "changeTitle": "Değişiklik talebi",
+      "changeAgency": "Değişiklik talebiniz organizasyonun onayını bekliyor ({until} saatine kadar). Onaylanana kadar mevcut randevu geçerli.",
+      "changeProvider": "Acente bu randevuyu değiştirmek istiyor. {until} saatine kadar karar verilmezse talep düşer; randevu olduğu gibi kalır.",
+      "changeNew": "İstenen: {when}",
+      "changeTotal": "Yeni tutar: {total} TL",
+      "approveChange": "Değişikliği onayla",
+      "rejectChange": "Değişikliği reddet",
+      "withdrawChange": "Talebi geri çek",
+      "history": "Geçmiş",
+      "system": "Sistem",
+      "actions": {
+        "created": "Randevu oluşturuldu",
+        "confirmed": "Onaylandı",
+        "rejected": "Reddedildi",
+        "cancelled": "İptal edildi",
+        "expired": "Süresi içinde onaylanmadığı için düştü",
+        "updated": "Bilgiler güncellendi",
+        "modified": "Saat / kişi sayısı değiştirildi",
+        "change_requested": "Değişiklik talep edildi",
+        "change_approved": "Değişiklik onaylandı",
+        "change_rejected": "Değişiklik reddedildi",
+        "change_withdrawn": "Değişiklik talebi geri çekildi",
+        "change_expired": "Değişiklik talebi süresi içinde onaylanmadığı için düştü",
+        "completed": "Tamamlandı olarak işaretlendi",
+        "no_show": "Gelmedi olarak işaretlendi",
+        "other": "İşlem"
       }
     },
     "agencySubtitle": "Acentenizin aldığı randevular, başlangıç saatine göre.",
@@ -737,11 +778,15 @@
       "all": "Tümü",
       "PENDING": "Onay bekleyen",
       "CONFIRMED": "Onaylı",
+      "COMPLETED": "Tamamlandı",
       "CANCELLED": "İptal"
     },
     "morePage": "Sonraki sayfa",
     "firstPage": "İlk sayfa",
-    "direct": "Direkt"
+    "direct": "Direkt",
+    "changeRequested": "Değişiklik talebi",
+    "editTitle": "Randevuyu düzenle",
+    "editSubtitle": "Saat veya kişi sayısı değişirse fiyat yeniden hesaplanır."
   },
   "providers": {
     "nav": "Organizasyonlar",

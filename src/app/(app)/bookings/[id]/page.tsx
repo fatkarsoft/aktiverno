@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { BookingDetail } from '@/features/bookings/booking-detail';
 import { requireWorkspace } from '@/features/organizations/workspace';
-import { getBooking } from '@/modules/reservations';
+import { getBooking, getBookingHistory } from '@/modules/reservations';
 import { isAppError } from '@/shared/errors';
 import { isUuid } from '@/shared/ids';
 import { Button } from '@/ui/components/base/buttons/button';
@@ -23,6 +23,8 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
     throw error;
   });
   if (!booking) notFound();
+  const history = await getBookingHistory(active, id);
+  const isProvider = active.organization.kind === 'PROVIDER';
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <Button color="link-gray" size="sm" href="/bookings" iconLeading={<ArrowLeft data-icon />} className="self-start">
@@ -34,7 +36,10 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
         booking={booking}
         isAgency={active.organization.kind === 'AGENCY'}
         canCancel={active.permissions.includes('booking:cancel')}
-        canConfirm={active.organization.kind === 'PROVIDER' && active.permissions.includes('booking:update')}
+        canConfirm={isProvider && active.permissions.includes('booking:update')}
+        canEdit={active.permissions.includes('booking:update')}
+        canComplete={isProvider && active.permissions.includes('booking:complete')}
+        history={history}
       />
     </div>
   );

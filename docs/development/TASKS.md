@@ -164,6 +164,18 @@ Owner decision (2026-12-09): no partnerships for now — every agency sees every
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| SPR-007-T001 | Agency browse (providers, activities on sale, availability), PENDING bookings with 24 h hold, provider confirm/reject, agency cancel with cut-off, hold expiry job, audit in both organizations, bookings pagination (P2 from S6) | IN_REVIEW | `booking.test.ts` ✓; `agency-bookings.int.test.ts` ✓ (6, incl. concurrency across agencies, isolation, expiry, suspended provider); full suite ✓ (96) |
-| SPR-007-T002 | Agency screens (Organizasyonlar, provider page, booking request, my bookings), provider pending start page + confirm/reject, status filters | IN_REVIEW | browser run ✓ |
-| SPR-007-T003 | `pnpm db:seed`: local test accounts (password = email) and sample activities | IN_REVIEW | seed run twice ✓ |
+| SPR-007-T001 | Agency browse (providers, activities on sale, availability), PENDING bookings with 24 h hold, provider confirm/reject, agency cancel with cut-off, hold expiry job, audit in both organizations, bookings pagination (P2 from S6) | DONE (PR #21) | `booking.test.ts` ✓; `agency-bookings.int.test.ts` ✓ (6, incl. concurrency across agencies, isolation, expiry, suspended provider); full suite ✓ (96) |
+| SPR-007-T002 | Agency screens (Organizasyonlar, provider page, booking request, my bookings), provider pending start page + confirm/reject, status filters | DONE (PR #21) | browser run ✓ |
+| SPR-007-T003 | `pnpm db:seed`: local test accounts (password = email) and sample activities | DONE (PR #21) | seed run twice ✓ |
+
+
+## Sprint 8 — Booking lifecycle (started 2026-12-09)
+
+Owner decisions (2026-12-09): an agency's change of a confirmed booking goes back to the provider for approval (rejected → the
+booking stays as it was); the price is recalculated on changes; only staff mark completed / no-show (no automatic completion);
+specific unit assignment is not needed for now.
+
+| ID | Description | Status | Verification |
+|---|---|---|---|
+| SPR-008-T001 | Modify (staff: release + re-plan in one transaction; agency: pending applied, confirmed → change request holding only the difference), change approve/reject/withdraw/expiry, complete/no-show, history, `expectedVersion`, quote for changes, `needsDecision` filter | IN_REVIEW | `booking-lifecycle.int.test.ts` ✓ (7, incl. concurrent moves into one session); full suite ✓ (103) |
+| SPR-008-T002 | Edit page (same form), change request panel with decisions, complete/no-show buttons, history list, "Onay bekleyen" from today incl. change requests (P2 from PR #21) | IN_REVIEW | browser run ✓ |

@@ -8,6 +8,7 @@ import { formatLira } from '@/features/shared/money';
 import { addDays, isDate, listBookings } from '@/modules/reservations';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime } from '@/shared/zoned-time';
+import { Badge } from '@/ui/components/base/badges/badges';
 import { Button } from '@/ui/components/base/buttons/button';
 import { FeaturedIcon } from '@/ui/components/foundations/featured-icon/featured-icon';
 import { cx } from '@/ui/utils/cx';
@@ -20,7 +21,7 @@ const DAYS = 7;
 /** Pending requests: everything still on hold, i.e. the whole booking horizon (matches the start page count). */
 const PENDING_DAYS = 92;
 const PAGE = 50;
-const FILTERS = ['PENDING', 'CONFIRMED', 'CANCELLED'] as const;
+const FILTERS = ['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] as const;
 type Filter = (typeof FILTERS)[number];
 
 type Search = { from?: string | string[]; status?: string | string[]; cursor?: string | string[] };
@@ -36,20 +37,16 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   const isAgency = active.organization.kind === 'AGENCY';
   const query = await searchParams;
   const today = utcToWallTime(new Date(), TIME_ZONE).slice(0, 10);
-  const from = typeof query.from === 'string' && isDate(query.from) ? query.from : today;
   const status = FILTERS.find((f) => f === query.status) as Filter | undefined;
-  const cursor = typeof query.cursor === 'string' && query.cursor.length <= 200 ? query.cursor : undefined;
+  // "Onay bekleyen": every request still waiting (new bookings and change requests), always from today on.
   const pendingView = status === 'PENDING';
+  const from = !pendingView && typeof query.from === 'string' && isDate(query.from) ? query.from : today;
+  const cursor = typeof query.cursor === 'string' && query.cursor.length <= 200 ? query.cursor : undefined;
   const to = addDays(from, (pendingView ? PENDING_DAYS : DAYS) - 1);
-  const page = await listBookings(active, {
-    from,
-    to,
-    limit: PAGE,
-    ...(status ? { status } : {}),
-    ...(cursor ? { cursor } : {}),
-  }).catch(
+  const filter = pendingView ? { needsDecision: 'true' as const } : status ? { status } : {};
+  const page = await listBookings(active, { from, to, limit: PAGE, ...filter, ...(cursor ? { cursor } : {}) }).catch(
     // A stale or edited cursor: show the first page instead of an error page.
-    () => listBookings(active, { from, to, limit: PAGE, ...(status ? { status } : {}) }),
+    () => listBookings(active, { from, to, limit: PAGE, ...filter }),
   );
   const bookings = page.data;
   const canCreate = active.permissions.includes('booking:create');
@@ -144,7 +141,14 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                     {formatLira(b.totalMinor)} TL
                   </td>
                   <td className="px-4 py-3">
-                    <BookingStatusBadge status={b.status} />
+                    <div className="flex flex-wrap gap-1">
+                      <BookingStatusBadge status={b.status} />
+                      {b.pendingChange && (
+                        <Badge color="warning" size="sm">
+                          {t('changeRequested')}
+                        </Badge>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3 font-mono text-xs">
                     <Link href={`/bookings/${b.id}`} className="font-semibold text-brand-secondary hover:underline">
