@@ -18,6 +18,12 @@ Status: **[PROPOSED]**. Baseline: OWASP ASVS 4.x Level 2 as a guideline, OWASP T
   (fail closed per instance — usage by other instances that this instance never observed is not known locally). A Redis connection that
   stalls is destroyed on the first command timeout (500 ms) and recreated after a 5 s cooldown. Responses: 429 + `X-Retry-After`.
 
+  Accounting bias under faults (deliberate): reconciliation never _under_-counts what an instance knows, but it may _over_-count in
+  two rare fault cases, which can only make a limit trip earlier within the same window, never later: (1) a Redis call that timed out
+  may still have executed, and the request is also counted as offline usage; (2) after a key loss, a restored snapshot may already
+  contain another instance's offline publications, which that instance publishes again into the recreated key. Exact idempotency for
+  these cases would need per-request ids in Redis; for brute-force limits the fail-closed bias is the intended trade-off.
+
   | Endpoint | Per IP | Per email |
   |---|---|---|
   | `/sign-in/email` | 10 / 1 min | 10 / 15 min |
