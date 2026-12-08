@@ -104,6 +104,11 @@ Constraints: `operator ≠ partner`; partial unique index on `(operator_organiza
 `min_participants`, `max_participants_per_booking`, `session_capacity?`, `confirmation_mode` (`AUTO`, `MANUAL`), `hold_minutes`,
 `booking_cutoff_minutes`, `cancellation_cutoff_minutes`, `status` (`DRAFT`, `ACTIVE`, `ARCHIVED`), timestamps.
 
+Implemented (S4, ADR-0011): `type` is free text (no `activity_type` table yet, YAGNI); `booking_mode` SESSION/RENTAL, `booking_unit`
+PARTICIPANT/RESOURCE, rental rules (`rental_min/max/step_minutes`, `opening_hours jsonb`), `max_participants_per_resource`,
+`meeting_point`, `requirements jsonb`, `cancellation_policy jsonb`, `cancellation_fee_percent` (recorded only); `hold_minutes` follows
+with bookings. Organization defaults in `catalog_settings` (booking cut-off 60, cancellation cut-off 1440 minutes).
+
 ### participant_category
 `id`, `activity_id`, `organization_id`, `code`, `name jsonb`, `capacity_weight smallint` (0 = no seat), `min_age?`, `max_age?`, `sort_order`.
 
@@ -114,7 +119,9 @@ Constraints: `operator ≠ partner`; partial unique index on `(operator_organiza
   Implemented (S4): CHECKs (quantity > 0, ends > starts, unit window = 1), GiST exclusion: no overlapping windows per unit; pool `archived_at`; unique pool name per organization and unit code per pool.
 
 ### activity_resource_requirement
-`id`, `organization_id`, `activity_id`, `pool_id`, `mode` (`PER_PARTICIPANT`, `PER_BOOKING`, `PER_GROUP`), `quantity`, `group_size?`.
+`id`, `organization_id`, `activity_id`, `pool_id`, `mode` (`PER_PARTICIPANT`, `PER_BOOKING`, `PER_GROUP`, `PER_UNIT`), `quantity`, `group_size?`.
+Owned by `reservations` (no FK to `activity`: cross-module; kept consistent by the use cases). `PER_UNIT`: activities booked by resource
+count take `quantity × booked units` of the pool (ADR-0011).
 Required units for a booking: `PER_PARTICIPANT: seats × quantity`; `PER_BOOKING: quantity`; `PER_GROUP: ceil(seats / group_size) × quantity`,
 where `seats = Σ(line.quantity × capacity_weight)`.
 

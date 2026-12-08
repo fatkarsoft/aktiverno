@@ -1,6 +1,6 @@
 'use client';
 
-import { Home02, LogOut01, Settings01, Truck01 } from '@untitledui/icons';
+import { Compass03, Home02, LogOut01, Settings01, Truck01 } from '@untitledui/icons';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -42,7 +42,12 @@ export function AppHeader({
   const pathname = usePathname();
   const nav = [
     { href: '/', label: t('app.nav.home'), icon: Home02 },
-    ...(isOperator ? [{ href: '/resources', label: t('resources.nav'), icon: Truck01 }] : []),
+    ...(isOperator
+      ? [
+          { href: '/activities', label: t('activities.nav'), icon: Compass03 },
+          { href: '/resources', label: t('resources.nav'), icon: Truck01 },
+        ]
+      : []),
     { href: '/settings', label: t('app.nav.settings'), icon: Settings01 },
   ];
 

@@ -8,6 +8,7 @@ import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
 import { wallTimeToUtc } from '@/shared/zoned-time';
 import { peakQuantity } from '../domain/capacity';
+import { poolInUseByActiveActivity } from './activity-setup';
 
 /**
  * Resource pools, units and unavailability (FR-RES-01…05, SPR-004). Operator-only (BR-ROL-02). Every query is scoped to
@@ -225,6 +226,9 @@ export async function updatePool(ctx: AuthenticatedContext, poolId: string, inpu
             { minimum: peak },
           );
         }
+      }
+      if (input.archived === true && pool.archivedAt === null && (await poolInUseByActiveActivity(tx, poolId))) {
+        throw conflict('This pool is used by an active activity.', 'POOL_IN_USE');
       }
       const data = {
         name: input.name,
@@ -465,9 +469,15 @@ export async function deleteUnavailability(ctx: AuthenticatedContext, id: string
   const orgCtx = await operator(ctx, 'resource-unavailability:manage');
   const organizationId = orgCtx.organization.organizationId;
   await inTransaction(async (tx) => {
+    const found = await tx.resourceUnavailability.findFirst({
+      where: { id, organizationId },
+      select: { poolId: true },
+    });
+    if (!found) throw new AppError('NOT_FOUND', 'Unavailability not found.');
+    await lockPool(tx, organizationId, found.poolId);
+    // Re-read under the pool lock: a concurrent delete may have removed it meanwhile.
     const row = await tx.resourceUnavailability.findFirst({ where: { id, organizationId } });
     if (!row) throw new AppError('NOT_FOUND', 'Unavailability not found.');
-    await lockPool(tx, organizationId, row.poolId);
     await tx.resourceUnavailability.delete({ where: { id } });
     await audit(
       tx,

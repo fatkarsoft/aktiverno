@@ -279,6 +279,169 @@
       "QUANTITY_FROM_UNITS": "This pool's quantity comes from its units.",
       "validation": "Please check the highlighted fields.",
       "forbidden": "You don't have permission to do this.",
+      "generic": "Something went wrong. Please try again.",
+      "POOL_IN_USE": "This pool is used by an activity that is on sale."
+    }
+  },
+  "activities": {
+    "nav": "Activities",
+    "title": "Activities",
+    "subtitle": "The tours and rentals you sell. An activity must be complete before it goes on sale.",
+    "empty": "No activities yet.",
+    "status": {
+      "DRAFT": "Draft",
+      "ACTIVE": "On sale",
+      "ARCHIVED": "Archived"
+    },
+    "mode": {
+      "SESSION": "Sessions",
+      "RENTAL": "Time-range rental"
+    },
+    "modeHint": {
+      "SESSION": "You set the times (e.g. 09:00 and 14:00 tours, sunrise balloon).",
+      "RENTAL": "The customer/agency chooses start and end (e.g. ATV rental 13:20–14:50)."
+    },
+    "unit": {
+      "PARTICIPANT": "By number of people",
+      "RESOURCE": "By number of vehicles/resources"
+    },
+    "unitHint": {
+      "PARTICIPANT": "Bookings choose a number of people; the vehicles needed are calculated.",
+      "RESOURCE": "Bookings choose a number of vehicles (e.g. 3 ATVs); the price is per vehicle."
+    },
+    "create": {
+      "title": "New activity",
+      "type": "Type",
+      "typePlaceholder": "e.g. ATV, Balloon, Boat",
+      "nameTr": "Name (Turkish)",
+      "nameEn": "Name (English)",
+      "mode": "Sales mode",
+      "unit": "Booking unit",
+      "submit": "Create activity"
+    },
+    "editor": {
+      "back": "Activities",
+      "general": "General",
+      "description": "Description",
+      "descriptionTr": "Description (Turkish)",
+      "descriptionEn": "Description (English)",
+      "meetingPoint": "Meeting point",
+      "requirementsTr": "Conditions / warnings (Turkish)",
+      "requirementsEn": "Conditions / warnings (English)",
+      "timing": "Duration and timing",
+      "duration": "Session length (minutes)",
+      "preparation": "Preparation (minutes)",
+      "preparationHint": "Resources are reserved for this time before the start.",
+      "buffer": "Buffer (minutes)",
+      "bufferHint": "Resources are reserved for this time after the end (cleaning, return).",
+      "rentalMin": "Shortest rental (minutes)",
+      "rentalMax": "Longest rental (minutes)",
+      "rentalStep": "Start step (minutes)",
+      "rentalStepHint": "e.g. 15: 09:00, 09:15, 09:30…",
+      "openingHours": "Opening hours",
+      "closed": "Closed",
+      "open": "Open",
+      "close": "Close",
+      "capacity": "Capacity",
+      "sessionCapacity": "Session capacity (people, optional)",
+      "sessionCapacityHint": "An upper limit independent of resources (e.g. 30 people per guide).",
+      "minParticipants": "Minimum people per booking",
+      "maxParticipants": "Maximum people per booking",
+      "maxPerResource": "Maximum people per vehicle (info)",
+      "policies": "Booking and cancellation rules",
+      "bookingCutoff": "Sales close (before start, minutes)",
+      "cancellationCutoff": "Free cancellation until (before start, minutes)",
+      "defaultHint": "Leave empty to use the organization default: {minutes} min.",
+      "confirmation": "Confirmation",
+      "confirmationModes": {
+        "AUTO": "Automatic",
+        "MANUAL": "Operator approval required"
+      },
+      "policyTr": "Cancellation policy (Turkish)",
+      "policyEn": "Cancellation policy (English)",
+      "fee": "Cancellation fee (%) — information only",
+      "save": "Save",
+      "saved": "Saved."
+    },
+    "categories": {
+      "title": "Participant types",
+      "hint": "Capacity weight: how many places a person takes (0 for infants).",
+      "code": "Code",
+      "nameTr": "Name (Turkish)",
+      "nameEn": "Name (English)",
+      "weight": "Weight",
+      "minAge": "Min age",
+      "maxAge": "Max age",
+      "add": "Add type",
+      "remove": "Remove",
+      "save": "Save types"
+    },
+    "requirements": {
+      "title": "Resources used",
+      "hintParticipant": "Specify which resource pools this activity uses and how much.",
+      "hintResource": "Choose the vehicle pool you sell; optionally add extra resources per booking (e.g. a guide).",
+      "pool": "Pool",
+      "mode": "Usage",
+      "quantity": "Quantity",
+      "groupSize": "Group size",
+      "modes": {
+        "PER_PARTICIPANT": "Per person",
+        "PER_BOOKING": "Per booking",
+        "PER_GROUP": "Per N people",
+        "PER_UNIT": "Sold unit (per vehicle)"
+      },
+      "add": "Add resource",
+      "remove": "Remove",
+      "save": "Save resources",
+      "noPools": "Create a pool on the Resources page first."
+    },
+    "readiness": {
+      "title": "Missing before it can go on sale",
+      "ready": "The activity is ready to go on sale.",
+      "issues": {
+        "NAME_MISSING": "Enter a name.",
+        "DURATION_MISSING": "Enter the session length.",
+        "RENTAL_RULES_MISSING": "Enter the shortest and longest rental and the start step.",
+        "RENTAL_RANGE_INVALID": "The shortest rental cannot exceed the longest.",
+        "OPENING_HOURS_MISSING": "Enter the opening hours.",
+        "CATEGORIES_MISSING": "Add at least one participant type that takes capacity.",
+        "CAPACITY_LIMIT_MISSING": "Add a per-person/per-group resource or a session capacity.",
+        "UNIT_POOL_MISSING": "Choose the vehicle pool you sell (\"Sold unit\").",
+        "REQUIREMENT_MODE_INVALID": "The resource usages do not fit the booking unit."
+      },
+      "activate": "Put on sale",
+      "deactivate": "Take off sale (draft)",
+      "archive": "Archive",
+      "restore": "Restore to draft"
+    },
+    "settings": {
+      "tab": "Booking rules",
+      "title": "Booking rules",
+      "subtitle": "Defaults for all activities. Each activity can override them.",
+      "bookingCutoff": "Sales close (before start, minutes)",
+      "cancellationCutoff": "Free cancellation until (before start, minutes)",
+      "policyTr": "Default cancellation policy (Turkish)",
+      "policyEn": "Default cancellation policy (English)",
+      "save": "Save",
+      "saved": "Saved.",
+      "readOnly": "Only owners and managers can change these settings."
+    },
+    "weekdays": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "errors": {
+      "NOT_READY": "This change would make the activity unsellable. Take it off sale first.",
+      "STRUCTURE_LOCKED": "Sales mode and unit can only change while the activity is a draft.",
+      "CATEGORIES_NOT_USED": "This activity is sold by vehicle count and has no participant types.",
+      "POOL_IN_USE": "This pool is used by an activity that is on sale.",
+      "validation": "Please check the fields.",
+      "forbidden": "You don't have permission to do this.",
       "generic": "Something went wrong. Please try again."
     }
   }

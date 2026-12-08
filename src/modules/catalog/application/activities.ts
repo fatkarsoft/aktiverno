@@ -1,0 +1,588 @@
+import { z } from 'zod';
+import { Prisma } from '@/generated/prisma/client';
+import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
+import { recordAudit } from '@/modules/audit';
+import type { AuthenticatedContext } from '@/modules/identity';
+import { authorize, requireCapability, type OrganizationContext, type Permission } from '@/modules/organizations';
+import { AppError } from '@/shared/errors';
+import { uuidv7 } from '@/shared/ids';
+import {
+  hasText,
+  openingHoursValid,
+  readinessIssues,
+  type ActivityFacts,
+  type BookingMode,
+  type BookingUnit,
+  type OpeningHours,
+  type ReadinessIssue,
+  type RequirementMode,
+} from '../domain/activity';
+
+/** Activities, participant categories and booking policy defaults (FR-CAT-01…05, ADR-0011, Q-05/Q-06). Operator-only. */
+const localized = (max: number) =>
+  z
+    .object({ tr: z.string().trim().max(max).nullish(), en: z.string().trim().max(max).nullish() })
+    .strict()
+    .refine(hasText, 'Turkish or English text is required');
+const optionalLocalized = (max: number) =>
+  z.object({ tr: z.string().trim().max(max).nullish(), en: z.string().trim().max(max).nullish() }).strict();
+const minutes = (min: number, max: number) => z.number().int().min(min).max(max);
+const openingHoursSchema = z
+  .array(z.object({ weekday: z.number().int().min(1).max(7), open: z.string(), close: z.string() }).strict())
+  .max(28)
+  .refine(openingHoursValid, 'Opening hours must be HH:mm ranges per weekday without overlaps');
+
+export const createActivitySchema = z
+  .object({
+    type: z.string().trim().min(1).max(60),
+    name: localized(120),
+    bookingMode: z.enum(['SESSION', 'RENTAL']),
+    bookingUnit: z.enum(['PARTICIPANT', 'RESOURCE']),
+  })
+  .strict();
+
+export const updateActivitySchema = z
+  .object({
+    type: z.string().trim().min(1).max(60),
+    name: localized(120),
+    description: optionalLocalized(4000).nullable(),
+    bookingMode: z.enum(['SESSION', 'RENTAL']),
+    bookingUnit: z.enum(['PARTICIPANT', 'RESOURCE']),
+    durationMinutes: minutes(1, 10080).nullable(),
+    preparationMinutes: minutes(0, 1440),
+    bufferMinutes: minutes(0, 1440),
+    rentalMinMinutes: minutes(1, 10080).nullable(),
+    rentalMaxMinutes: minutes(1, 10080).nullable(),
+    rentalStepMinutes: minutes(1, 1440).nullable(),
+    openingHours: openingHoursSchema.nullable(),
+    minParticipants: z.number().int().min(1).max(10_000).nullable(),
+    maxParticipantsPerBooking: z.number().int().min(1).max(10_000).nullable(),
+    sessionCapacity: z.number().int().min(1).max(100_000).nullable(),
+    maxParticipantsPerResource: z.number().int().min(1).max(100).nullable(),
+    meetingPoint: z.string().trim().max(500).nullable(),
+    requirements: optionalLocalized(2000).nullable(),
+    confirmationMode: z.enum(['AUTO', 'MANUAL']),
+    bookingCutoffMinutes: minutes(0, 43200).nullable(),
+    cancellationCutoffMinutes: minutes(0, 43200).nullable(),
+    cancellationPolicy: optionalLocalized(4000).nullable(),
+    cancellationFeePercent: z.number().int().min(0).max(100).nullable(),
+  })
+  .partial()
+  .strict();
+
+export const participantCategoriesSchema = z
+  .object({
+    categories: z
+      .array(
+        z
+          .object({
+            code: z
+              .string()
+              .trim()
+              .regex(/^[A-Z0-9_]{1,20}$/, 'UPPER_CASE code'),
+            name: localized(60),
+            capacityWeight: z.number().int().min(0).max(100),
+            minAge: z.number().int().min(0).max(120).nullish(),
+            maxAge: z.number().int().min(0).max(120).nullish(),
+          })
+          .strict(),
+      )
+      .max(10)
+      .refine((list) => new Set(list.map((c) => c.code)).size === list.length, 'Codes must be unique'),
+  })
+  .strict();
+
+export const statusSchema = z.object({ status: z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']) }).strict();
+
+export const catalogSettingsSchema = z
+  .object({
+    bookingCutoffMinutes: minutes(0, 43200),
+    cancellationCutoffMinutes: minutes(0, 43200),
+    cancellationPolicy: optionalLocalized(4000).nullable(),
+  })
+  .partial()
+  .strict();
+
+export type LocalizedTextView = { tr: string | null; en: string | null };
+export type ParticipantCategoryView = {
+  id: string;
+  code: string;
+  name: LocalizedTextView;
+  capacityWeight: number;
+  minAge: number | null;
+  maxAge: number | null;
+};
+export type ActivityView = {
+  id: string;
+  type: string;
+  name: LocalizedTextView;
+  description: LocalizedTextView | null;
+  bookingMode: BookingMode;
+  bookingUnit: BookingUnit;
+  durationMinutes: number | null;
+  preparationMinutes: number;
+  bufferMinutes: number;
+  rentalMinMinutes: number | null;
+  rentalMaxMinutes: number | null;
+  rentalStepMinutes: number | null;
+  openingHours: OpeningHours | null;
+  minParticipants: number | null;
+  maxParticipantsPerBooking: number | null;
+  sessionCapacity: number | null;
+  maxParticipantsPerResource: number | null;
+  meetingPoint: string | null;
+  requirements: LocalizedTextView | null;
+  confirmationMode: 'AUTO' | 'MANUAL';
+  bookingCutoffMinutes: number | null;
+  cancellationCutoffMinutes: number | null;
+  /** Values in effect: the activity's own or the organization defaults. */
+  effectiveBookingCutoffMinutes: number;
+  effectiveCancellationCutoffMinutes: number;
+  cancellationPolicy: LocalizedTextView | null;
+  cancellationFeePercent: number | null;
+  status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+  categories: ParticipantCategoryView[];
+};
+export type CatalogSettingsView = {
+  bookingCutoffMinutes: number;
+  cancellationCutoffMinutes: number;
+  cancellationPolicy: LocalizedTextView | null;
+};
+
+const DEFAULT_SETTINGS = { bookingCutoffMinutes: 60, cancellationCutoffMinutes: 1440, cancellationPolicy: null };
+
+async function operator(ctx: AuthenticatedContext, permission?: Permission) {
+  const orgCtx = await authorize(ctx, permission);
+  requireCapability(orgCtx, 'OPERATOR');
+  return orgCtx;
+}
+
+const audit = (
+  tx: TransactionClient,
+  ctx: OrganizationContext,
+  action: string,
+  target: { type: string; id: string },
+  changes?: Record<string, unknown>,
+) =>
+  recordAudit(tx, {
+    actor: { type: 'USER', userId: ctx.user.id },
+    organizationId: ctx.organization.organizationId,
+    action,
+    target,
+    changes,
+    requestId: ctx.requestId,
+    ip: ctx.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+    userAgent: ctx.headers.get('user-agent'),
+  });
+
+const text = (value: Prisma.JsonValue | null): LocalizedTextView | null => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  return { tr: typeof v.tr === 'string' ? v.tr : null, en: typeof v.en === 'string' ? v.en : null };
+};
+const jsonText = (value: { tr?: string | null; en?: string | null } | null | undefined) =>
+  value === undefined
+    ? undefined
+    : value === null
+      ? Prisma.DbNull
+      : { tr: value.tr?.trim() || null, en: value.en?.trim() || null };
+
+type ActivityRow = Prisma.ActivityGetPayload<{ include: { participantCategories: true } }>;
+
+function toView(
+  row: ActivityRow,
+  settings: { bookingCutoffMinutes: number; cancellationCutoffMinutes: number },
+): ActivityView {
+  return {
+    id: row.id,
+    type: row.type,
+    name: text(row.name) ?? { tr: null, en: null },
+    description: text(row.description),
+    bookingMode: row.bookingMode,
+    bookingUnit: row.bookingUnit,
+    durationMinutes: row.durationMinutes,
+    preparationMinutes: row.preparationMinutes,
+    bufferMinutes: row.bufferMinutes,
+    rentalMinMinutes: row.rentalMinMinutes,
+    rentalMaxMinutes: row.rentalMaxMinutes,
+    rentalStepMinutes: row.rentalStepMinutes,
+    openingHours: (row.openingHours as OpeningHours | null) ?? null,
+    minParticipants: row.minParticipants,
+    maxParticipantsPerBooking: row.maxParticipantsPerBooking,
+    sessionCapacity: row.sessionCapacity,
+    maxParticipantsPerResource: row.maxParticipantsPerResource,
+    meetingPoint: row.meetingPoint,
+    requirements: text(row.requirements),
+    confirmationMode: row.confirmationMode,
+    bookingCutoffMinutes: row.bookingCutoffMinutes,
+    cancellationCutoffMinutes: row.cancellationCutoffMinutes,
+    effectiveBookingCutoffMinutes: row.bookingCutoffMinutes ?? settings.bookingCutoffMinutes,
+    effectiveCancellationCutoffMinutes: row.cancellationCutoffMinutes ?? settings.cancellationCutoffMinutes,
+    cancellationPolicy: text(row.cancellationPolicy),
+    cancellationFeePercent: row.cancellationFeePercent,
+    status: row.status,
+    categories: [...row.participantCategories]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((c) => ({
+        id: c.id,
+        code: c.code,
+        name: text(c.name) ?? { tr: null, en: null },
+        capacityWeight: c.capacityWeight,
+        minAge: c.minAge,
+        maxAge: c.maxAge,
+      })),
+  };
+}
+
+const facts = (row: ActivityRow, requirementModes: RequirementMode[]): ActivityFacts => ({
+  name: text(row.name) ?? {},
+  bookingMode: row.bookingMode,
+  bookingUnit: row.bookingUnit,
+  durationMinutes: row.durationMinutes,
+  rentalMinMinutes: row.rentalMinMinutes,
+  rentalMaxMinutes: row.rentalMaxMinutes,
+  rentalStepMinutes: row.rentalStepMinutes,
+  openingHours: (row.openingHours as OpeningHours | null) ?? null,
+  sessionCapacity: row.sessionCapacity,
+  categoryWeights: row.participantCategories.map((c) => c.capacityWeight),
+  requirementModes,
+});
+
+const notReady = (issues: ReadinessIssue[]) =>
+  new AppError('CONFLICT', 'The activity is not complete enough to be sold.', {
+    extensions: { reason: 'NOT_READY', issues },
+  });
+
+async function settingsOf(client: Pick<TransactionClient, 'catalogSettings'>, organizationId: string) {
+  return (await client.catalogSettings.findUnique({ where: { organizationId } })) ?? DEFAULT_SETTINGS;
+}
+
+/**
+ * Lock an activity row of the organization inside the caller's transaction (ADR-0002: modules share the transaction
+ * client). Used by `reservations` when resource requirements change, so readiness is checked against a stable activity.
+ */
+export async function lockActivity(tx: TransactionClient, organizationId: string, activityId: string) {
+  await tx.$queryRaw(
+    Prisma.sql`SELECT id FROM activity WHERE id = ${activityId}::uuid AND organization_id = ${organizationId} FOR UPDATE`,
+  );
+  const row = await tx.activity.findFirst({
+    where: { id: activityId, organizationId },
+    include: { participantCategories: true },
+  });
+  if (!row) throw new AppError('NOT_FOUND', 'Activity not found.');
+  return {
+    status: row.status,
+    bookingUnit: row.bookingUnit,
+    issuesWith: (modes: RequirementMode[]) => readinessIssues(facts(row, modes)),
+  };
+}
+
+/* ---------- queries ---------- */
+
+export async function listActivities(ctx: AuthenticatedContext): Promise<ActivityView[]> {
+  const orgCtx = await operator(ctx);
+  const organizationId = orgCtx.organization.organizationId;
+  const [rows, settings] = await Promise.all([
+    db().activity.findMany({
+      where: { organizationId },
+      include: { participantCategories: true },
+      orderBy: [{ status: 'asc' }, { createdAt: 'asc' }],
+    }),
+    settingsOf(db(), organizationId),
+  ]);
+  return rows.map((row) => toView(row, settings));
+}
+
+export async function getActivity(ctx: AuthenticatedContext, activityId: string): Promise<ActivityView> {
+  const orgCtx = await operator(ctx);
+  const organizationId = orgCtx.organization.organizationId;
+  const row = await db().activity.findFirst({
+    where: { id: activityId, organizationId },
+    include: { participantCategories: true },
+  });
+  if (!row) throw new AppError('NOT_FOUND', 'Activity not found.');
+  return toView(row, await settingsOf(db(), organizationId));
+}
+
+/** Readiness issues of an activity given its requirement modes (owned by `reservations`). */
+export async function activityReadiness(
+  ctx: AuthenticatedContext,
+  activityId: string,
+  requirementModes: RequirementMode[],
+) {
+  const orgCtx = await operator(ctx);
+  const row = await db().activity.findFirst({
+    where: { id: activityId, organizationId: orgCtx.organization.organizationId },
+    include: { participantCategories: true },
+  });
+  if (!row) throw new AppError('NOT_FOUND', 'Activity not found.');
+  return readinessIssues(facts(row, requirementModes));
+}
+
+/* ---------- commands ---------- */
+
+export async function createActivity(
+  ctx: AuthenticatedContext,
+  input: z.infer<typeof createActivitySchema>,
+): Promise<ActivityView> {
+  const orgCtx = await operator(ctx, 'activity:manage');
+  const organizationId = orgCtx.organization.organizationId;
+  const id = uuidv7();
+  await inTransaction(async (tx) => {
+    await tx.activity.create({
+      data: {
+        id,
+        organizationId,
+        type: input.type,
+        name: jsonText(input.name) as Prisma.InputJsonValue,
+        bookingMode: input.bookingMode,
+        bookingUnit: input.bookingUnit,
+        // Sensible starting points; the editor completes the rest before activation.
+        durationMinutes: input.bookingMode === 'SESSION' ? 60 : null,
+        rentalMinMinutes: input.bookingMode === 'RENTAL' ? 60 : null,
+        rentalMaxMinutes: input.bookingMode === 'RENTAL' ? 480 : null,
+        rentalStepMinutes: input.bookingMode === 'RENTAL' ? 15 : null,
+      },
+    });
+    if (input.bookingUnit === 'PARTICIPANT') {
+      await tx.participantCategory.create({
+        data: {
+          id: uuidv7(),
+          organizationId,
+          activityId: id,
+          code: 'ADULT',
+          name: { tr: 'Yetişkin', en: 'Adult' },
+          capacityWeight: 1,
+        },
+      });
+    }
+    await audit(
+      tx,
+      orgCtx,
+      'activity.created',
+      { type: 'activity', id },
+      { type: input.type, bookingMode: input.bookingMode, bookingUnit: input.bookingUnit },
+    );
+  });
+  return getActivity(orgCtx, id);
+}
+
+/**
+ * Update an activity. Mode and unit are fixed once the activity has been active (bookings will depend on them). An
+ * active activity must stay sellable: changes that would make it incomplete are refused (deactivate it first).
+ */
+export async function updateActivity(
+  ctx: AuthenticatedContext,
+  activityId: string,
+  input: z.infer<typeof updateActivitySchema>,
+  /** Reads the requirement modes (owned by `reservations`) inside this transaction, after the activity lock. */
+  requirementModes: (tx: TransactionClient) => Promise<RequirementMode[]>,
+): Promise<ActivityView> {
+  const orgCtx = await operator(ctx, 'activity:manage');
+  const organizationId = orgCtx.organization.organizationId;
+  await inTransaction(async (tx) => {
+    await tx.$queryRaw(
+      Prisma.sql`SELECT id FROM activity WHERE id = ${activityId}::uuid AND organization_id = ${organizationId} FOR UPDATE`,
+    );
+    const before = await tx.activity.findFirst({
+      where: { id: activityId, organizationId },
+      include: { participantCategories: true },
+    });
+    if (!before) throw new AppError('NOT_FOUND', 'Activity not found.');
+    const modes = await requirementModes(tx);
+    const structural =
+      (input.bookingMode && input.bookingMode !== before.bookingMode) ||
+      (input.bookingUnit && input.bookingUnit !== before.bookingUnit);
+    if (structural && before.status !== 'DRAFT') {
+      throw new AppError('CONFLICT', 'Booking mode and unit can only change while the activity is a draft.', {
+        extensions: { reason: 'STRUCTURE_LOCKED' },
+      });
+    }
+    const { name, description, requirements, cancellationPolicy, openingHours, ...rest } = input;
+    const after = await tx.activity.update({
+      where: { id: activityId },
+      data: {
+        ...rest,
+        name: name === undefined ? undefined : (jsonText(name) as Prisma.InputJsonValue),
+        description: jsonText(description),
+        requirements: jsonText(requirements),
+        cancellationPolicy: jsonText(cancellationPolicy),
+        openingHours: openingHours === undefined ? undefined : openingHours === null ? Prisma.DbNull : openingHours,
+        version: { increment: 1 },
+      },
+      include: { participantCategories: true },
+    });
+    if (structural && after.bookingUnit === 'RESOURCE')
+      await tx.participantCategory.deleteMany({ where: { activityId } });
+    if (after.status === 'ACTIVE') {
+      const issues = readinessIssues(facts(after, modes));
+      if (issues.length > 0) throw notReady(issues);
+    }
+    const changes = Object.fromEntries(
+      Object.keys(input)
+        .filter(
+          (key) =>
+            JSON.stringify((before as Record<string, unknown>)[key]) !==
+            JSON.stringify((after as Record<string, unknown>)[key]),
+        )
+        .map((key) => [
+          key,
+          { from: (before as Record<string, unknown>)[key], to: (after as Record<string, unknown>)[key] },
+        ]),
+    );
+    if (Object.keys(changes).length > 0)
+      await audit(tx, orgCtx, 'activity.updated', { type: 'activity', id: activityId }, changes);
+  });
+  return getActivity(orgCtx, activityId);
+}
+
+/** FR-CAT-03: replace the participant categories (activities booked by participants only). */
+export async function replaceParticipantCategories(
+  ctx: AuthenticatedContext,
+  activityId: string,
+  input: z.infer<typeof participantCategoriesSchema>,
+  /** Reads the requirement modes (owned by `reservations`) inside this transaction, after the activity lock. */
+  requirementModes: (tx: TransactionClient) => Promise<RequirementMode[]>,
+): Promise<ActivityView> {
+  const orgCtx = await operator(ctx, 'activity:manage');
+  const organizationId = orgCtx.organization.organizationId;
+  await inTransaction(async (tx) => {
+    await tx.$queryRaw(
+      Prisma.sql`SELECT id FROM activity WHERE id = ${activityId}::uuid AND organization_id = ${organizationId} FOR UPDATE`,
+    );
+    const activity = await tx.activity.findFirst({ where: { id: activityId, organizationId } });
+    if (!activity) throw new AppError('NOT_FOUND', 'Activity not found.');
+    const modes = await requirementModes(tx);
+    if (activity.bookingUnit !== 'PARTICIPANT') {
+      throw new AppError('CONFLICT', 'This activity is booked by resource count and has no participant categories.', {
+        extensions: { reason: 'CATEGORIES_NOT_USED' },
+      });
+    }
+    for (const c of input.categories) {
+      if (c.minAge != null && c.maxAge != null && c.minAge > c.maxAge) {
+        throw new AppError('VALIDATION_FAILED', 'The minimum age must not exceed the maximum age.', {
+          errors: [{ pointer: '/categories', code: 'INVALID' }],
+        });
+      }
+    }
+    await tx.participantCategory.deleteMany({ where: { activityId } });
+    await tx.participantCategory.createMany({
+      data: input.categories.map((c, index) => ({
+        id: uuidv7(),
+        organizationId,
+        activityId,
+        code: c.code,
+        name: jsonText(c.name) as Prisma.InputJsonValue,
+        capacityWeight: c.capacityWeight,
+        minAge: c.minAge ?? null,
+        maxAge: c.maxAge ?? null,
+        sortOrder: index,
+      })),
+    });
+    const after = await tx.activity.findUniqueOrThrow({
+      where: { id: activityId },
+      include: { participantCategories: true },
+    });
+    if (after.status === 'ACTIVE') {
+      const issues = readinessIssues(facts(after, modes));
+      if (issues.length > 0) throw notReady(issues);
+    }
+    await audit(
+      tx,
+      orgCtx,
+      'activity.categories_replaced',
+      { type: 'activity', id: activityId },
+      {
+        categories: input.categories.map((c) => ({ code: c.code, capacityWeight: c.capacityWeight })),
+      },
+    );
+  });
+  return getActivity(orgCtx, activityId);
+}
+
+/**
+ * Status changes (DRAFT ⇄ ACTIVE → ARCHIVED, ARCHIVED → DRAFT). Activation requires readiness. Runs inside the caller's
+ * transaction after the caller locked the activity with `lockActivity` (reservations passes its requirement modes).
+ */
+export async function setActivityStatusInTx(
+  tx: TransactionClient,
+  ctx: OrganizationContext,
+  activityId: string,
+  status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED',
+  requirementModes: RequirementMode[],
+) {
+  const organizationId = ctx.organization.organizationId;
+  const row = await tx.activity.findFirst({
+    where: { id: activityId, organizationId },
+    include: { participantCategories: true },
+  });
+  if (!row) throw new AppError('NOT_FOUND', 'Activity not found.');
+  if (row.status === status) return;
+  if (status === 'ACTIVE') {
+    const issues = readinessIssues(facts(row, requirementModes));
+    if (issues.length > 0) throw notReady(issues);
+  }
+  await tx.activity.update({ where: { id: activityId }, data: { status, version: { increment: 1 } } });
+  await audit(
+    tx,
+    ctx,
+    'activity.status_changed',
+    { type: 'activity', id: activityId },
+    { status: { from: row.status, to: status } },
+  );
+}
+
+/* ---------- organization defaults (Q-05) ---------- */
+
+export async function getCatalogSettings(ctx: AuthenticatedContext): Promise<CatalogSettingsView> {
+  const orgCtx = await operator(ctx);
+  const s = await settingsOf(db(), orgCtx.organization.organizationId);
+  return {
+    bookingCutoffMinutes: s.bookingCutoffMinutes,
+    cancellationCutoffMinutes: s.cancellationCutoffMinutes,
+    cancellationPolicy: text(s.cancellationPolicy),
+  };
+}
+
+export async function updateCatalogSettings(
+  ctx: AuthenticatedContext,
+  input: z.infer<typeof catalogSettingsSchema>,
+): Promise<CatalogSettingsView> {
+  const orgCtx = await operator(ctx, 'activity:manage');
+  const organizationId = orgCtx.organization.organizationId;
+  await inTransaction(async (tx) => {
+    const before = await settingsOf(tx, organizationId);
+    const data = {
+      bookingCutoffMinutes: input.bookingCutoffMinutes,
+      cancellationCutoffMinutes: input.cancellationCutoffMinutes,
+      cancellationPolicy: jsonText(input.cancellationPolicy),
+    };
+    await tx.catalogSettings.upsert({
+      where: { organizationId },
+      create: {
+        organizationId,
+        bookingCutoffMinutes: input.bookingCutoffMinutes ?? DEFAULT_SETTINGS.bookingCutoffMinutes,
+        cancellationCutoffMinutes: input.cancellationCutoffMinutes ?? DEFAULT_SETTINGS.cancellationCutoffMinutes,
+        cancellationPolicy: data.cancellationPolicy ?? Prisma.DbNull,
+      },
+      update: data,
+    });
+    await audit(
+      tx,
+      orgCtx,
+      'catalog_settings.updated',
+      { type: 'organization', id: organizationId },
+      {
+        bookingCutoffMinutes: {
+          from: before.bookingCutoffMinutes,
+          to: input.bookingCutoffMinutes ?? before.bookingCutoffMinutes,
+        },
+        cancellationCutoffMinutes: {
+          from: before.cancellationCutoffMinutes,
+          to: input.cancellationCutoffMinutes ?? before.cancellationCutoffMinutes,
+        },
+      },
+    );
+  });
+  return getCatalogSettings(orgCtx);
+}

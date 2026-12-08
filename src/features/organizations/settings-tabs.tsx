@@ -6,12 +6,14 @@ import { Link as AriaLink } from 'react-aria-components';
 import { cx } from '@/ui/utils/cx';
 
 /** Sub-navigation of the settings area (Untitled UI underline tabs pattern). */
-export function SettingsTabs() {
+export function SettingsTabs({ isOperator }: { isOperator: boolean }) {
   const t = useTranslations('org.settingsNav');
+  const tb = useTranslations('activities.settings');
   const pathname = usePathname();
   const tabs = [
     { href: '/settings/organization', label: t('organization') },
     { href: '/settings/team', label: t('team') },
+    ...(isOperator ? [{ href: '/settings/booking', label: tb('tab') }] : []),
   ];
   return (
     <nav className="flex gap-3 border-b border-secondary">

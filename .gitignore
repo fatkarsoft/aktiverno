@@ -37,3 +37,6 @@ Thumbs.db
 
 # prisma generated client
 src/generated/
+
+# Local Redis snapshots (never commit)
+*.rdb

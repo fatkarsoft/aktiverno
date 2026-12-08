@@ -279,6 +279,169 @@
       "QUANTITY_FROM_UNITS": "Bu havuzun adedi birim sayısından hesaplanır.",
       "validation": "Lütfen işaretli alanları kontrol edin.",
       "forbidden": "Bu işlem için yetkiniz yok.",
+      "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
+      "POOL_IN_USE": "Bu havuz satıştaki bir aktivitede kullanılıyor."
+    }
+  },
+  "activities": {
+    "nav": "Aktiviteler",
+    "title": "Aktiviteler",
+    "subtitle": "Sattığınız turlar ve kiralamalar. Bir aktivite, satışa açılmadan önce tamamlanmalıdır.",
+    "empty": "Henüz aktivite yok.",
+    "status": {
+      "DRAFT": "Taslak",
+      "ACTIVE": "Satışta",
+      "ARCHIVED": "Arşivlendi"
+    },
+    "mode": {
+      "SESSION": "Seanslı",
+      "RENTAL": "Süreli kiralama"
+    },
+    "modeHint": {
+      "SESSION": "Saatleri siz belirlersiniz (örn. 09:00 ve 14:00 turları, gün doğumu balonu).",
+      "RENTAL": "Müşteri/acente başlangıç ve bitiş saatini seçer (örn. 13:20–14:50 ATV kiralama)."
+    },
+    "unit": {
+      "PARTICIPANT": "Kişi sayısına göre",
+      "RESOURCE": "Araç/kaynak adedine göre"
+    },
+    "unitHint": {
+      "PARTICIPANT": "Rezervasyonda kişi sayısı seçilir; gereken araçlar hesaplanır.",
+      "RESOURCE": "Rezervasyonda araç adedi seçilir (örn. 3 ATV); fiyat araç başınadır."
+    },
+    "create": {
+      "title": "Yeni aktivite",
+      "type": "Tür",
+      "typePlaceholder": "Örn. ATV, Balon, Tekne",
+      "nameTr": "Ad (Türkçe)",
+      "nameEn": "Ad (İngilizce)",
+      "mode": "Satış modu",
+      "unit": "Rezervasyon birimi",
+      "submit": "Aktivite oluştur"
+    },
+    "editor": {
+      "back": "Aktiviteler",
+      "general": "Genel bilgiler",
+      "description": "Açıklama",
+      "descriptionTr": "Açıklama (Türkçe)",
+      "descriptionEn": "Açıklama (İngilizce)",
+      "meetingPoint": "Buluşma noktası",
+      "requirementsTr": "Koşullar / uyarılar (Türkçe)",
+      "requirementsEn": "Koşullar / uyarılar (İngilizce)",
+      "timing": "Süre ve zamanlama",
+      "duration": "Seans süresi (dakika)",
+      "preparation": "Hazırlık süresi (dakika)",
+      "preparationHint": "Başlangıçtan önce kaynakların ayrıldığı süre.",
+      "buffer": "Ara süre (dakika)",
+      "bufferHint": "Bitişten sonra kaynakların ayrıldığı süre (temizlik, dönüş).",
+      "rentalMin": "En kısa kiralama (dakika)",
+      "rentalMax": "En uzun kiralama (dakika)",
+      "rentalStep": "Başlangıç adımı (dakika)",
+      "rentalStepHint": "Örn. 15: 09:00, 09:15, 09:30…",
+      "openingHours": "Çalışma saatleri",
+      "closed": "Kapalı",
+      "open": "Açılış",
+      "close": "Kapanış",
+      "capacity": "Kapasite",
+      "sessionCapacity": "Seans kapasitesi (kişi, isteğe bağlı)",
+      "sessionCapacityHint": "Kaynaklardan bağımsız üst sınır (örn. rehber başına 30 kişi).",
+      "minParticipants": "Rezervasyon başına en az kişi",
+      "maxParticipants": "Rezervasyon başına en çok kişi",
+      "maxPerResource": "Araç başına en çok kişi (bilgi)",
+      "policies": "Rezervasyon ve iptal kuralları",
+      "bookingCutoff": "Satış kapanışı (seanstan önce, dakika)",
+      "cancellationCutoff": "Ücretsiz iptal sınırı (başlangıçtan önce, dakika)",
+      "defaultHint": "Boş bırakılırsa organizasyon varsayılanı kullanılır: {minutes} dk.",
+      "confirmation": "Onay",
+      "confirmationModes": {
+        "AUTO": "Otomatik onay",
+        "MANUAL": "Operatör onayı gerekir"
+      },
+      "policyTr": "İptal politikası (Türkçe)",
+      "policyEn": "İptal politikası (İngilizce)",
+      "fee": "İptal ücreti (%) — sadece bilgi",
+      "save": "Kaydet",
+      "saved": "Kaydedildi."
+    },
+    "categories": {
+      "title": "Katılımcı türleri",
+      "hint": "Kapasite ağırlığı: kişinin kaç yer kapladığı (bebek için 0).",
+      "code": "Kod",
+      "nameTr": "Ad (Türkçe)",
+      "nameEn": "Ad (İngilizce)",
+      "weight": "Ağırlık",
+      "minAge": "En az yaş",
+      "maxAge": "En çok yaş",
+      "add": "Tür ekle",
+      "remove": "Kaldır",
+      "save": "Türleri kaydet"
+    },
+    "requirements": {
+      "title": "Kullanılan kaynaklar",
+      "hintParticipant": "Bu aktivitenin hangi kaynak havuzlarından ne kadar kullandığını belirtin.",
+      "hintResource": "Satılan araç havuzunu seçin; isteğe bağlı olarak rezervasyon başına ek kaynak (örn. rehber) ekleyin.",
+      "pool": "Havuz",
+      "mode": "Kullanım",
+      "quantity": "Adet",
+      "groupSize": "Grup büyüklüğü",
+      "modes": {
+        "PER_PARTICIPANT": "Kişi başına",
+        "PER_BOOKING": "Rezervasyon başına",
+        "PER_GROUP": "Her N kişi için",
+        "PER_UNIT": "Satılan birim (araç başına)"
+      },
+      "add": "Kaynak ekle",
+      "remove": "Kaldır",
+      "save": "Kaynakları kaydet",
+      "noPools": "Önce Kaynaklar sayfasından bir havuz oluşturun."
+    },
+    "readiness": {
+      "title": "Satışa açmak için eksikler",
+      "ready": "Aktivite satışa açılmaya hazır.",
+      "issues": {
+        "NAME_MISSING": "Aktivite adı girin.",
+        "DURATION_MISSING": "Seans süresini girin.",
+        "RENTAL_RULES_MISSING": "En kısa, en uzun kiralama ve başlangıç adımını girin.",
+        "RENTAL_RANGE_INVALID": "En kısa kiralama en uzundan büyük olamaz.",
+        "OPENING_HOURS_MISSING": "Çalışma saatlerini girin.",
+        "CATEGORIES_MISSING": "Kapasite kaplayan en az bir katılımcı türü ekleyin.",
+        "CAPACITY_LIMIT_MISSING": "Kişi başı/grup başı bir kaynak veya seans kapasitesi tanımlayın.",
+        "UNIT_POOL_MISSING": "Satılan araç havuzunu seçin (\"Satılan birim\").",
+        "REQUIREMENT_MODE_INVALID": "Kaynak kullanım türleri rezervasyon birimine uymuyor."
+      },
+      "activate": "Satışa aç",
+      "deactivate": "Satıştan kaldır (taslak)",
+      "archive": "Arşivle",
+      "restore": "Taslağa geri al"
+    },
+    "settings": {
+      "tab": "Rezervasyon kuralları",
+      "title": "Rezervasyon kuralları",
+      "subtitle": "Tüm aktiviteler için varsayılanlar. Aktivite bazında değiştirilebilir.",
+      "bookingCutoff": "Satış kapanışı (başlangıçtan önce, dakika)",
+      "cancellationCutoff": "Ücretsiz iptal sınırı (başlangıçtan önce, dakika)",
+      "policyTr": "Varsayılan iptal politikası (Türkçe)",
+      "policyEn": "Varsayılan iptal politikası (İngilizce)",
+      "save": "Kaydet",
+      "saved": "Kaydedildi.",
+      "readOnly": "Bu ayarları yalnızca sahip ve yöneticiler değiştirebilir."
+    },
+    "weekdays": {
+      "1": "Pazartesi",
+      "2": "Salı",
+      "3": "Çarşamba",
+      "4": "Perşembe",
+      "5": "Cuma",
+      "6": "Cumartesi",
+      "7": "Pazar"
+    },
+    "errors": {
+      "NOT_READY": "Bu değişiklik aktiviteyi satılamaz hale getirir. Önce satıştan kaldırın.",
+      "STRUCTURE_LOCKED": "Satış modu ve birim yalnızca taslak aktivitede değiştirilebilir.",
+      "CATEGORIES_NOT_USED": "Bu aktivite araç adediyle satılıyor; katılımcı türü kullanmaz.",
+      "POOL_IN_USE": "Bu havuz satıştaki bir aktivitede kullanılıyor.",
+      "validation": "Lütfen alanları kontrol edin.",
+      "forbidden": "Bu işlem için yetkiniz yok.",
       "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
     }
   }
