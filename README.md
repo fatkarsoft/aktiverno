@@ -48,6 +48,7 @@ To show the local app to someone outside (ngrok, Cloudflare quick tunnel):
 
 1. Start the tunnel to port 3030, e.g. `cloudflared tunnel --url http://localhost:3030`.
 2. Set `BETTER_AUTH_URL` in `.env` to the tunnel's `https://…` address and restart `pnpm dev`. `next.config.ts` then
-   allows that host; sign-in and forms only work on this address (localhost writes are refused until you switch back).
+   allows that host. In development http://localhost:3030 keeps working too (`appOrigins`); links in emails use the
+   tunnel address.
 3. Change the test accounts' passwords first: seeded passwords equal the email addresses.
 

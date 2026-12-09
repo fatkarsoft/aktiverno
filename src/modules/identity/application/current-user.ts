@@ -1,4 +1,5 @@
 import { serverEnv } from '@/config/env';
+import { appOrigins } from '@/infrastructure/authentication/origins';
 import { auth } from '@/infrastructure/authentication/auth';
 import { AppError } from '@/shared/errors';
 import type { RequestContext } from '@/shared/request-context';
@@ -85,7 +86,8 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 function assertSameOriginForUnsafeMethod(request: Request) {
   if (SAFE_METHODS.has(request.method.toUpperCase())) return;
   const origin = request.headers.get('origin');
-  const appOrigin = new URL(serverEnv().BETTER_AUTH_URL).origin;
-  if (origin ? origin === appOrigin : request.headers.get('sec-fetch-site') === 'same-origin') return;
+  const env = serverEnv();
+  const allowed = appOrigins(env.BETTER_AUTH_URL, env.NODE_ENV === 'production');
+  if (origin ? allowed.includes(origin) : request.headers.get('sec-fetch-site') === 'same-origin') return;
   throw new AppError('FORBIDDEN', 'Cross-origin request rejected.', { extensions: { reason: 'INVALID_ORIGIN' } });
 }
