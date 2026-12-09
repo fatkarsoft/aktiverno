@@ -103,3 +103,22 @@ export type {
   SessionToday,
 } from '../application/dashboard';
 export { supportGetBooking, supportListBookings } from '../application/support';
+export {
+  bookingExportSchema,
+  bookingReport,
+  bookingReportSchema,
+  exportBookings,
+  occupancyReport,
+  occupancyReportSchema,
+  platformBookingVolume,
+  OCCUPANCY_MAX_DAYS,
+  REPORT_GROUPS,
+  REPORT_MAX_DAYS,
+  type BookingReport,
+  type ExportRow,
+  type OccupancyReport,
+  type PoolOccupancy,
+  type ReportGroup,
+  type ReportRow,
+  type SlotOccupancyRow,
+} from '../application/reports';

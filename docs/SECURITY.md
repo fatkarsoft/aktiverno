@@ -133,5 +133,5 @@ Personal data processed: employee users (name, email, phone), guests (name, phon
 
 - Hosting location and provider (KVKK transfer) — TD-014.
 - Legal retention periods for booking/financial records (Turkish Commercial Code / tax law may require years of retention for financial data).
-- ~~Whether platform admins may impersonate users for support~~ → no impersonation; read-only, time-limited, audited support access (ADR-0013, proposed).
+- ~~Whether platform admins may impersonate users for support~~ → no impersonation; read-only, time-limited, audited support access (ADR-0013).
 - Penetration test before production launch (recommended).

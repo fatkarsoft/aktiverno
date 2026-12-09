@@ -61,6 +61,7 @@ export {
   adminSetUserBlocked,
   adminUpdateUserSchema,
   adminUserListSchema,
+  adminPlatformCounts,
   type AdminUserDetail,
   type AdminUserMembership,
   type AdminUserSummary,

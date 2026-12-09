@@ -91,7 +91,9 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `GET /bookings/{id}/history` | What happened to the booking, from the caller's organization audit log (S8) | O/P | `booking:read` |
 | `POST /quotes` | Price quote for a prospective booking | O/P | `availability:read` |
 | `GET/POST /price-lists`, `GET/PATCH /price-lists/{id}`, `PUT /price-lists/{id}/prices` | Pricing | O | `pricing:manage` |
-| `GET /reports/bookings`, `GET /reports/occupancy`, `GET /reports/partner-sales` (+ `?format=csv`) | Reports | O/P | `report:read` |
+| `GET /reports/bookings?from&to[&groupBy=day\|month\|activity\|party\|staff][&format=csv]` | Bookings and revenue by activity day (≤ 366 days): confirmed = expected, completed = realized; pending/cancelled/no-show counted only; `party` = agency (providers) / provider (agencies); `staff` = who entered (providers: agency entries as one group) (S12) | O/P | `report:read`; `report:read-own` → own entries (`ownOnly: true`) |
+| `GET /reports/bookings/export?from&to` | Every booking of the period as CSV (UTF-8 BOM, `;`, decimal comma; formula cells defused; ≤ 20 000 rows, else 422 `TOO_MANY_ROWS`); audited `report.bookings_exported` | O/P | as above |
+| `GET /reports/occupancy?from&to[&groupBy=day\|activity]` | Time-slot occupancy (seats of confirmed/completed/no-show vs. capacity; uncapped sessions have no rate) and resource pools (daily peak, used days, average peak rate, resource-hours); ≤ 92 days | O | `report:read` |
 | `GET /admin/organizations`, `POST /admin/organizations` | List; create organization/agency with first user `{…profile, kind, owner: {name, email}}` → `{organizationId, owner, setPasswordLink}` (ADR-0012) | A | platform admin (others 404) |
 | `GET /admin/organizations/{id}`, `PATCH /admin/organizations/{id}` | Profile + members; suspend/reactivate `{status}` | A | platform admin |
 | `POST /admin/organizations/{id}/members/{memberId}/set-password-link` | New set-password link for a member without password | A | platform admin |

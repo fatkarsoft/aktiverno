@@ -106,7 +106,7 @@ Final proposed boundaries, adjusted from the initial list so that the overbookin
 | `pricing` | Price lists, prices, partner price list assignment, price quotes | organizations, catalog |
 | `reservations` | **Resource pools, units, unavailability, schedules, sessions, availability, bookings, allocations, unit assignments** | organizations, partnerships, catalog, pricing |
 | `notifications` | Email templates and sending, in-app notifications (event consumer) | organizations (recipients) |
-| `reporting` | Read-only reporting queries and exports | reads module read-models via contracts / reporting views |
+| `reporting` | Read-only reporting queries and exports | reads module read-models via contracts / reporting views. **S12:** the MVP reports read only bookings, sessions and allocations, so they live in `reservations/application/reports.ts` behind its contracts; a separate module (read replica) when reporting outgrows that |
 | `subscriptions` | Plans and organization subscription status (manual in MVP) | organizations |
 | `audit` | Append-only audit log (write API used by all modules inside their transaction) | — |
 | `platform-admin` | Admin use cases composing other modules' contracts | organizations, subscriptions, audit |
