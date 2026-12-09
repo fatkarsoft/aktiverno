@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { appOrigins } from './origins';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
@@ -98,7 +99,7 @@ export function createAuth(deps: AuthDependencies) {
     appName: 'Aktiverno',
     secret: deps.secret,
     baseURL: deps.baseURL,
-    trustedOrigins: [deps.baseURL],
+    trustedOrigins: appOrigins(deps.baseURL, deps.production),
     database: prismaAdapter(deps.prisma, { provider: 'postgresql' }),
     telemetry: { enabled: false },
     advanced: {

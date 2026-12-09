@@ -47,6 +47,12 @@ Pricing change PRC-T001…T004 → IN_REVIEW (TASKS.md "Pricing change").
   provider ATV booking 2 × 1.500 = 3.000 TL; agency request (3 ATV, 5 kişi) without price; provider confirms at
   1.200/ATV → agency sees 3.600 TL (1440/390 px), no console errors.
 
+## Dev origins (2026-12-09, owner report: sign-out 403 "Invalid origin: http://localhost:3030")
+The owner's `.env` points `BETTER_AUTH_URL` at the Cloudflare tunnel; using localhost then failed. `appOrigins()`
+(`src/infrastructure/authentication/origins.ts`, unit-tested) trusts `BETTER_AUTH_URL` plus http://localhost:3030 and
+http://127.0.0.1:3030 outside production, for Better Auth `trustedOrigins` and the `/api/v1` CSRF check. Production
+unchanged. Owner also saw "Redis unavailable" (Redis container not running; in-process rate limits are the fallback).
+
 ## Next Action
 1. This PR: CI green, no P1/security finding → merge; sync the owner's clone. New migration → owner runs
    `pnpm db:migrate` + `pnpm db:generate`, restarts `pnpm dev`.
