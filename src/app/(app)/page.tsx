@@ -111,32 +111,26 @@ export default async function HomePage() {
               }
             />
           </div>
-          <div className="grid gap-6 xl:grid-cols-5">
-            <div className="xl:col-span-3">
-              <Panel
-                title={th('agencyNextTitle')}
-                action={
-                  <Button size="sm" color="link-color" href="/bookings">
-                    {th('allBookings')}
-                  </Button>
-                }
-              >
-                <BookingRows bookings={board.next} isAgency empty={th('agencyNextEmpty')} />
-              </Panel>
-            </div>
-            <div className="xl:col-span-2">
-              <Panel
-                title={th('weekTitle')}
-                action={
-                  <Button size="sm" color="link-color" href="/calendar">
-                    {th('openCalendar')}
-                  </Button>
-                }
-              >
-                <WeekStrip week={board.week} today={board.today} />
-              </Panel>
-            </div>
-          </div>
+          <Panel
+            title={th('agencyNextTitle')}
+            action={
+              <Button size="sm" color="link-color" href="/bookings">
+                {th('allBookings')}
+              </Button>
+            }
+          >
+            <BookingRows bookings={board.next} isAgency empty={th('agencyNextEmpty')} />
+          </Panel>
+          <Panel
+            title={th('weekTitle')}
+            action={
+              <Button size="sm" color="link-color" href="/calendar">
+                {th('openCalendar')}
+              </Button>
+            }
+          >
+            <WeekStrip week={board.week} today={board.today} />
+          </Panel>
         </>
       )}
     </div>
