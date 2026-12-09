@@ -114,6 +114,8 @@ export function createAuth(deps: AuthDependencies) {
       additionalFields: {
         // Never accepted from clients; granted only by an operator-level process.
         isPlatformAdmin: { type: 'boolean', required: false, defaultValue: false, input: false },
+        // Set by the platform administration (SPR-011); never accepted from clients.
+        disabledAt: { type: 'date', required: false, input: false },
       },
     },
     session: {
@@ -147,6 +149,22 @@ export function createAuth(deps: AuthDependencies) {
       max: 100,
       customRules: IP_RATE_LIMITS,
       customStorage: { consume: (key, rule) => deps.rateLimit.consume(`ip:${key}`, rule) },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          // Blocked accounts cannot open sessions (sign-in, reset-password auto sign-in, verification auto sign-in).
+          before: async (session) => {
+            const user = await deps.prisma.user.findUnique({
+              where: { id: session.userId },
+              select: { disabledAt: true },
+            });
+            if (user?.disabledAt) {
+              throw new APIError('FORBIDDEN', { message: 'This account is disabled.', code: 'ACCOUNT_DISABLED' });
+            }
+          },
+        },
+      },
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {

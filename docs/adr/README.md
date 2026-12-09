@@ -18,3 +18,4 @@ Never edit the decision of an accepted ADR silently.
 | [0010](ADR-0010-realtime-pubb.md) | Realtime notifications with Pubb | Proposed |
 | [0011](ADR-0011-booking-modes.md) | Booking modes (sessions, rentals) and booking unit | Accepted (decision) |
 | [0012](ADR-0012-tenant-kinds-platform-onboarding.md) | Tenant kinds (Organization/Agency), platform-managed onboarding, Turkish-only | Accepted |
+| [0013](ADR-0013-support-access.md) | Support access (no impersonation) and account blocking | Proposed |

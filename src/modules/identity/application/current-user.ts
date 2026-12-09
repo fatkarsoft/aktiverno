@@ -33,7 +33,8 @@ export async function getCurrentSession(
   headers: Headers,
 ): Promise<{ user: CurrentUser; activeOrganizationId: string | null } | null> {
   const session = await auth().api.getSession({ headers });
-  if (!session) return null;
+  // Blocking revokes sessions; this also covers a request racing the revocation.
+  if (!session || session.user.disabledAt) return null;
   return { user: toCurrentUser(session.user), activeOrganizationId: session.session.activeOrganizationId ?? null };
 }
 

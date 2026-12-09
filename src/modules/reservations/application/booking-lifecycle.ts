@@ -516,7 +516,11 @@ export type BookingHistoryEntry = {
 
 /** What happened to a booking, as recorded in the caller's organization's audit log (`booking:read`). */
 export async function getBookingHistory(ctx: AuthenticatedContext, bookingId: string): Promise<BookingHistoryEntry[]> {
-  const orgCtx = await authorize(ctx, 'booking:read');
+  return bookingHistoryIn(await authorize(ctx, 'booking:read'), bookingId);
+}
+
+/** `getBookingHistory` for an already authorized organization context (also used under support access, SPR-011). */
+export async function bookingHistoryIn(orgCtx: OrganizationContext, bookingId: string): Promise<BookingHistoryEntry[]> {
   await readOne(orgCtx, bookingId); // 404 unless visible to this organization
   const entries = await auditTrail(orgCtx.organization.organizationId, { type: 'booking', id: bookingId });
   const names = await userNames(entries.flatMap((e) => (e.actorUserId ? [e.actorUserId] : [])));

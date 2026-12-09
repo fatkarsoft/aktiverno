@@ -78,3 +78,19 @@ model OrganizationProfile {
   @@index([kind])
   @@map("organization_profile")
 }
+
+/// Time-limited, read-only support access of a platform admin to one organization (Q-13, SPR-011-T003).
+/// Every read made under it is audited on the organization with the access id.
+model SupportAccess {
+  id             String    @id @db.Uuid
+  organizationId String    @map("organization_id")
+  adminUserId    String    @map("admin_user_id")
+  reason         String
+  startedAt      DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  endedAt        DateTime? @map("ended_at") @db.Timestamptz(3)
+
+  @@index([organizationId, startedAt])
+  @@index([adminUserId, expiresAt])
+  @@map("support_access")
+}

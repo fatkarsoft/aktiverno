@@ -1,12 +1,66 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 10 (dashboards & calendar)
+Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 11 (platform administration, without subscriptions)
 
 ## Current Branch
-`feature/dashboards` (based on `main` `71d16c2`).
+`feature/platform-admin` (based on `main` `988280c`).
 
 ## Working Agreement (owner, 2026-12-08)
+- "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
+- Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.
+- Owner runs locally: `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:deploy` (or `pnpm db:migrate`),
+  `pnpm db:seed`, `pnpm dev`, `pnpm worker`. After pulling new migrations: `pnpm db:migrate` + `pnpm db:generate`, then restart dev.
+- The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it is preserved (stash/pop) when updating and
+  never committed.
+- After pulling: `pnpm install` when `package.json` changed, `pnpm db:migrate` + `pnpm db:generate` when migrations arrived;
+  tell the owner explicitly each time.
+
+## Last Completed Task
+Sprint 10 (PR #27/#28), sidebar (#29), top bar (#30), wide layout (#31).
+
+## Current Task
+SPR-011-T001…T003 → IN_REVIEW. T004 subscriptions/plans: DEFERRED (owner 2026-12-09: "abonelik hariç diğerleri").
+
+## Summary of Changes (SPR-011)
+- Migration `20261209120000_platform_admin`: `user.disabled_at`, `support_access`, `audit_log(occurred_at)` index.
+- Identity: `setUserDisabled` (locks the user row, deletes sessions), `revokeUserSessions`; auth `databaseHooks.session.create`
+  refuses blocked users (`ACCOUNT_DISABLED`); `getCurrentSession` treats them as signed out. Sign-in screen message.
+- Organizations: `platform-users.ts` (list/search/detail/block/sign-out/link), `platform-audit.ts` (search with names,
+  `views` toggle), `support-access.ts` (start/end/list, `authorizeSupport` → read-only `OrganizationContext`,
+  `listOwnSupportAccesses` for `audit:read`). Audit: `searchAuditLog`. Reservations: `listBookingsIn`, `bookingHistoryIn`,
+  `support.ts` (`supportListBookings`, `supportGetBooking`, each read audited with `supportAccessId`).
+- API: `/admin/users…`, `/admin/audit`, `/admin/organizations/{id}/support-access`, `/admin/organizations/{id}/support/bookings…`,
+  `/organization/support-accesses` (OpenAPI updated).
+- UI: admin nav Organizasyonlar / Kullanıcılar / Kayıtlar; `/admin/users`, `/admin/users/[id]`, `/admin/audit`, support panel
+  on the organization page, `/admin/organizations/[id]/support[/bookingId]` (read-only `BookingDetail`); tenant
+  Ayarlar → Organizasyon lists support accesses. Breadcrumb duplicate-key fix on admin organization pages.
+- ADR-0013 (Proposed): support access without impersonation, account blocking.
+- Commands: `pnpm check` ✓ (158 unit); `pnpm test:integration` ✓ (114, 18 files; new `platform-admin.int.test.ts`);
+  `pnpm build` ✓; Playwright as admin@ and organizasyon@ at 1440/390 px — users, user detail, audit, organization +
+  support panel, support bookings and booking detail, tenant settings: no console errors, no horizontal overflow.
+
+- PR #32 review P2s fixed in the same PR: the caller's open support access is looked up on its own (not only among the
+  latest 20); sessions are also deleted on unblock (a sign-in racing the block cannot survive it); audit `from`/`to` must be
+  real calendar dates (422 otherwise); the audit page retries only a bad cursor. Tests added for each.
+
+## Next Action
+1. This PR: CI green and no P1/security finding → merge; sync the owner's clone. New migration → owner runs
+   `pnpm db:migrate` + `pnpm db:generate` and restarts `pnpm dev`.
+2. Owner: confirm ADR-0013; later decide subscriptions/plans (SPR-011-T004).
+
+---
+
+## History (previous handoffs)
+
+### 2026-12-09 — Sprint 10 / design
+#### Last Agent
+Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 10 (dashboards & calendar)
+
+#### Current Branch
+`feature/dashboards` (based on `main` `71d16c2`).
+
+#### Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
 - Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.
 - Owner runs locally: `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:deploy` (or `pnpm db:migrate`),
@@ -17,14 +71,14 @@ Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 10 (dashboards & calendar)
 - After pulling: `pnpm install` when `package.json` changed, `pnpm db:migrate` + `pnpm db:generate` when migrations arrived;
   tell the owner explicitly each time.
 
-## Last Completed Task
+#### Last Completed Task
 Sprint 9 (PR #24 + #25) and the migration drift fix (PR #26). The owner verified live realtime locally (2026-12-09): channel
 auth 200, a new agency request appeared on the provider's screen without reload.
 
-## Current Task
+#### Current Task
 SPR-010 → IN_REVIEW: start pages, calendar, filters.
 
-## Summary of Changes (SPR-010)
+#### Summary of Changes (SPR-010)
 - `reservations/application/dashboard.ts`: `getDashboard` (kind-specific), `listBookingParties`; `bookings.ts` exports
   `toViews`, `bookingInclude`, `scopeOf`; list filters `partyId` (providers: agency id or `direct`; agencies: provider id) and
   `q` (reference contains, upper-cased / guest name contains, case-insensitive); all OR conditions combined under `AND`.
@@ -38,13 +92,13 @@ SPR-010 → IN_REVIEW: start pages, calendar, filters.
 - Commands: `pnpm check` ✓ (158 unit); `pnpm test:integration` ✓ (110, 17 files; new `dashboard.int.test.ts`); browser run
   as organizasyon@ and acente@: home, calendar, list — no console errors.
 
-## Design change (2026-12-09, owner request)
+#### Design change (2026-12-09, owner request)
 Top header replaced by a left sidebar: `src/features/shell/app-shell.tsx` (`AppShell` used by the `(app)` and `(admin)` layouts;
 `app-header.tsx` removed). Desktop: fixed `w-72` sidebar; below `lg`: top bar + drawer (React Aria modal, closes on navigation).
 The active item uses `bg-primary_hover` (the old `bg-active` class did not exist). Browser run: desktop (provider, admin) and
 390 px phone (drawer, navigation closes it), no console errors.
 
-## Top bar (2026-12-09, owner request)
+#### Top bar (2026-12-09, owner request)
 Choices: quick search, bell, new booking button, breadcrumbs; sticky. `src/features/shell/topbar.tsx` (`Breadcrumbs`,
 `QuickSearch` — React Aria ComboBox over `GET /bookings/search`, `AttentionBell` — `GET /bookings/attention`, refreshed by
 realtime `booking.changed`, navigation, opening and 60 s polling when not live, `NewBookingButton`); `AppShell` renders it for
@@ -54,19 +108,18 @@ PR #30 review P2s fixed in the same PR: icon-only "Yeni randevu" keeps an access
 becomes live; `/admin/organizations` crumb links to `/admin`; bell items ranked by hold deadline. The bell's "Tümünü gör" link
 (`/bookings?status=PENDING`) already includes change requests (`needsDecision`).
 
-## Wide layout (2026-12-09, owner request)
+#### Wide layout (2026-12-09, owner request)
 Empty side areas on wide screens filled: see UI_GUIDELINES "Layout on wide screens". Branch `feature/wide-layout`.
 Commands: `pnpm check` ✓ (158 unit); `pnpm test:integration` ✓ (110, 17 files); `pnpm build` ✓; Playwright run over home,
 booking detail, new booking, calendar, activity editor, org settings, booking rules at 1920/1366/820/390 px — no console
 errors, no horizontal overflow. New messages → the owner restarts `pnpm dev`.
 
-## Next Action
+#### Next Action
 1. This PR: CI green and no P1/security finding → merge; sync the owner's clone (no new dependency or migration).
 2. Sprint 11: platform administration (users, plans, audit viewer, support access).
 
 ---
 
-## History (previous handoffs)
 
 ### 2026-12-09 — Sprint 9
 #### Last Agent

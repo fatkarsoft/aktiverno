@@ -4,12 +4,14 @@ import {
   Building07,
   Calendar,
   CalendarCheck01,
+  ClipboardCheck,
   Compass03,
   Home02,
   LogOut01,
   Menu02,
   Settings01,
   Truck01,
+  Users01,
   XClose,
 } from '@untitledui/icons';
 import { useTranslations } from 'next-intl';
@@ -171,7 +173,11 @@ function Sidebar({
             ]
           : [{ href: '/providers', label: t('providers.nav'), icon: Building07 }]),
       ]
-    : [{ href: '/admin', label: t('admin.nav'), icon: Building07 }];
+    : [
+        { href: '/admin', label: t('admin.nav'), icon: Building07 },
+        { href: '/admin/users', label: t('admin.navUsers'), icon: Users01 },
+        { href: '/admin/audit', label: t('admin.navAudit'), icon: ClipboardCheck },
+      ];
   const footerNav = workspace
     ? [
         { href: '/settings', label: t('app.nav.settings'), icon: Settings01 },
@@ -180,7 +186,11 @@ function Sidebar({
     : [];
 
   const isCurrent = (href: string) =>
-    href === '/' || href === '/admin' ? pathname === href : pathname.startsWith(href);
+    href === '/'
+      ? pathname === href
+      : href === '/admin'
+        ? pathname === href || pathname.startsWith('/admin/organizations')
+        : pathname.startsWith(href);
   const [signOutFailed, setSignOutFailed] = useState(false);
   const signOut = async () => {
     setSignOutFailed(false);

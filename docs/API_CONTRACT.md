@@ -54,6 +54,7 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `POST /me/active-organization` | Switch active organization `{ organizationId }` → 204; non-member → 404 | U | membership |
 | `GET /organizations` | My organizations (created by the platform admin, ADR-0012) | U | – |
 | `GET/PATCH /organization` | Active organization profile (GET: any member, incl. own roles/permissions); PATCH cannot change `kind` (422) | O/P | PATCH: `organization:update` |
+| `GET /organization/support-accesses` | Who from Aktiverno opened support access, when and why (ADR-0013, S11) | O/P | `audit:read` |
 | `GET /members`, `PATCH/DELETE /members/{id}` | Members (GET: any member; PATCH `{role}`; DELETE also = leave). Owner role only granted/changed by owners; last owner protected (409 `LAST_OWNER`) | O/P | `member:update` / `member:remove` |
 | `GET /members`, `POST /members` | Members (with `passwordSet`); add `{name, email, role}` → `{member, setPasswordLink}` (new addresses only: 409 `ALREADY_MEMBER` / `EMAIL_IN_USE`) | O/P | GET: any member; POST: `member:invite` |
 | `POST /members/{id}/set-password-link` | New set-password link while the member has no password (409 `PASSWORD_ALREADY_SET`) | O/P | `member:invite` |
@@ -94,7 +95,12 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `GET /admin/organizations`, `POST /admin/organizations` | List; create organization/agency with first user `{…profile, kind, owner: {name, email}}` → `{organizationId, owner, setPasswordLink}` (ADR-0012) | A | platform admin (others 404) |
 | `GET /admin/organizations/{id}`, `PATCH /admin/organizations/{id}` | Profile + members; suspend/reactivate `{status}` | A | platform admin |
 | `POST /admin/organizations/{id}/members/{memberId}/set-password-link` | New set-password link for a member without password | A | platform admin |
-| `GET /admin/audit-logs`, `PUT /admin/organizations/{id}/subscription` | Platform admin (later, S11) | A | platform admin |
+| `GET /admin/users?[q][&status][&cursor]`, `GET/PATCH /admin/users/{id}` | Every account with memberships; detail with open sessions and last activity; `{blocked}` blocks (sessions end, sign-in refused `ACCOUNT_DISABLED`) or unblocks; platform admin accounts 409 `PLATFORM_ADMIN_ACCOUNT` (S11) | A | platform admin (reads audited) |
+| `DELETE /admin/users/{id}/sessions`, `POST /admin/users/{id}/set-password-link` | Sign out everywhere → `{sessionsRevoked}`; new set-password link (409 `PASSWORD_ALREADY_SET`) | A | platform admin |
+| `GET /admin/audit?[organizationId][&actorUserId][&actorType][&action][&targetType][&targetId][&from][&to][&views][&cursor]` | Audit log, newest first; `action` exact or prefix ending in `.`/`_`; admin page views hidden unless `views=true` (S11) | A | platform admin (read audited) |
+| `GET/POST/DELETE /admin/organizations/{id}/support-access` | Support access (ADR-0013): `{mine, recent}`; open `{reason ≥10, minutes 30\|60\|120}` → 201 (409 `SUPPORT_ACCESS_ACTIVE`); end → 204 | A | platform admin |
+| `GET /admin/organizations/{id}/support/bookings`, `GET …/support/bookings/{bookingId}` | Bookings (same query as `GET /bookings`) and one booking `{booking, history}` under an open support access; 403 `SUPPORT_ACCESS_REQUIRED` otherwise | A | open support access (every read audited) |
+| `PUT /admin/organizations/{id}/subscription` | Subscriptions/plans (deferred by the owner) | A | platform admin |
 | `GET /health/live`, `GET /health/ready` | Health checks (outside v1 auth) | – | – |
 
 Custom actions use the `:{verb}` suffix (Google AIP style) for state transitions instead of generic PATCH of `status`.

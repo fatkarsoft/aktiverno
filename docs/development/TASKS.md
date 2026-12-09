@@ -193,5 +193,14 @@ specific unit assignment is not needed for now.
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| SPR-010-T001 | `GET /dashboard` (provider: today + sessions occupancy + next + week; agency: upcoming + waiting + next + week), `GET /bookings/parties`, list filters `partyId` / `q` | IN_REVIEW | `dashboard.int.test.ts` ✓ |
-| SPR-010-T002 | Start pages, Takvim (week grid, TD-015), filter bar on Randevular and Takvim | IN_REVIEW | browser run ✓ (both kinds, no console errors) |
+| SPR-010-T001 | `GET /dashboard` (provider: today + sessions occupancy + next + week; agency: upcoming + waiting + next + week), `GET /bookings/parties`, list filters `partyId` / `q` | DONE | `dashboard.int.test.ts` ✓ (PR #27/#28) |
+| SPR-010-T002 | Start pages, Takvim (week grid, TD-015), filter bar on Randevular and Takvim | DONE | browser run ✓ (both kinds, no console errors) |
+
+## Sprint 11 — Platform administration (started 2026-12-09; subscriptions/plans deferred by the owner)
+
+| ID | Description | Status | Verification |
+|---|---|---|---|
+| SPR-011-T001 | Admin user management: list/search users, detail (memberships, sessions), block/unblock (sessions revoked, sign-in refused), revoke sessions, set-password link; audited | IN_REVIEW | `platform-admin.int.test.ts` ✓; browser run ✓ |
+| SPR-011-T002 | Platform audit viewer `/admin/audit` (filters, cursor pagination; organization detail links to it); reads audited; admin page views hidden by default | IN_REVIEW | `platform-admin.int.test.ts` ✓; browser run ✓ |
+| SPR-011-T003 | Support access (Q-13, ADR-0013): reason + time limit, read-only booking list/detail of one organization, every read audited; owners see support accesses | IN_REVIEW | `platform-admin.int.test.ts` ✓; browser run ✓ |
+| SPR-011-T004 | Subscriptions/plans (FR-ADM-02) | DEFERRED | owner 2026-12-09: later |

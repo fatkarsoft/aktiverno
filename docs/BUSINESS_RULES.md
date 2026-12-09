@@ -160,7 +160,7 @@ stateDiagram-v2
 | Q-10 | When a partnership is suspended/terminated, what happens to existing future bookings? | Remain valid; operator decides. |
 | Q-11 | Can any organization self-enable OPERATOR/PARTNER, or does a platform admin approve? | **DECIDED 2026-12-08:** Self-service, admin can suspend. |
 | Q-12 | Subscription plans: names, limits (users, activities, bookings), trial, billing provider? | **DECIDED 2026-12-08:** None for now; later manual plan assignment by admin (Sprint 11), no billing integration. |
-| Q-13 | May platform admins view tenant booking/guest data for support? | Only via audited "support access" with reason. |
+| Q-13 | May platform admins view tenant booking/guest data for support? | Only via audited "support access" with reason — implemented S11 (ADR-0013, proposed): 30–120 min, read-only, visible to the tenant. |
 | Q-14 | How far in advance can sessions be booked (booking horizon)? | **DECIDED 2026-12-08:** 3 months (90 days); sessions generated 90 days ahead. |
 | Q-15 | What guest data must be collected (name, phone, nationality, passport, hotel room, age, weight for balloons)? | **DECIDED 2026-12-08:** lead guest name + phone required; hotel/pickup, notes optional. |
 | Q-16 | Do partners pay operators through the platform? Any need for current-account (cari) tracking in MVP? | No payments; receivable report only. |

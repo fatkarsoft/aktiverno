@@ -102,3 +102,4 @@ export type {
   ProviderDashboard,
   SessionToday,
 } from '../application/dashboard';
+export { supportGetBooking, supportListBookings } from '../application/support';

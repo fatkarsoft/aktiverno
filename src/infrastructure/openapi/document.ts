@@ -6,6 +6,8 @@ import {
   addMemberSchema,
   adminCreateOrganizationSchema,
   adminUpdateOrganizationSchema,
+  adminUpdateUserSchema,
+  startSupportAccessSchema,
   setActiveOrganizationSchema,
   updateOrganizationSchema,
 } from '@/modules/organizations';
@@ -234,6 +236,166 @@ export function buildOpenApiDocument(serverUrl = '/') {
           },
         },
       },
+      '/api/v1/admin/organizations/{id}/support-access': {
+        parameters: [idParameter],
+        get: {
+          operationId: 'adminListSupportAccesses',
+          tags: ['platform-admin'],
+          summary: "Support accesses to an organization: the caller's open one (`mine`) and the latest by any admin",
+          responses: { '200': { description: '`{ mine, recent }`.' }, '404': problemResponse('Not found.') },
+        },
+        post: {
+          operationId: 'adminStartSupportAccess',
+          tags: ['platform-admin'],
+          summary: 'Open a read-only, audited, time-limited support access with a reason (Q-13)',
+          requestBody: jsonBody(startSupportAccessSchema),
+          responses: {
+            '201': { description: 'The access.' },
+            '404': problemResponse('Not found.'),
+            '409': problemResponse('An access is already open (SUPPORT_ACCESS_ACTIVE).'),
+            '422': problemResponse('Reason shorter than 10 characters or invalid duration.'),
+          },
+        },
+        delete: {
+          operationId: 'adminEndSupportAccess',
+          tags: ['platform-admin'],
+          summary: "End the caller's open support access early",
+          responses: { '204': { description: 'Ended (or none was open).' } },
+        },
+      },
+      '/api/v1/admin/organizations/{id}/support/bookings': {
+        parameters: [idParameter],
+        get: {
+          operationId: 'supportListBookings',
+          tags: ['platform-admin'],
+          summary: "The organization's bookings under an open support access (same query as listBookings; audited)",
+          responses: {
+            '200': { description: '`{ data: Booking[], nextCursor }`.' },
+            '403': problemResponse('No open support access (SUPPORT_ACCESS_REQUIRED).'),
+          },
+        },
+      },
+      '/api/v1/admin/organizations/{id}/support/bookings/{bookingId}': {
+        parameters: [idParameter, pathParameter('bookingId')],
+        get: {
+          operationId: 'supportGetBooking',
+          tags: ['platform-admin'],
+          summary: 'One booking with its history under an open support access (audited)',
+          responses: {
+            '200': { description: '`{ booking, history }`.' },
+            '403': problemResponse('No open support access (SUPPORT_ACCESS_REQUIRED).'),
+            '404': problemResponse('Not found.'),
+          },
+        },
+      },
+      '/api/v1/admin/users': {
+        get: {
+          operationId: 'adminListUsers',
+          tags: ['platform-admin'],
+          summary: 'Every account with its memberships, newest first (audited read)',
+          parameters: [
+            { name: 'q', in: 'query', required: false, schema: { type: 'string', minLength: 2, maxLength: 100 } },
+            {
+              name: 'status',
+              in: 'query',
+              required: false,
+              schema: { type: 'string', enum: ['active', 'blocked', 'admin'] },
+            },
+            { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1 } },
+            { name: 'cursor', in: 'query', required: false, schema: { type: 'string' } },
+          ],
+          responses: {
+            '200': { description: '`{ data: User[], nextCursor }`.' },
+            '404': problemResponse('Not a platform admin.'),
+          },
+        },
+      },
+      '/api/v1/admin/users/{id}': {
+        parameters: [idParameter],
+        get: {
+          operationId: 'adminGetUser',
+          tags: ['platform-admin'],
+          summary: 'One account: memberships, password status, open sessions, last activity (audited read)',
+          responses: { '200': { description: 'The user.' }, '404': problemResponse('Not found.') },
+        },
+        patch: {
+          operationId: 'adminSetUserBlocked',
+          tags: ['platform-admin'],
+          summary: 'Block (sessions end, sign-in refused with ACCOUNT_DISABLED) or unblock an account',
+          requestBody: jsonBody(adminUpdateUserSchema),
+          responses: {
+            '200': { description: 'The user.' },
+            '404': problemResponse('Not found.'),
+            '409': problemResponse('Platform admin account (PLATFORM_ADMIN_ACCOUNT).'),
+          },
+        },
+      },
+      '/api/v1/admin/users/{id}/sessions': {
+        parameters: [idParameter],
+        delete: {
+          operationId: 'adminRevokeUserSessions',
+          tags: ['platform-admin'],
+          summary: 'Sign the user out everywhere',
+          responses: { '200': { description: '`{ sessionsRevoked }`.' }, '404': problemResponse('Not found.') },
+        },
+      },
+      '/api/v1/admin/users/{id}/set-password-link': {
+        parameters: [idParameter],
+        post: {
+          operationId: 'adminIssueUserSetPasswordLink',
+          tags: ['platform-admin'],
+          summary: 'New set-password link (7 days) for a user without a password',
+          responses: {
+            '201': { description: '`{ url, expiresAt }`.' },
+            '404': problemResponse('Not found.'),
+            '409': problemResponse('Password already set (PASSWORD_ALREADY_SET).'),
+          },
+        },
+      },
+      '/api/v1/admin/audit': {
+        get: {
+          operationId: 'adminSearchAudit',
+          tags: ['platform-admin'],
+          summary: 'The audit log, newest first; filters combine (the read itself is audited)',
+          parameters: [
+            ...['organizationId', 'actorUserId', 'targetType', 'targetId'].map((name) => ({
+              name,
+              in: 'query' as const,
+              required: false,
+              schema: { type: 'string' },
+            })),
+            {
+              name: 'actorType',
+              in: 'query',
+              required: false,
+              schema: { type: 'string', enum: ['USER', 'SYSTEM', 'PLATFORM_ADMIN'] },
+            },
+            {
+              name: 'action',
+              in: 'query',
+              required: false,
+              description: 'Exact action or a prefix ending in `.` or `_` (e.g. `booking.`).',
+              schema: { type: 'string' },
+            },
+            {
+              name: 'views',
+              in: 'query',
+              required: false,
+              description: "`true`: include platform admins' page views (hidden by default).",
+              schema: { type: 'string', enum: ['true', 'false'] },
+            },
+            { name: 'from', in: 'query', required: false, schema: { type: 'string', format: 'date' } },
+            { name: 'to', in: 'query', required: false, schema: { type: 'string', format: 'date' } },
+            { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1 } },
+            { name: 'cursor', in: 'query', required: false, schema: { type: 'string' } },
+          ],
+          responses: {
+            '200': { description: '`{ data: AuditEntry[], nextCursor }`.' },
+            '404': problemResponse('Not a platform admin.'),
+            '422': problemResponse('Invalid filter or CURSOR_INVALID.'),
+          },
+        },
+      },
       '/api/v1/members': {
         get: {
           operationId: 'listMembers',
@@ -308,6 +470,17 @@ export function buildOpenApiDocument(serverUrl = '/') {
             '401': problemResponse('Not signed in.'),
             '403': problemResponse('Missing permission, suspended organization or cross-origin request.'),
             '422': problemResponse('Invalid body (VALIDATION_FAILED).'),
+          },
+        },
+      },
+      '/api/v1/organization/support-accesses': {
+        get: {
+          operationId: 'listOwnSupportAccesses',
+          tags: ['organizations'],
+          summary: 'Who from Aktiverno opened support access to the active organization, when and why (audit:read)',
+          responses: {
+            '200': { description: '`{ data: SupportAccess[] }`.' },
+            '403': problemResponse('No permission.'),
           },
         },
       },

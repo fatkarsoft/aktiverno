@@ -198,6 +198,14 @@ Primary key `(organization_id, scope, key)`. Retention 24–72 h.
 ### audit_log
 `id`, `occurred_at`, `actor_user_id?`, `actor_type` (`USER`, `SYSTEM`, `PLATFORM_ADMIN`), `organization_id?`, `action`, `target_type`, `target_id`,
 `ip?`, `user_agent?`, `changes jsonb` (no secrets, minimal personal data), `request_id`. Insert-only for the app DB role (UPDATE/DELETE revoked; TD-013).
+Index `(occurred_at)` for the platform-wide audit viewer (S11).
+
+### support_access (organizations, S11, ADR-0013)
+`id`, `organization_id`, `admin_user_id`, `reason`, `started_at`, `expires_at`, `ended_at` (null while open). Indexes
+`(organization_id, started_at)` and `(admin_user_id, expires_at)`. An access is open while `ended_at IS NULL AND expires_at > now()`.
+
+### user.disabled_at (identity, S11)
+Set when the platform administration blocks the account; sign-in refused, sessions deleted (ADR-0013).
 
 ## 5. Overbooking Prevention (ADR-0004)
 

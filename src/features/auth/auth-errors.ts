@@ -9,7 +9,14 @@ export type AuthErrorMessage =
   | { kind: 'invalidToken' }
   | {
       kind: 'message';
-      key: 'invalidCredentials' | 'rateLimited' | 'passwordTooShort' | 'passwordTooLong' | 'invalidEmail' | 'generic';
+      key:
+        | 'invalidCredentials'
+        | 'accountDisabled'
+        | 'rateLimited'
+        | 'passwordTooShort'
+        | 'passwordTooLong'
+        | 'invalidEmail'
+        | 'generic';
       values?: Record<string, number>;
     };
 
@@ -29,6 +36,9 @@ export function authErrorMessage(failure: AuthFailure): AuthErrorMessage {
   switch (failure.code) {
     case 'INVALID_EMAIL_OR_PASSWORD':
       return { kind: 'message', key: 'invalidCredentials' };
+    // Raised only after the password was verified (session hook), so it reveals nothing to a guesser.
+    case 'ACCOUNT_DISABLED':
+      return { kind: 'message', key: 'accountDisabled' };
     case 'EMAIL_NOT_VERIFIED':
       return { kind: 'notVerified' };
     case 'INVALID_TOKEN':

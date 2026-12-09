@@ -126,10 +126,10 @@ IDs: `FR-<AREA>-<NN>`. Status: all **[PROPOSED]** unless marked. Business rules 
 
 | ID | Requirement |
 |---|---|
-| FR-ADM-01 | List organizations and agencies, create them with their first user, suspend/reactivate them, issue set-password links (S4b); search and user management later. |
+| FR-ADM-01 | List organizations and agencies, create them with their first user, suspend/reactivate them, issue set-password links (S4b); list/search users, block/unblock them, sign them out everywhere (S11). |
 | FR-ADM-02 | Manage subscription plan and status manually per organization (Q-12). |
-| FR-ADM-03 | View audit log. |
-| FR-ADM-04 | Admin access to tenant data is audited and limited to support needs (Q-13). |
+| FR-ADM-03 | View audit log: filters by organization, topic, actor type, dates, user; admin page views hidden by default (S11). |
+| FR-ADM-04 | Admin access to tenant data is audited and limited to support needs (Q-13): time-limited support access with a reason, read-only, visible to the tenant (ADR-0013, S11). |
 
 ## AUD — Audit
 
