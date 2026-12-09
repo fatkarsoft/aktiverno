@@ -72,3 +72,16 @@ Tokens are centralized in the Tailwind theme (`src/ui/styles/theme.css`); compon
 - Links and menus use React Aria components; `src/ui/providers.tsx` wires React Aria navigation to the Next.js router.
 - Screen code lives in `src/features/<area>/`; `src/app/**/page.tsx` stays thin.
 
+
+## Layout on wide screens (2026-12-09)
+
+- The content area is up to 1920 px wide (`AppShell` main: `max-w-[1920px]`), padded `px-4` / `md:px-8` / `2xl:px-10`.
+- Lists and card grids use the full width; card grids add columns at `xl`/`2xl`.
+- Detail and form pages use two columns from `xl` (1280 px): main content left, a sticky side column right (booking detail:
+  change requests + history; new/edit booking: summary + actions; activity editor: status, resources, requirements).
+  Below `xl` the side column stacks under (or, for the activity editor, above) the main column.
+- Short settings forms use `SideLayout` + `InfoPanel` (`src/features/shared/side-layout.tsx`): form capped at 48rem, an
+  explanatory panel beside it from `xl`.
+- The start page uses larger KPI cards with icons and a 3:2 panel grid; the calendar shows 7 columns from `xl`
+  (2 on `sm`, 4 on `lg`) and stretches the day columns to the viewport height.
+- Check every layout change at 390, 820, 1366 and 1920 px: no horizontal overflow.

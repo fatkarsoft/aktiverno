@@ -77,22 +77,37 @@ export function ActivityEditor({
           )}
         </div>
       </div>
-      <StatusPanel url={url} headers={headers} activity={a} readiness={detail.readiness} canManage={canManage} />
-      {a.bookingMode === 'RENTAL' && <RentalCheck activityId={a.id} unit={a.bookingUnit} />}
-      <DetailsForm url={url} headers={headers} activity={a} defaults={defaults} canManage={canManage} />
-      {a.bookingUnit === 'PARTICIPANT' && (
-        <CategoriesForm url={url} headers={headers} activity={a} canManage={canManage} />
-      )}
-      <RequirementsForm url={url} headers={headers} activity={a} detail={detail} pools={pools} canManage={canManage} />
-      <PricesForm
-        // remount when categories change: price columns follow the category codes
-        key={a.categories.map((c) => c.code).join('|')}
-        url={url}
-        headers={headers}
-        activity={a}
-        table={prices}
-        canManage={canManagePrices}
-      />
+      {/* Wide screens: settings on the left; status, checks and resources on the right (owner request 2026-12-09).
+          The side column comes first in the DOM so narrow screens show the status panel on top. */}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(360px,440px)] 2xl:grid-cols-[minmax(0,1fr)_520px]">
+        <aside className="flex min-w-0 flex-col gap-6 xl:col-start-2 xl:row-start-1">
+          <StatusPanel url={url} headers={headers} activity={a} readiness={detail.readiness} canManage={canManage} />
+          {a.bookingMode === 'RENTAL' && <RentalCheck activityId={a.id} unit={a.bookingUnit} />}
+          <RequirementsForm
+            url={url}
+            headers={headers}
+            activity={a}
+            detail={detail}
+            pools={pools}
+            canManage={canManage}
+          />
+        </aside>
+        <div className="flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-start-1">
+          <DetailsForm url={url} headers={headers} activity={a} defaults={defaults} canManage={canManage} />
+          {a.bookingUnit === 'PARTICIPANT' && (
+            <CategoriesForm url={url} headers={headers} activity={a} canManage={canManage} />
+          )}
+          <PricesForm
+            // remount when categories change: price columns follow the category codes
+            key={a.categories.map((c) => c.code).join('|')}
+            url={url}
+            headers={headers}
+            activity={a}
+            table={prices}
+            canManage={canManagePrices}
+          />
+        </div>
+      </div>
     </div>
   );
 }

@@ -41,7 +41,7 @@ export default async function AgencyBookPage({
     categories: a.categories.map((c) => ({ code: c.code, name: c.name })),
   }));
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <Button
         color="link-gray"
         size="sm"

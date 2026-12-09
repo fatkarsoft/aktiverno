@@ -121,7 +121,8 @@
       "waiting": "Organizasyon onayı bekleyen",
       "openCalendar": "Takvimi aç",
       "allBookings": "Tüm randevular",
-      "direct": "Direkt"
+      "direct": "Direkt",
+      "weekPeople": "{count} kişi"
     },
     "menu": "Ana menü",
     "openMenu": "Menüyü aç",
@@ -725,7 +726,9 @@
       "activityLabel": "Aktivite",
       "changeHint": "Bu değişiklik organizasyonun onayına gider. Onaylanana kadar mevcut randevu geçerlidir; yeni yer 24 saat (ya da satış kapanana kadar) sizin için ayrılır.",
       "submitChangeRequest": "Değişiklik talebi gönder",
-      "save": "Değişiklikleri kaydet"
+      "save": "Değişiklikleri kaydet",
+      "summary": "Özet",
+      "summaryEmpty": "Fiyatı görmek için saat ve kişi sayısını seçin."
     },
     "detail": {
       "when": "Tarih ve saat",
@@ -902,5 +905,38 @@
     "newRequest": "Yeni talep",
     "seeAll": "Tümünü gör",
     "newBooking": "Yeni randevu"
+  },
+  "help": {
+    "title": "Bilgi",
+    "org": {
+      "kind": "Hesap türü",
+      "kindDesc": "{kind}. Tür, Aktiverno yönetimi tarafından belirlenir.",
+      "role": "Rolünüz",
+      "team": "Ekip",
+      "teamDesc": "Çalışanları Ekip sekmesinden ekleyebilir, rollerini görebilirsiniz.",
+      "visible": "Kimler görür?",
+      "visibleProvider": "Organizasyon adınız ve iletişim bilgileriniz, randevu alan acentelere gösterilir.",
+      "visibleAgency": "Acente adınız, randevu talebi gönderdiğiniz organizasyonlara gösterilir."
+    },
+    "booking": {
+      "cutoff": "Satış kapanışı",
+      "cutoffDesc": "Randevu saatine bu kadar dakika kala yeni randevu alınamaz. Acente talepleri de en geç bu süreye kadar onay bekler.",
+      "cancel": "Ücretsiz iptal sınırı",
+      "cancelDesc": "Acenteler onaylı randevuyu başlangıca bu kadar dakika kalana kadar iptal edebilir veya değiştirebilir; sonrasında yalnızca siz iptal edebilirsiniz.",
+      "policy": "İptal politikası",
+      "policyDesc": "Acentelerin aktivite sayfasında gördüğü açıklama metni.",
+      "override": "Aktiviteye özel",
+      "overrideDesc": "Her aktivitenin kendi sayfasında bu değerleri ayrıca değiştirebilirsiniz."
+    },
+    "admin": {
+      "kinds": "Organizasyon mu, acente mi?",
+      "kindsDesc": "Organizasyon aktivitelerini ve kapasitesini yönetir; acente organizasyonlardan randevu alır. Tür sonradan değiştirilemez.",
+      "owner": "İlk kullanıcı",
+      "ownerDesc": "Girdiğiniz kişi hesabın sahibi olur ve kendi ekibini ekleyebilir.",
+      "link": "Şifre belirleme linki",
+      "linkDesc": "Hesap oluşunca bir link gösterilir. Linki kişiye siz iletirsiniz; 7 gün geçerlidir ve tek kullanımlıktır.",
+      "later": "Sonrası",
+      "laterDesc": "Hesabı organizasyon sayfasından askıya alabilir veya yeni link üretebilirsiniz."
+    }
   }
 }

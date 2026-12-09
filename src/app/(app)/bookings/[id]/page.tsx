@@ -26,7 +26,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
   const history = await getBookingHistory(active, id);
   const isProvider = active.organization.kind === 'PROVIDER';
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <Button color="link-gray" size="sm" href="/bookings" iconLeading={<ArrowLeft data-icon />} className="self-start">
         {t('title')}
       </Button>

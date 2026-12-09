@@ -80,17 +80,30 @@ export function SessionsManager({
           </p>
         </div>
       </div>
-      <Schedules activityId={activity.id} schedules={schedules} headers={headers} canManage={canManage} week={week} />
       {activity.status !== 'ACTIVE' && <FormAlert tone="info">{t('notActive')}</FormAlert>}
-      <WeekSessions
-        activityId={activity.id}
-        unit={activity.bookingUnit}
-        sessions={sessions}
-        availability={availability}
-        headers={headers}
-        canManage={canManage}
-        week={week}
-      />
+      {/* Wide screens: plans on the left, the week's times on the right (owner request 2026-12-09). */}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="min-w-0">
+          <Schedules
+            activityId={activity.id}
+            schedules={schedules}
+            headers={headers}
+            canManage={canManage}
+            week={week}
+          />
+        </div>
+        <div className="min-w-0">
+          <WeekSessions
+            activityId={activity.id}
+            unit={activity.bookingUnit}
+            sessions={sessions}
+            availability={availability}
+            headers={headers}
+            canManage={canManage}
+            week={week}
+          />
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,26 +1,35 @@
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import type { FC, ReactNode } from 'react';
 import { BookingStatusBadge } from '@/features/bookings/status-badge';
 import type { BookingView, DayCount, SessionToday } from '@/modules/reservations/contracts/views';
+import { FeaturedIcon } from '@/ui/components/foundations/featured-icon/featured-icon';
 import { cx } from '@/ui/utils/cx';
 
-/** Building blocks of the start pages (S10): plain server components on Untitled UI tokens. */
+/**
+ * Building blocks of the start pages (S10; enlarged for wide screens on owner request 2026-12-09): plain server
+ * components on Untitled UI tokens.
+ */
 export function Kpi({
   label,
   value,
   hint,
   action,
+  icon,
 }: {
   label: string;
   value: ReactNode;
   hint?: string;
   action?: ReactNode;
+  icon?: FC<{ className?: string }>;
 }) {
   return (
-    <section className="flex flex-col gap-2 rounded-xl border border-secondary bg-primary p-5 shadow-xs">
-      <h2 className="text-sm font-medium text-tertiary">{label}</h2>
-      <p className="text-display-xs font-semibold text-primary tabular-nums">{value}</p>
+    <section className="flex flex-col gap-3 rounded-xl border border-secondary bg-primary p-5 shadow-xs md:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-md font-medium text-tertiary">{label}</h2>
+        {icon && <FeaturedIcon icon={icon} color="brand" theme="light" size="md" />}
+      </div>
+      <p className="text-display-sm font-semibold text-primary tabular-nums">{value}</p>
       {hint && <p className="text-sm text-tertiary">{hint}</p>}
       {action}
     </section>
@@ -29,9 +38,9 @@ export function Kpi({
 
 export function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-secondary bg-primary p-5 shadow-xs">
+    <section className="flex h-full flex-col gap-5 rounded-xl border border-secondary bg-primary p-5 shadow-xs md:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-md font-semibold text-primary">{title}</h2>
+        <h2 className="text-lg font-semibold text-primary">{title}</h2>
         {action}
       </div>
       {children}
@@ -41,14 +50,14 @@ export function Panel({ title, action, children }: { title: string; action?: Rea
 
 export async function SessionsToday({ sessions }: { sessions: SessionToday[] }) {
   const t = await getTranslations('app.home');
-  if (sessions.length === 0) return <p className="text-sm text-tertiary">{t('sessionsEmpty')}</p>;
+  if (sessions.length === 0) return <p className="text-md text-tertiary">{t('sessionsEmpty')}</p>;
   return (
     <ul className="flex flex-col divide-y divide-secondary">
       {sessions.map((s) => {
         const ratio = s.capacity ? Math.min(1, s.booked / s.capacity) : 0;
         return (
-          <li key={s.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-            <div className="flex items-baseline justify-between gap-3 text-sm">
+          <li key={s.id} className="flex flex-col gap-2.5 py-4 first:pt-0 last:pb-0">
+            <div className="flex items-baseline justify-between gap-3 text-md">
               <span className="font-medium text-primary">
                 <span className="tabular-nums">{s.start.slice(11)}</span> · {s.activityName}
               </span>
@@ -62,7 +71,7 @@ export async function SessionsToday({ sessions }: { sessions: SessionToday[] }) 
             </div>
             {s.capacity !== null && (
               <div
-                className="h-2 w-full overflow-hidden rounded-full bg-quaternary"
+                className="h-2.5 w-full overflow-hidden rounded-full bg-quaternary"
                 role="meter"
                 aria-valuemin={0}
                 aria-valuemax={s.capacity}
@@ -92,23 +101,23 @@ export async function BookingRows({
   empty: string;
 }) {
   const tb = await getTranslations('bookings');
-  if (bookings.length === 0) return <p className="text-sm text-tertiary">{empty}</p>;
+  if (bookings.length === 0) return <p className="text-md text-tertiary">{empty}</p>;
   return (
     <ul className="flex flex-col divide-y divide-secondary">
       {bookings.map((b) => (
-        <li key={b.id} className="py-3 first:pt-0 last:pb-0">
+        <li key={b.id} className="py-4 first:pt-0 last:pb-0">
           <Link
             href={`/bookings/${b.id}`}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-md text-sm outline-focus-ring focus-visible:outline-2"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md outline-focus-ring focus-visible:outline-2"
           >
-            <span className="flex flex-col">
-              <span className="font-medium text-primary">
+            <span className="flex flex-col gap-0.5">
+              <span className="text-md font-medium text-primary">
                 <span className="tabular-nums">
                   {b.start.slice(5, 10).split('-').reverse().join('.')} {b.start.slice(11)}
                 </span>{' '}
                 · {b.activityName}
               </span>
-              <span className="text-tertiary">
+              <span className="text-sm text-tertiary">
                 {b.units > 0 ? tb('units', { count: b.units }) : tb('people', { count: b.participants })} ·{' '}
                 {isAgency ? b.providerName : (b.agencyName ?? tb('direct'))} · {b.reference}
               </span>
@@ -126,7 +135,7 @@ export async function WeekStrip({ week, today }: { week: DayCount[]; today: stri
   const weekdays = (await getTranslations('calendar')).raw('weekdays') as string[];
   const max = Math.max(1, ...week.map((d) => d.bookings));
   return (
-    <ol className="grid grid-cols-7 gap-2">
+    <ol className="grid grid-cols-7 gap-2 md:gap-3">
       {week.map((d) => {
         const weekday = weekdays[(new Date(`${d.date}T12:00:00Z`).getUTCDay() + 6) % 7];
         return (
@@ -134,7 +143,7 @@ export async function WeekStrip({ week, today }: { week: DayCount[]; today: stri
             <Link
               href={`/calendar?from=${d.date}`}
               className={cx(
-                'flex h-full flex-col items-center gap-1 rounded-lg border p-2 text-center text-xs outline-focus-ring hover:bg-primary_hover focus-visible:outline-2',
+                'flex h-full flex-col items-center gap-1.5 rounded-lg border p-2 text-center text-xs outline-focus-ring hover:bg-primary_hover focus-visible:outline-2 md:p-3 md:text-sm',
                 d.date === today ? 'border-brand' : 'border-secondary',
               )}
               aria-label={`${d.date}: ${t('weekBookings', { count: d.bookings })}`}
@@ -143,13 +152,16 @@ export async function WeekStrip({ week, today }: { week: DayCount[]; today: stri
               <span className="text-tertiary">
                 {d.date.slice(8, 10)}.{d.date.slice(5, 7)}
               </span>
-              <span className="flex h-12 w-3 items-end overflow-hidden rounded-full bg-quaternary">
+              <span className="flex h-16 w-3 items-end overflow-hidden rounded-full bg-quaternary md:h-24 md:w-4">
                 <span
                   className="w-full rounded-full bg-brand-solid"
                   style={{ height: `${(d.bookings / max) * 100}%` }}
                 />
               </span>
-              <span className="font-semibold text-primary tabular-nums">{d.bookings}</span>
+              <span className="text-md font-semibold text-primary tabular-nums md:text-lg">{d.bookings}</span>
+              <span className="hidden text-tertiary tabular-nums sm:inline">
+                {t('weekPeople', { count: d.people })}
+              </span>
             </Link>
           </li>
         );

@@ -20,7 +20,7 @@ export default async function AdminOrganizationPage({ params }: { params: Promis
   const data = await adminGetOrganization(ctx, id).catch(() => null);
   if (!data) notFound();
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <Link href="/admin" className="flex items-center gap-1 text-sm font-semibold text-tertiary hover:text-secondary">
         <ArrowLeft className="size-4" aria-hidden="true" />
         {t('back')}

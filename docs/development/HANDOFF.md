@@ -54,6 +54,12 @@ PR #30 review P2s fixed in the same PR: icon-only "Yeni randevu" keeps an access
 becomes live; `/admin/organizations` crumb links to `/admin`; bell items ranked by hold deadline. The bell's "Tümünü gör" link
 (`/bookings?status=PENDING`) already includes change requests (`needsDecision`).
 
+## Wide layout (2026-12-09, owner request)
+Empty side areas on wide screens filled: see UI_GUIDELINES "Layout on wide screens". Branch `feature/wide-layout`.
+Commands: `pnpm check` ✓ (158 unit); `pnpm test:integration` ✓ (110, 17 files); `pnpm build` ✓; Playwright run over home,
+booking detail, new booking, calendar, activity editor, org settings, booking rules at 1920/1366/820/390 px — no console
+errors, no horizontal overflow. New messages → the owner restarts `pnpm dev`.
+
 ## Next Action
 1. This PR: CI green and no P1/security finding → merge; sync the owner's clone (no new dependency or migration).
 2. Sprint 11: platform administration (users, plans, audit viewer, support access).

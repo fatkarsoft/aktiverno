@@ -11,6 +11,7 @@ Format based on Keep a Changelog. Versions follow SemVer once the application is
 - 2026-12-08: Model correction (ADR-0012) — tenants are providers (Organizasyon) or agencies (Acente) instead of operator/partner capabilities; partnerships removed; Turkish-only UI with Europe/Istanbul and TRY (English catalogue, language switcher and per-organization locale settings removed; activity texts are plain Turkish). (SPR-004B-T001)
 
 ### Added
+- 2026-12-09: Wide screens used — detail and form pages get a side column (booking history and change requests, booking summary and actions, activity status and resources, settings help); larger start-page cards; a taller, wider calendar; lists and card grids use the full width. Phones and tablets keep a single column.
 - 2026-12-09: Top bar — page path, quick search by reference or guest name from any page, a bell with requests waiting (live) and a "Yeni randevu" button; it stays at the top while scrolling.
 - 2026-12-09: Navigation moved to a left sidebar (account, theme and sign-out at the bottom); on phones a menu button opens it as a drawer (previously the top menu was hidden on small screens).
 - 2026-12-09: Start pages and calendar — providers see today's bookings, people, confirmed total, requests to decide, today's times with occupancy bars, the next bookings and the week; agencies see their coming week and requests waiting for providers; a weekly calendar (Takvim) shows bookings by day; booking lists and the calendar filter by activity, agency/provider, status and reference or guest name. (SPR-010)

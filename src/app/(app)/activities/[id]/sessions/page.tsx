@@ -51,7 +51,7 @@ export default async function ActivitySessionsPage({
     sessionAvailability(active, id, { from, to }),
   ]);
   return (
-    <div className="max-w-5xl">
+    <div>
       <SessionsManager
         key={`${active.organization.organizationId}:${id}:${from}`}
         organizationId={active.organization.organizationId}

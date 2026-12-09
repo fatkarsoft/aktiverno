@@ -26,7 +26,7 @@ export default async function NewBookingPage() {
       categories: a.categories.map((c) => ({ code: c.code, name: c.name })),
     }));
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-display-xs font-semibold text-primary">{t('new')}</h1>
         <p className="text-md text-tertiary">{t('newSubtitle')}</p>
