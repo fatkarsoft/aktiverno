@@ -15,3 +15,12 @@ export type {
   ProviderDashboard,
   SessionToday,
 } from '../application/dashboard';
+export type {
+  BookingReport,
+  ExportRow,
+  OccupancyReport,
+  PoolOccupancy,
+  ReportGroup,
+  ReportRow,
+  SlotOccupancyRow,
+} from '../application/reports';

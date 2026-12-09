@@ -308,3 +308,29 @@ function audit(
     ...clientInfo(ctx),
   });
 }
+
+export type PlatformCounts = {
+  providers: { active: number; suspended: number };
+  agencies: { active: number; suspended: number };
+  users: { total: number; blocked: number; activeLast30Days: number };
+};
+
+/** Platform overview for the admin start page (FR-RPT-03): counts only, no tenant data. */
+export async function adminPlatformCounts(ctx: AuthenticatedContext): Promise<PlatformCounts> {
+  requirePlatformAdmin(ctx);
+  const since = new Date(Date.now() - 30 * 24 * 3_600_000);
+  const [profiles, total, blocked, active] = await Promise.all([
+    db().organizationProfile.groupBy({ by: ['kind', 'status'], _count: { _all: true } }),
+    db().user.count({ where: { isPlatformAdmin: false } }),
+    db().user.count({ where: { isPlatformAdmin: false, disabledAt: { not: null } } }),
+    // A session is refreshed daily while used (Better Auth `updateAge`): recent `updated_at` = recently active.
+    db().user.count({ where: { isPlatformAdmin: false, sessions: { some: { updatedAt: { gte: since } } } } }),
+  ]);
+  const count = (kind: OrganizationKind, status: 'ACTIVE' | 'SUSPENDED') =>
+    profiles.find((p) => p.kind === kind && p.status === status)?._count._all ?? 0;
+  return {
+    providers: { active: count('PROVIDER', 'ACTIVE'), suspended: count('PROVIDER', 'SUSPENDED') },
+    agencies: { active: count('AGENCY', 'ACTIVE'), suspended: count('AGENCY', 'SUSPENDED') },
+    users: { total, blocked, activeLast30Days: active },
+  };
+}

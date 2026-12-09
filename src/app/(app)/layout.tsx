@@ -19,6 +19,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         isProvider: active.organization.kind === 'PROVIDER',
         canReadBookings: active.permissions.includes('booking:read'),
         canCreateBooking: active.permissions.includes('booking:create'),
+        canReadReports: active.permissions.some((p) => p === 'report:read' || p === 'report:read-own'),
       }}
       isPlatformAdmin={user.isPlatformAdmin}
     >

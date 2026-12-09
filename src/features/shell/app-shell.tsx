@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  BarChartSquare02,
   Building07,
   Calendar,
   CalendarCheck01,
@@ -34,6 +35,8 @@ export type ShellWorkspace = {
   isProvider: boolean;
   canReadBookings: boolean;
   canCreateBooking: boolean;
+  /** `report:read` or `report:read-own` (S12). */
+  canReadReports: boolean;
 };
 
 const initials = (name: string) =>
@@ -172,6 +175,7 @@ function Sidebar({
               { href: '/resources', label: t('resources.nav'), icon: Truck01 },
             ]
           : [{ href: '/providers', label: t('providers.nav'), icon: Building07 }]),
+        ...(workspace.canReadReports ? [{ href: '/reports', label: t('reports.nav'), icon: BarChartSquare02 }] : []),
       ]
     : [
         { href: '/admin', label: t('admin.nav'), icon: Building07 },

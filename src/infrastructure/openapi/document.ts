@@ -813,6 +813,68 @@ export function buildOpenApiDocument(serverUrl = '/') {
           responses: { '200': { description: '`{ data: { id, name }[] }`.' } },
         },
       },
+      '/api/v1/reports/bookings': {
+        get: {
+          operationId: 'bookingReport',
+          tags: ['reports'],
+          summary: 'Bookings and revenue by activity day, grouped (report:read; report:read-own: own entries)',
+          parameters: [
+            { name: 'from', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+            { name: 'to', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+            {
+              name: 'groupBy',
+              in: 'query',
+              required: false,
+              schema: { type: 'string', enum: ['day', 'month', 'activity', 'party', 'staff'] },
+            },
+            {
+              name: 'format',
+              in: 'query',
+              required: false,
+              description: '`csv`: a CSV download (UTF-8 BOM, `;`, decimal comma) instead of JSON.',
+              schema: { type: 'string', enum: ['csv'] },
+            },
+          ],
+          responses: {
+            '200': { description: '`{ from, to, groupBy, kind, ownOnly, currency, rows, totals }`, or `text/csv`.' },
+            '403': problemResponse('No report permission.'),
+            '422': problemResponse('Invalid date or a period over 366 days (RANGE_INVALID).'),
+          },
+        },
+      },
+      '/api/v1/reports/bookings/export': {
+        get: {
+          operationId: 'exportBookings',
+          tags: ['reports'],
+          summary: 'Every booking of a period (activity day) as CSV; at most 20 000 rows; audited',
+          parameters: [
+            { name: 'from', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+            { name: 'to', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+          ],
+          responses: {
+            '200': { description: '`text/csv`.' },
+            '403': problemResponse('No report permission.'),
+            '422': problemResponse('Invalid period or TOO_MANY_ROWS.'),
+          },
+        },
+      },
+      '/api/v1/reports/occupancy': {
+        get: {
+          operationId: 'occupancyReport',
+          tags: ['reports'],
+          summary: 'Time-slot occupancy and resource pool usage of a provider (report:read; at most 92 days)',
+          parameters: [
+            { name: 'from', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+            { name: 'to', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+            { name: 'groupBy', in: 'query', required: false, schema: { type: 'string', enum: ['day', 'activity'] } },
+          ],
+          responses: {
+            '200': { description: '`{ slots, slotTotals, pools }`.' },
+            '403': problemResponse('Not a provider or no report:read.'),
+            '422': problemResponse('Invalid period (RANGE_INVALID).'),
+          },
+        },
+      },
       '/api/v1/dashboard': {
         get: {
           operationId: 'getDashboard',

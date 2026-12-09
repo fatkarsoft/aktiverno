@@ -110,10 +110,10 @@ IDs: `FR-<AREA>-<NN>`. Status: all **[PROPOSED]** unless marked. Business rules 
 
 | ID | Requirement |
 |---|---|
-| FR-RPT-01 | Operator: bookings, participants, revenue by date/activity/partner; occupancy per session. |
-| FR-RPT-02 | Partner: own bookings and amounts by operator/date. |
-| FR-RPT-03 | Admin: organizations, active users, booking volume. |
-| FR-RPT-04 | CSV export. |
+| FR-RPT-01 | Operator: bookings, participants, revenue by activity day / month / activity / agency / staff; occupancy by time-slot capacity and by resource pool (S12). |
+| FR-RPT-02 | Agency: own bookings and amounts by provider / date / activity / staff (S12). |
+| FR-RPT-03 | Admin: organizations, active users, booking volume (admin start page, last 30 days; S12). |
+| FR-RPT-04 | CSV export: report table and booking list (Excel-friendly, audited; S12). |
 
 ## NTF — Notifications
 

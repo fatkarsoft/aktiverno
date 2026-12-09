@@ -1,8 +1,8 @@
 # ADR-0013: Support Access and Account Blocking by the Platform Administration
 
 ## Status
-Proposed (2026-12-09, SPR-011). Implements the recommended answer to Q-13 and the open security question on impersonation
-(SECURITY.md §8); waiting for the owner's confirmation.
+Accepted by the owner (2026-12-09). Proposed in SPR-011; implements the recommended answer to Q-13 and the open security
+question on impersonation (SECURITY.md §8).
 
 ## Context
 Platform admins (ADR-0012) create and suspend tenants but are not members of them. Support cases need someone at Aktiverno to

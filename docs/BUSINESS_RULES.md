@@ -160,9 +160,20 @@ stateDiagram-v2
 | Q-10 | When a partnership is suspended/terminated, what happens to existing future bookings? | Remain valid; operator decides. |
 | Q-11 | Can any organization self-enable OPERATOR/PARTNER, or does a platform admin approve? | **DECIDED 2026-12-08:** Self-service, admin can suspend. |
 | Q-12 | Subscription plans: names, limits (users, activities, bookings), trial, billing provider? | **DECIDED 2026-12-08:** None for now; later manual plan assignment by admin (Sprint 11), no billing integration. |
-| Q-13 | May platform admins view tenant booking/guest data for support? | Only via audited "support access" with reason — implemented S11 (ADR-0013, proposed): 30–120 min, read-only, visible to the tenant. |
+| Q-13 | May platform admins view tenant booking/guest data for support? | Only via audited "support access" with reason — implemented S11 (ADR-0013): 30–120 min, read-only, visible to the tenant. |
 | Q-14 | How far in advance can sessions be booked (booking horizon)? | **DECIDED 2026-12-08:** 3 months (90 days); sessions generated 90 days ahead. |
 | Q-15 | What guest data must be collected (name, phone, nationality, passport, hotel room, age, weight for balloons)? | **DECIDED 2026-12-08:** lead guest name + phone required; hotel/pickup, notes optional. |
 | Q-16 | Do partners pay operators through the platform? Any need for current-account (cari) tracking in MVP? | No payments; receivable report only. |
 | Q-17 | Pickup/transfer (hotel pickup times, vehicles) — part of MVP? | Pickup info as text field only. |
 | Q-18 | Which currencies must be supported at launch? | TRY, EUR, USD. |
+
+## Reporting (S12, owner decisions 2026-12-09)
+
+- BR-RPT-01 Amounts belong to the **activity day** (booking start, Europe/Istanbul), not the day the booking was made.
+- BR-RPT-02 Revenue: confirmed bookings are **expected**, completed ones **realized**; pending, cancelled and no-show
+  bookings are counted but carry no revenue.
+- BR-RPT-03 Time-slot occupancy = seats of confirmed, completed and no-show bookings ÷ session capacity (sessions without
+  a capacity have no rate). Resource occupancy = the daily peak of resources in use at the same time ÷ pool quantity.
+- BR-RPT-04 `report:read` sees the whole organization; `report:read-own` (sales staff) only the bookings they entered.
+  Providers do not see agency staff names: agency entries form one "agency requests" group.
+

@@ -796,6 +796,16 @@
       "views": "Yönetim görüntülemeleri",
       "viewsHidden": "Gizle",
       "viewsShown": "Göster"
+    },
+    "overview": {
+      "providers": "Aktif organizasyon",
+      "agencies": "{count} aktif acente · {suspended} askıda hesap",
+      "users": "Son 30 günde aktif kullanıcı",
+      "usersHint": "Toplam {total} kullanıcı · {blocked} durdurulmuş",
+      "bookings": "Son 30 günde alınan randevu",
+      "bookingsHint": "{confirmed} onaylı/tamamlanan · {providers} organizasyonda",
+      "amount": "Son 30 gün randevu tutarı",
+      "amountHint": "Son 30 günde alınan onaylı ve tamamlanan randevular"
     }
   },
   "bookings": {
@@ -1054,7 +1064,8 @@
       "detail": "Detay",
       "users": "Kullanıcılar",
       "audit": "Kayıtlar",
-      "support": "Destek erişimi"
+      "support": "Destek erişimi",
+      "reports": "Raporlar"
     },
     "search": "Randevu ara",
     "searchPlaceholder": "Randevu no veya misafir adı",
@@ -1138,5 +1149,110 @@
     },
     "newest": "En yeniler",
     "older": "Daha eski erişimler"
+  },
+  "reports": {
+    "nav": "Raporlar",
+    "title": "Raporlar",
+    "subtitle": "Randevular ve gelir, aktivitenin yapıldığı güne göre.",
+    "ownOnly": "Yalnızca sizin girdiğiniz randevular sayılıyor.",
+    "tabs": {
+      "sales": "Randevu ve gelir",
+      "occupancy": "Doluluk"
+    },
+    "from": "Başlangıç",
+    "to": "Bitiş",
+    "apply": "Göster",
+    "presets": {
+      "last7": "Son 7 gün",
+      "thisMonth": "Bu ay",
+      "lastMonth": "Geçen ay",
+      "next30": "Gelecek 30 gün",
+      "thisYear": "Bu yıl"
+    },
+    "groupBy": "Kırılım",
+    "groups": {
+      "day": "Gün",
+      "month": "Ay",
+      "activity": "Aktivite",
+      "partyProvider": "Acente",
+      "partyAgency": "Organizasyon",
+      "staff": "Giren kişi"
+    },
+    "kpi": {
+      "expected": "Beklenen gelir",
+      "expectedHint": "{count, plural, =0 {Onaylı randevu yok} other {# onaylı randevu}}",
+      "realized": "Kesinleşen gelir",
+      "realizedHint": "{count, plural, =0 {Tamamlanan randevu yok} other {# tamamlanan randevu}}",
+      "people": "Kişi",
+      "peopleHint": "Onaylı ve tamamlanan randevular",
+      "units": "{count} araç / adet",
+      "other": "Diğer",
+      "otherHint": "{pending} onay bekleyen · {cancelled} iptal · {noShow} gelmedi"
+    },
+    "chartTitle": "Gelir",
+    "legendExpected": "Beklenen",
+    "legendRealized": "Kesinleşen",
+    "table": {
+      "count": "Randevu",
+      "expected": "Beklenen",
+      "realized": "Kesinleşen",
+      "total": "Toplam",
+      "people": "Kişi",
+      "others": "Onay bekleyen / İptal / Gelmedi",
+      "totalRow": "Toplam"
+    },
+    "empty": "Bu dönemde randevu yok.",
+    "direct": "Doğrudan (kendi girişleriniz)",
+    "agencyEntries": "Acente talepleri",
+    "downloadTable": "Tabloyu indir (CSV)",
+    "downloadList": "Randevu listesini indir (CSV)",
+    "downloadHint": "CSV dosyaları Excel ve Google E-Tablolar'da açılır.",
+    "rangeTooLong": "En fazla {days} günlük bir dönem seçin.",
+    "occupancy": {
+      "slotsTitle": "Randevu saati doluluğu",
+      "slotsHint": "Onaylı, tamamlanan ve gelmedi randevuların kapladığı yer, randevu saati kapasitesine göre.",
+      "rate": "Doluluk",
+      "sessions": "Randevu saati",
+      "booked": "Dolu yer",
+      "capacity": "Kapasite",
+      "noCapacity": "Kapasitesiz",
+      "poolsTitle": "Kaynak kullanımı",
+      "poolsHint": "Her gün aynı anda kullanılan en fazla kaynak (araç, balon…) ve toplam kullanım süresi.",
+      "pool": "Kaynak",
+      "quantity": "Adet",
+      "usedDays": "Kullanılan gün",
+      "peak": "En yoğun",
+      "peakValue": "{peak} / {quantity} · {day}",
+      "averagePeak": "Ortalama yoğunluk",
+      "hours": "Toplam kullanım",
+      "hoursValue": "{hours} saat",
+      "noPools": "Kaynak havuzu yok.",
+      "rangeHint": "Doluluk raporu en fazla 92 günlük dönem için hazırlanır.",
+      "slotValue": "{rate} · {booked}/{capacity} yer",
+      "slotSessions": "{count, plural, one {# randevu saati} other {# randevu saati}}"
+    },
+    "csv": {
+      "confirmedCount": "Onaylı randevu",
+      "expected": "Beklenen tutar (TL)",
+      "completedCount": "Tamamlanan randevu",
+      "realized": "Kesinleşen tutar (TL)",
+      "total": "Toplam tutar (TL)",
+      "people": "Kişi",
+      "units": "Araç / adet",
+      "pending": "Onay bekleyen",
+      "cancelled": "İptal",
+      "noShow": "Gelmedi",
+      "totalRow": "TOPLAM",
+      "reference": "Randevu no",
+      "date": "Tarih",
+      "start": "Başlangıç",
+      "end": "Bitiş",
+      "activity": "Aktivite",
+      "guest": "Sorumlu kişi",
+      "amount": "Tutar (TL)",
+      "status": "Durum",
+      "enteredBy": "Giren",
+      "createdAt": "Oluşturulma"
+    }
   }
 }

@@ -2,7 +2,11 @@ import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { requirePlatformAdminPage } from '@/features/organizations/workspace';
-import { adminListOrganizations } from '@/modules/organizations';
+import { BankNote01, Building07, CalendarCheck01, Users01 } from '@untitledui/icons';
+import { Kpi } from '@/features/dashboard/dashboard-parts';
+import { formatLira } from '@/features/shared/money';
+import { adminListOrganizations, adminPlatformCounts } from '@/modules/organizations';
+import { platformBookingVolume } from '@/modules/reservations';
 import { Badge } from '@/ui/components/base/badges/badges';
 import { Button } from '@/ui/components/base/buttons/button';
 
@@ -15,7 +19,11 @@ export default async function AdminHomePage() {
   const tOrg = await getTranslations('org');
   const format = await getFormatter();
   const ctx = await requirePlatformAdminPage();
-  const organizations = await adminListOrganizations(ctx);
+  const [organizations, counts, volume] = await Promise.all([
+    adminListOrganizations(ctx),
+    adminPlatformCounts(ctx),
+    platformBookingVolume(ctx),
+  ]);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -26,6 +34,39 @@ export default async function AdminHomePage() {
         <Button size="md" href="/admin/organizations/new">
           {t('list.create')}
         </Button>
+      </div>
+      {/* Platform overview (FR-RPT-03): counts only. */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:gap-6">
+        <Kpi
+          icon={Building07}
+          label={t('overview.providers')}
+          value={counts.providers.active}
+          hint={t('overview.agencies', {
+            count: counts.agencies.active,
+            suspended: counts.providers.suspended + counts.agencies.suspended,
+          })}
+        />
+        <Kpi
+          icon={Users01}
+          label={t('overview.users')}
+          value={counts.users.activeLast30Days}
+          hint={t('overview.usersHint', { total: counts.users.total, blocked: counts.users.blocked })}
+        />
+        <Kpi
+          icon={CalendarCheck01}
+          label={t('overview.bookings')}
+          value={volume.created30Days}
+          hint={t('overview.bookingsHint', {
+            confirmed: volume.confirmedOrCompleted30Days,
+            providers: volume.activeProviders30Days,
+          })}
+        />
+        <Kpi
+          icon={BankNote01}
+          label={t('overview.amount')}
+          value={`${formatLira(volume.amount30DaysMinor)} TL`}
+          hint={t('overview.amountHint')}
+        />
       </div>
       <section className="overflow-hidden rounded-xl border border-secondary bg-primary shadow-xs">
         {organizations.length === 0 ? (

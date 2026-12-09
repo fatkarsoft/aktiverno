@@ -204,3 +204,17 @@ specific unit assignment is not needed for now.
 | SPR-011-T002 | Platform audit viewer `/admin/audit` (filters, cursor pagination; organization detail links to it); reads audited; admin page views hidden by default | DONE | `platform-admin.int.test.ts` ✓; browser run ✓ (PR #32) |
 | SPR-011-T003 | Support access (Q-13, ADR-0013): reason + time limit, read-only booking list/detail of one organization, every read audited; owners see support accesses | DONE | `platform-admin.int.test.ts` ✓; browser run ✓ (PR #32) |
 | SPR-011-T004 | Subscriptions/plans (FR-ADM-02) | DEFERRED | owner 2026-12-09: later |
+
+## Sprint 12 — Reporting (started 2026-12-09)
+
+Owner decisions (2026-12-09): revenue on the activity day; confirmed bookings are "expected", completed ones "realized"
+(pending, cancelled and no-show are counted but not in revenue); occupancy both by time-slot capacity and by resources;
+breakdowns by day/month, activity, agency (providers) / provider (agencies) and staff (who entered).
+
+| ID | Description | Status | Verification |
+|---|---|---|---|
+| SPR-012-T001 | Booking/revenue report `GET /reports/bookings` (groupBy day, month, activity, party, staff; `report:read` all, `report:read-own` own entries) | IN_REVIEW | `reports.int.test.ts` ✓ |
+| SPR-012-T002 | Occupancy report `GET /reports/occupancy` (providers): time-slot capacity by day/activity, resource pools (daily peak, used days, resource-hours) | IN_REVIEW | `reports.int.test.ts` ✓ |
+| SPR-012-T003 | CSV export (report table and booking list; Excel-friendly; export audited) | IN_REVIEW | `csv.test.ts`, `reports.int.test.ts` ✓ |
+| SPR-012-T004 | Raporlar screen (period presets, KPI cards, bars, tables, downloads), navigation by permission | IN_REVIEW | browser run ✓ (provider, agency; 1440/390) |
+| SPR-012-T005 | Admin overview (FR-RPT-03): active organizations/agencies, active users, bookings and amount of the last 30 days | IN_REVIEW | `reports.int.test.ts` ✓; browser run ✓ |

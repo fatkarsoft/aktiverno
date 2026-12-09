@@ -1,10 +1,10 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 11 (platform administration, without subscriptions)
+Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 12 (reporting)
 
 ## Current Branch
-`feature/platform-admin` (based on `main` `988280c`).
+`feature/reports` (based on `main` `9df0d7e`).
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -17,12 +17,63 @@ Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 11 (platform administration
   tell the owner explicitly each time.
 
 ## Last Completed Task
-Sprint 10 (PR #27/#28), sidebar (#29), top bar (#30), wide layout (#31).
+Sprint 11 without subscriptions (PR #32, follow-up #33). Owner accepted ADR-0013 (2026-12-09).
 
 ## Current Task
+SPR-012-T001…T005 → IN_REVIEW.
+
+## Summary of Changes (SPR-012)
+Owner decisions (2026-12-09): revenue on the activity day; confirmed = expected, completed = realized; occupancy by both
+time-slot capacity and resources; breakdowns by day/month, activity, party and staff (BUSINESS_RULES BR-RPT-01…04).
+- `reservations/application/reports.ts` (behind reservations contracts; ARCHITECTURE notes why not a separate module yet):
+  `bookingReport` (one parameterized SQL `GROUP BY`, bigint sums, complete day/month series), `occupancyReport`
+  (session seats vs. capacity; pool daily peak by a sweep over allocations, resource-hours), `exportBookings` (≤ 20 000
+  rows, audited `report.bookings_exported`), `platformBookingVolume`; organizations `adminPlatformCounts`.
+- Permissions: `report:read` all; `report:read-own` own entries; occupancy needs provider + `report:read`.
+- CSV (`features/reports/csv.ts`): BOM, `;`, decimal comma, CRLF, formula cells defused; headers from the message catalog
+  via `createTranslator` (works in route handlers and tests).
+- API: `GET /reports/bookings[?format=csv]`, `GET /reports/bookings/export`, `GET /reports/occupancy` (OpenAPI updated).
+- UI: nav "Raporlar" (by permission), `/reports` with tabs, period presets, KPI cards, revenue chart (stacked realized +
+  expected, legend, hover titles; table as accessible view), occupancy bars and pool table, CSV buttons. Admin start page:
+  4 KPI cards.
+- Docs: ADR-0013 accepted; API_CONTRACT, FUNCTIONAL_REQUIREMENTS (RPT), BUSINESS_RULES (BR-RPT), ARCHITECTURE, CHANGELOG.
+- Commands: `pnpm check` ✓ (161 unit; new `csv.test.ts`); `pnpm test:integration` ✓ (117, 19 files; new
+  `reports.int.test.ts`); `pnpm build` ✓; Playwright as organizasyon@, acente@, admin@ at 1440/390 px — no console errors,
+  no horizontal overflow.
+
+## Next Action
+1. This PR: CI green and no P1/security finding → merge; sync the owner's clone (no migration, no new dependency;
+   new messages → restart `pnpm dev`).
+2. Sprint 13 (hardening).
+
+---
+
+## History (previous handoffs)
+
+### 2026-12-09 — Sprint 11
+#### Last Agent
+Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 11 (platform administration, without subscriptions)
+
+#### Current Branch
+`feature/platform-admin` (based on `main` `988280c`).
+
+#### Working Agreement (owner, 2026-12-08)
+- "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
+- Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.
+- Owner runs locally: `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:deploy` (or `pnpm db:migrate`),
+  `pnpm db:seed`, `pnpm dev`, `pnpm worker`. After pulling new migrations: `pnpm db:migrate` + `pnpm db:generate`, then restart dev.
+- The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it is preserved (stash/pop) when updating and
+  never committed.
+- After pulling: `pnpm install` when `package.json` changed, `pnpm db:migrate` + `pnpm db:generate` when migrations arrived;
+  tell the owner explicitly each time.
+
+#### Last Completed Task
+Sprint 10 (PR #27/#28), sidebar (#29), top bar (#30), wide layout (#31).
+
+#### Current Task
 SPR-011-T001…T003 → IN_REVIEW. T004 subscriptions/plans: DEFERRED (owner 2026-12-09: "abonelik hariç diğerleri").
 
-## Summary of Changes (SPR-011)
+#### Summary of Changes (SPR-011)
 - Migration `20261209120000_platform_admin`: `user.disabled_at`, `support_access`, `audit_log(occurred_at)` index.
 - Identity: `setUserDisabled` (locks the user row, deletes sessions), `revokeUserSessions`; auth `databaseHooks.session.create`
   refuses blocked users (`ACCOUNT_DISABLED`); `getCurrentSession` treats them as signed out. Sign-in screen message.
@@ -47,14 +98,12 @@ SPR-011-T001…T003 → IN_REVIEW. T004 subscriptions/plans: DEFERRED (owner 202
 - Follow-up PR (`fix/support-history-paging`): tenant support-access history is paged (`cursor`, settings page "Daha eski
   erişimler") — PR #32 review P2.
 
-## Next Action
+#### Next Action
 1. This PR: CI green and no P1/security finding → merge; sync the owner's clone. New migration → owner runs
    `pnpm db:migrate` + `pnpm db:generate` and restarts `pnpm dev`.
 2. Owner: confirm ADR-0013; later decide subscriptions/plans (SPR-011-T004).
 
 ---
-
-## History (previous handoffs)
 
 ### 2026-12-09 — Sprint 10 / design
 #### Last Agent
