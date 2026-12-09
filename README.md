@@ -37,7 +37,7 @@ docker compose up -d              # PostgreSQL, Redis, Mailpit on 127.0.0.1
 pnpm install
 pnpm db:generate
 pnpm db:migrate
-pnpm dev                          # http://localhost:3000, health: /api/health/ready
+pnpm dev                          # http://localhost:3030, health: /api/health/ready
 ```
 
 All commands: [AGENTS.md §13](AGENTS.md#13-commands).

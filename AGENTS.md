@@ -117,7 +117,7 @@ docker compose up -d       # local PostgreSQL 17, Redis 8, Mailpit (127.0.0.1 on
 pnpm install               # install dependencies
 pnpm db:generate           # generate the Prisma client (src/generated, not committed)
 pnpm db:migrate            # create/apply migrations in development (prisma migrate dev)
-pnpm dev                   # dev server on http://localhost:3000
+pnpm dev                   # dev server on http://localhost:3030
 pnpm worker                # background worker (outbox events); run beside pnpm dev
 pnpm admin:create --email <e> --name "<n>"  # create a platform admin; prints a set-password link (ADR-0012)
 pnpm db:seed               # local test accounts (*@aktiverno.test, password = email); development only
