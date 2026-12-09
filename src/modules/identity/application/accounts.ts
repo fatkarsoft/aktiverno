@@ -129,7 +129,9 @@ export async function setUserDisabled(
   if (wasDisabled !== disabled) {
     await tx.user.update({ where: { id: userId }, data: { disabledAt: disabled ? new Date() : null } });
   }
-  const sessionsRevoked = disabled ? (await tx.session.deleteMany({ where: { userId } })).count : 0;
+  // Also on unblock: a sign-in racing the block (hook read before the block committed) may have inserted a session
+  // afterwards. It is refused while blocked (`getCurrentSession`) and must not come back to life when unblocked.
+  const sessionsRevoked = (await tx.session.deleteMany({ where: { userId } })).count;
   return { wasDisabled, sessionsRevoked };
 }
 

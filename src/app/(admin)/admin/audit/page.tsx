@@ -52,8 +52,9 @@ export default async function AdminAuditPage({
   const cursor = typeof query.cursor === 'string' ? query.cursor : undefined;
   const [organizations, page] = await Promise.all([
     adminOrganizationOptions(ctx),
+    // Filters were validated above (invalid ones fall back to no filter); only a stale or edited cursor is retried.
     adminSearchAudit(ctx, { ...filter, ...(cursor ? { cursor } : {}) }).catch((error: unknown) => {
-      if (isAppError(error) && error.code === 'VALIDATION_FAILED') return adminSearchAudit(ctx, filter);
+      if (cursor && isAppError(error) && error.code === 'VALIDATION_FAILED') return adminSearchAudit(ctx, filter);
       throw error;
     }),
   ]);

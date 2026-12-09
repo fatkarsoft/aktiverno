@@ -12,7 +12,14 @@ import { clientInfo } from './manage-organization';
  * itself audited (`platform.audit_viewed`, on the filtered organization when there is one).
  */
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** A real calendar day `YYYY-MM-DD` (no `2026-02-30`, no `2026-99-99`). */
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }, 'Invalid date.');
 const id = z
   .string()
   .regex(/^[A-Za-z0-9_-]{1,64}$/)

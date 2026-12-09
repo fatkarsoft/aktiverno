@@ -150,14 +150,21 @@ export async function adminListSupportAccesses(
   organizationId: string,
 ): Promise<{ mine: SupportAccessView | null; recent: SupportAccessView[] }> {
   requirePlatformAdmin(ctx);
-  const rows = await db().supportAccess.findMany({
-    where: { organizationId },
-    orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
-    take: 20,
-  });
-  const views = await toViews(rows);
-  const mine = views.find((v, i) => v.active && rows[i]!.adminUserId === ctx.user.id) ?? null;
-  return { mine, recent: views };
+  const now = new Date();
+  const [rows, open] = await Promise.all([
+    db().supportAccess.findMany({
+      where: { organizationId },
+      orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+      take: 20,
+    }),
+    // Looked up on its own: the caller's open access may be older than the latest 20 by other admins.
+    db().supportAccess.findFirst({
+      where: activeWhere(ctx.user.id, organizationId, now),
+      orderBy: { expiresAt: 'desc' },
+    }),
+  ]);
+  const [recent, mine] = await Promise.all([toViews(rows, now), open ? toViews([open], now) : Promise.resolve([])]);
+  return { mine: mine[0] ?? null, recent };
 }
 
 /**

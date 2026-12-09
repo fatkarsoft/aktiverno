@@ -22,6 +22,7 @@ import { GET as ownSupportAccesses } from '@/app/api/v1/organization/support-acc
 import { db, inTransaction } from '@/infrastructure/database/client';
 import { findOrCreateUser } from '@/modules/identity';
 import { addDays } from '@/modules/reservations';
+import { uuidv7 } from '@/shared/ids';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime } from '@/shared/zoned-time';
 import { call, createOrganization, PASSWORD, platformAdmin, verifiedUser, type TestUser } from './api-client';
@@ -85,8 +86,13 @@ describe('platform administration', () => {
     const blockedList = await ok(await call(listUsers, admin.jar, { query: 'status=blocked' }));
     expect(blockedList.data.map((u: { userId: string }) => u.userId)).toContain(op.id);
 
+    // a session that slipped in while blocked (sign-in racing the block) is refused and does not survive the unblock
+    const raced = await db().session.create({
+      data: { id: uuidv7(), userId: op.id, token: `raced-${uuidv7()}`, expiresAt: new Date(Date.now() + 3_600_000) },
+    });
     // unblock: signing in works again; "sign out everywhere" ends the new session
     await ok(await call(patchUser, admin.jar, { id: op.id, method: 'PATCH', body: { blocked: false } }));
+    expect(await db().session.findUnique({ where: { id: raced.id } })).toBeNull();
     const jar = new CookieJar();
     expect((await signInStatus(op.email, jar)).status).toBe(200);
     expect(await ok(await call(revokeSessions, admin.jar, { id: op.id, method: 'DELETE' }))).toEqual({
@@ -158,7 +164,9 @@ describe('platform administration', () => {
     expect(plain.data.map((e: { action: string }) => e.action)).toEqual(['organization.created']);
     // invalid filters are refused, not passed to the database
     expect((await call(getAudit, admin.jar, { query: 'action=DROP%20TABLE' })).status).toBe(422);
-    expect((await call(getAudit, admin.jar, { query: 'from=2026-02-30' })).status).toBe(422);
+    for (const bad of ['from=2026-02-30', 'to=2026-02-30', 'to=2026-99-99', 'from=2026-13-01']) {
+      expect((await call(getAudit, admin.jar, { query: bad })).status).toBe(422);
+    }
   });
 
   it('reads bookings only under an open, audited, time-limited support access', async () => {
@@ -207,6 +215,23 @@ describe('platform administration', () => {
       (await call(startSupport, admin.jar, { params, body: { reason: 'İkinci erişim deneme', minutes: 30 } })).status,
     ).toBe(409);
     expect(await ok(await call(getSupport, admin.jar, { params }))).toMatchObject({ mine: { id: access.id } });
+    // still found when 20 newer accesses by other admins push it out of the recent list
+    const otherAdmin = await verifiedUser(undefined, 'Other Admin');
+    const later = new Date(Date.now() + 1000);
+    await db().supportAccess.createMany({
+      data: Array.from({ length: 20 }, () => ({
+        id: uuidv7(),
+        organizationId: op.organizationId,
+        adminUserId: otherAdmin.id,
+        reason: 'Başka bir destek talebi',
+        startedAt: later,
+        expiresAt: new Date(later.getTime() + 60_000),
+        endedAt: later,
+      })),
+    });
+    const crowded = await ok(await call(getSupport, admin.jar, { params }));
+    expect(crowded.recent.map((a: { id: string }) => a.id)).not.toContain(access.id);
+    expect(crowded.mine).toMatchObject({ id: access.id });
 
     const list = await ok(await call(supportBookings, admin.jar, { params, query: listQuery }));
     expect(list.data.map((b: { id: string }) => b.id)).toEqual([booking.id]);
@@ -234,7 +259,7 @@ describe('platform administration', () => {
 
     // the owner sees who looked and why
     const seen = await ok(await call(ownSupportAccesses, op.jar));
-    expect(seen.data).toEqual([expect.objectContaining({ id: access.id, admin: 'Platform Admin', active: true })]);
+    expect(seen.data).toContainEqual(expect.objectContaining({ id: access.id, admin: 'Platform Admin', active: true }));
 
     // ending (or expiry) closes the door
     await ok(await call(endSupport, admin.jar, { params, method: 'DELETE' }), 204);
