@@ -33,6 +33,8 @@ SPR-010 → IN_REVIEW: start pages, calendar, filters.
   for both kinds, `/calendar` week grid (Mon–Sun, cancelled/no-show hidden unless filtered, up to 1000 bookings per week),
   `BookingFilters` (URL-driven) on Randevular and Takvim, nav item Takvim.
 - TD-015 decided: own week grid, no calendar library.
+- PR #27 review P2s fixed in the follow-up PR: `activeOnly` list filter so the calendar's 1000-booking limit counts only drawn
+  bookings (cancelled/no-show excluded in the query); the search box follows the URL on back/forward.
 - Commands: `pnpm check` ✓ (158 unit); `pnpm test:integration` ✓ (110, 17 files; new `dashboard.int.test.ts`); browser run
   as organizasyon@ and acente@: home, calendar, list — no console errors.
 

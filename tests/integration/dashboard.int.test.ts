@@ -127,6 +127,12 @@ describe('dashboards and booking filters', () => {
     expect(await ids(op.jar, `q=${direct.reference.slice(0, 4).toLowerCase()}`)).toEqual([direct.id]);
     expect(await ids(agency.jar, `partyId=${op.organizationId}`)).toEqual([requested.id]);
     expect(await ids(agency.jar, 'q=mehmet')).toEqual([]); // the provider's direct booking is not the agency's
+    await db().booking.update({
+      where: { id: direct.id },
+      data: { status: 'CANCELLED', cancelSource: 'PROVIDER_CANCELLED' },
+    });
+    expect(await ids(op.jar, 'activeOnly=true')).toEqual([requested.id]);
+    expect(await ids(op.jar, 'status=CANCELLED&activeOnly=true')).toEqual([direct.id]); // an explicit status wins
 
     expect((await ok(await call(getParties, op.jar))).data).toEqual([
       { id: agency.organizationId, name: expect.stringContaining('Acente A') },

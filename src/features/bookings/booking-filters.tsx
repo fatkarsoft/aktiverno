@@ -31,7 +31,14 @@ export function BookingFilters({
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const [q, setQ] = useState(params.get('q') ?? '');
+  // The input follows the URL, also on back/forward (the component stays mounted across same-page navigations).
+  const urlQ = params.get('q') ?? '';
+  const [q, setQ] = useState(urlQ);
+  const [syncedQ, setSyncedQ] = useState(urlQ);
+  if (urlQ !== syncedQ) {
+    setSyncedQ(urlQ);
+    setQ(urlQ);
+  }
 
   const go = (changes: Record<string, string>) => {
     const next = new URLSearchParams(params.toString());

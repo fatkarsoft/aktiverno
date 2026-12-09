@@ -59,13 +59,15 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       to: sunday,
       limit: 200,
       ...narrow,
+      // Hidden statuses are left out in the query, so the limit counts only what is drawn.
+      ...(status ? {} : { activeOnly: 'true' as const }),
       ...(cursor ? { cursor } : {}),
     });
     bookings.push(...page.data);
     cursor = page.nextCursor ?? undefined;
     more = !!cursor && bookings.length >= MAX;
   } while (cursor && !more);
-  const shown = status ? bookings : bookings.filter((b) => b.status !== 'CANCELLED' && b.status !== 'NO_SHOW');
+  const shown = bookings;
 
   const [parties, activities] = await Promise.all([
     listBookingParties(active),
