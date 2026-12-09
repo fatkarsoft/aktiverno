@@ -51,6 +51,13 @@ time-slot capacity and resources; breakdowns by day/month, activity, party and s
 `BETTER_AUTH_URL=http://localhost:3030`. The owner's local `.env` was updated to match. Docker/production still use 3000
 inside the container.
 
+## Dev tunnel (2026-12-09, owner request)
+`next.config.ts` allows the host of `BETTER_AUTH_URL` (`allowedDevOrigins`, Server Actions `allowedOrigins`) when it is
+not localhost, so the dev server works through ngrok/Cloudflare tunnels (README). Owner uses a Cloudflare quick tunnel to
+3030 (ngrok stays on 3000 for Inkspect); the owner's local `.env` `BETTER_AUTH_URL` points at the tunnel (changes on every
+`cloudflared` restart). Verified locally: page + dev asset 200 with the tunnel host, sign-in 200 with the tunnel origin,
+403 from a foreign origin.
+
 ## Next Action
 1. Follow-up PR: CI green and no P1/security finding → merge; sync the owner's clone. New migration → owner runs
    `pnpm db:migrate` + `pnpm db:generate` and restarts `pnpm dev`.
