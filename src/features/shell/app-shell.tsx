@@ -14,7 +14,7 @@ import {
 } from '@untitledui/icons';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button as AriaButton, Dialog, Link as AriaLink, Modal, ModalOverlay } from 'react-aria-components';
 import { authClient } from '@/features/auth/auth-client';
 import { FormAlert } from '@/features/auth/auth-card';
@@ -59,6 +59,15 @@ export function AppShell({
   const t = useTranslations();
   const [menuOpen, setMenuOpen] = useState(false);
   const home = workspace ? '/' : '/admin';
+  // The drawer is a modal (focus trap, scroll lock, hidden background): close it when the desktop sidebar takes over.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const close = () => desktop.matches && setMenuOpen(false);
+    close();
+    desktop.addEventListener('change', close);
+    return () => desktop.removeEventListener('change', close);
+  }, [menuOpen]);
 
   return (
     <div className="min-h-dvh bg-secondary_subtle">
