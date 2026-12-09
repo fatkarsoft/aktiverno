@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { FormAlert } from '@/features/auth/auth-card';
@@ -122,7 +123,12 @@ export function AdminOrganizationDetail({
       {/* Wide screens: profile and members side by side (owner request 2026-12-09). */}
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <section className="flex flex-col gap-4 rounded-xl border border-secondary bg-primary p-4 shadow-xs md:p-6">
-          <h2 className="text-md font-semibold text-primary">{t('detail.profile')}</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-md font-semibold text-primary">{t('detail.profile')}</h2>
+            <Button size="sm" color="link-color" href={`/admin/audit?organizationId=${organization.id}`}>
+              {t('detail.auditLink')}
+            </Button>
+          </div>
           <dl className="grid gap-4 sm:grid-cols-2">
             {rows.map(([label, value]) => (
               <div key={label} className="flex flex-col gap-1">
@@ -141,7 +147,12 @@ export function AdminOrganizationDetail({
                 className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-6"
               >
                 <div className="flex min-w-0 flex-col">
-                  <span className="truncate text-sm font-semibold text-primary">{member.name}</span>
+                  <Link
+                    href={`/admin/users/${member.userId}`}
+                    className="truncate text-sm font-semibold text-primary hover:underline"
+                  >
+                    {member.name}
+                  </Link>
                   <span className="truncate text-sm text-tertiary">
                     {member.email} · {member.role ? tOrg(`roles.${member.role}`) : '—'}
                   </span>

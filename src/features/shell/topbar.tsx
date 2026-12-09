@@ -35,7 +35,7 @@ export function Breadcrumbs() {
   const t = useTranslations('topbar');
   const pathname = usePathname();
   const segments = pathname.split('/').filter(Boolean);
-  const crumbs = [
+  const all = [
     ...(segments[0] === 'admin' ? [] : [{ href: '/', label: t('crumbs.home') }]),
     ...segments.map((segment, i) => ({
       href: hrefOf(segments.slice(0, i + 1)),
@@ -46,6 +46,8 @@ export function Breadcrumbs() {
           : segment,
     })),
   ];
+  // Segments that link to the same list page (/admin and /admin/organizations) collapse into the more specific one.
+  const crumbs = all.filter((c, i) => all[i + 1]?.href !== c.href);
   return (
     <nav aria-label={t('breadcrumb')} className="min-w-0">
       <ol className="flex items-center gap-1 text-sm">

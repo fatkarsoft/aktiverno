@@ -16,6 +16,10 @@ describe('authErrorMessage', () => {
       key: 'invalidCredentials',
     });
     expect(authErrorMessage({ code: 'EMAIL_NOT_VERIFIED', status: 403 })).toEqual({ kind: 'notVerified' });
+    expect(authErrorMessage({ code: 'ACCOUNT_DISABLED', status: 403 })).toEqual({
+      kind: 'message',
+      key: 'accountDisabled',
+    });
     expect(authErrorMessage({ code: 'INVALID_TOKEN', status: 400 })).toEqual({ kind: 'invalidToken' });
     expect(authErrorMessage({ code: 'PASSWORD_TOO_SHORT' })).toMatchObject({
       key: 'passwordTooShort',

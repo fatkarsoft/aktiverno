@@ -23,5 +23,6 @@ model AuditLog {
   requestId      String         @map("request_id")
 
   @@index([organizationId, occurredAt])
+  @@index([occurredAt])
   @@map("audit_log")
 }

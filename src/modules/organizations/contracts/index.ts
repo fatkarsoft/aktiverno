@@ -53,3 +53,32 @@ export {
   type AdminOrganizationSummary,
   type CreatedOrganization,
 } from '../application/platform-admin';
+export {
+  adminGetUser,
+  adminIssueUserSetPasswordLink,
+  adminListUsers,
+  adminRevokeUserSessions,
+  adminSetUserBlocked,
+  adminUpdateUserSchema,
+  adminUserListSchema,
+  type AdminUserDetail,
+  type AdminUserMembership,
+  type AdminUserSummary,
+} from '../application/platform-users';
+export {
+  adminEndSupportAccess,
+  adminListSupportAccesses,
+  adminStartSupportAccess,
+  authorizeSupport,
+  listOwnSupportAccesses,
+  startSupportAccessSchema,
+  SUPPORT_ACCESS_MINUTES,
+  type SupportAccessView,
+  type SupportContext,
+} from '../application/support-access';
+export {
+  adminAuditQuerySchema,
+  adminOrganizationOptions,
+  adminSearchAudit,
+  type AdminAuditEntry,
+} from '../application/platform-audit';

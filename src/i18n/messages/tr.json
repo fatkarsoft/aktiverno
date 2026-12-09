@@ -76,6 +76,7 @@
     },
     "errors": {
       "invalidCredentials": "E-posta veya şifre hatalı.",
+      "accountDisabled": "Hesabınız Aktiverno yönetimi tarafından durduruldu. Bilgi için yönetimle iletişime geçin.",
       "rateLimited": "Çok fazla deneme yapıldı. Lütfen {seconds} saniye sonra tekrar deneyin.",
       "passwordTooShort": "Şifre en az {min} karakter olmalıdır.",
       "passwordTooLong": "Şifre en fazla {max} karakter olabilir.",
@@ -630,11 +631,171 @@
       "suspended": "Hesap askıya alındı.",
       "reactivated": "Hesap yeniden etkinleştirildi.",
       "passwordPending": "Şifre belirlenmedi",
-      "newLink": "Yeni bağlantı"
+      "newLink": "Yeni bağlantı",
+      "auditLink": "Kayıtları gör"
     },
     "errors": {
       "PASSWORD_ALREADY_SET": "Bu kullanıcı şifresini zaten belirlemiş.",
       "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+    },
+    "navUsers": "Kullanıcılar",
+    "navAudit": "Kayıtlar",
+    "firstPage": "İlk sayfa",
+    "nextPage": "Sonraki sayfa",
+    "users": {
+      "title": "Kullanıcılar",
+      "subtitle": "Tüm organizasyon ve acentelerdeki kullanıcı hesapları.",
+      "search": "Ara",
+      "searchPlaceholder": "Ad veya e-posta",
+      "status": "Durum",
+      "allStatuses": "Tümü",
+      "statuses": {
+        "active": "Aktif",
+        "blocked": "Durduruldu",
+        "admin": "Yönetici"
+      },
+      "empty": "Kullanıcı bulunamadı.",
+      "name": "Kullanıcı",
+      "organization": "Organizasyon",
+      "created": "Oluşturulma",
+      "back": "Kullanıcılar",
+      "email": "E-posta",
+      "lastActive": "Son etkinlik",
+      "sessions": "Açık oturum",
+      "password": "Şifre",
+      "passwordSet": "Belirlendi",
+      "blockedAt": "Durdurulma",
+      "account": "Hesap",
+      "memberships": "Üyelikler",
+      "noMemberships": "Bu kullanıcı hiçbir organizasyona bağlı değil.",
+      "auditLink": "Yaptıklarını gör",
+      "block": "Hesabı durdur",
+      "unblock": "Hesabı yeniden aç",
+      "blockConfirm": "Kullanıcının tüm oturumları kapanır ve yeniden açılana kadar giriş yapamaz. Devam edilsin mi?",
+      "blockedDone": "Hesap durduruldu; oturumları kapatıldı.",
+      "unblockedDone": "Hesap yeniden açıldı.",
+      "signOut": "Tüm oturumları kapat",
+      "signedOutDone": "Kullanıcının tüm oturumları kapatıldı.",
+      "adminReadOnly": "Aktiverno yönetici hesapları buradan değiştirilemez."
+    },
+    "audit": {
+      "title": "Kayıtlar",
+      "subtitle": "Sistemde yapılan önemli işlemler, en yeniden eskiye. Yönetimin sayfa görüntülemeleri de kaydedilir; varsayılan olarak gizlenir.",
+      "organization": "Organizasyon",
+      "allOrganizations": "Tümü",
+      "category": "Konu",
+      "allCategories": "Tümü",
+      "categories": {
+        "booking": "Randevular",
+        "activity": "Aktiviteler",
+        "session": "Randevu saatleri",
+        "schedule": "Saat planları",
+        "resource": "Kaynaklar",
+        "member": "Ekip",
+        "organization": "Organizasyon",
+        "user": "Kullanıcılar",
+        "support": "Destek erişimi",
+        "platform": "Yönetim görüntülemeleri"
+      },
+      "actorType": "Yapan",
+      "allActors": "Tümü",
+      "actors": {
+        "USER": "Kullanıcı",
+        "PLATFORM_ADMIN": "Aktiverno yönetimi",
+        "SYSTEM": "Sistem"
+      },
+      "from": "Başlangıç",
+      "to": "Bitiş",
+      "narrowed": "Liste bir kullanıcıya veya kayda göre daraltıldı. Tümünü görmek için filtreleri temizleyin.",
+      "empty": "Bu filtrelere uyan kayıt yok.",
+      "details": "Ayrıntılar",
+      "platform": "Platform",
+      "firstPage": "İlk sayfa",
+      "nextPage": "Sonraki sayfa",
+      "actions": {
+        "booking": {
+          "created": "Randevu oluşturuldu",
+          "confirmed": "Randevu onaylandı",
+          "rejected": "Talep reddedildi",
+          "cancelled": "Randevu iptal edildi",
+          "expired": "Talep süresi doldu",
+          "modified": "Randevu değiştirildi",
+          "updated": "Randevu güncellendi",
+          "completed": "Gerçekleşti işaretlendi",
+          "no_show": "Gelmedi işaretlendi",
+          "price_changed": "Fiyat değişti",
+          "change_requested": "Değişiklik talep edildi",
+          "change_approved": "Değişiklik onaylandı",
+          "change_rejected": "Değişiklik reddedildi",
+          "change_expired": "Değişiklik talebinin süresi doldu",
+          "change_withdrawn": "Değişiklik talebi geri çekildi"
+        },
+        "activity": {
+          "created": "Aktivite oluşturuldu",
+          "updated": "Aktivite güncellendi",
+          "status_changed": "Aktivite durumu değişti",
+          "categories_replaced": "Kişi türleri güncellendi",
+          "prices_replaced": "Fiyatlar güncellendi",
+          "requirements_replaced": "Kaynak gereksinimleri güncellendi"
+        },
+        "session": {
+          "created": "Randevu saati eklendi",
+          "updated": "Randevu saati güncellendi",
+          "cancelled": "Randevu saati iptal edildi"
+        },
+        "schedule": {
+          "created": "Saat planı eklendi",
+          "updated": "Saat planı güncellendi",
+          "deleted": "Saat planı silindi"
+        },
+        "resource_pool": {
+          "created": "Kaynak havuzu eklendi",
+          "updated": "Kaynak havuzu güncellendi"
+        },
+        "resource_unit": {
+          "created": "Kaynak eklendi",
+          "updated": "Kaynak güncellendi"
+        },
+        "resource_unavailability": {
+          "created": "Kullanım dışı süre eklendi",
+          "deleted": "Kullanım dışı süre silindi"
+        },
+        "member": {
+          "added": "Ekibe kişi eklendi",
+          "removed": "Ekipten kişi çıkarıldı",
+          "left": "Kişi ekipten ayrıldı",
+          "role_changed": "Rol değişti",
+          "set_password_link_issued": "Şifre bağlantısı üretildi"
+        },
+        "organization": {
+          "created": "Hesap oluşturuldu",
+          "updated": "Organizasyon bilgileri güncellendi",
+          "suspended": "Hesap askıya alındı",
+          "reactivated": "Hesap yeniden etkinleştirildi",
+          "viewed": "Organizasyon görüntülendi"
+        },
+        "user": {
+          "viewed": "Kullanıcı görüntülendi",
+          "blocked": "Hesap durduruldu",
+          "unblocked": "Hesap yeniden açıldı",
+          "sessions_revoked": "Oturumlar kapatıldı",
+          "set_password_link_issued": "Şifre bağlantısı üretildi"
+        },
+        "support": {
+          "access_started": "Destek erişimi açıldı",
+          "access_ended": "Destek erişimi kapatıldı",
+          "bookings_viewed": "Destek: randevu listesi görüntülendi",
+          "booking_viewed": "Destek: randevu görüntülendi"
+        },
+        "platform": {
+          "organizations_listed": "Organizasyon listesi görüntülendi",
+          "users_listed": "Kullanıcı listesi görüntülendi",
+          "audit_viewed": "Kayıtlar görüntülendi"
+        }
+      },
+      "views": "Yönetim görüntülemeleri",
+      "viewsHidden": "Gizle",
+      "viewsShown": "Göster"
     }
   },
   "bookings": {
@@ -890,7 +1051,10 @@
       "booking": "Randevu ayarları",
       "admin": "Yönetim",
       "organizations": "Organizasyonlar",
-      "detail": "Detay"
+      "detail": "Detay",
+      "users": "Kullanıcılar",
+      "audit": "Kayıtlar",
+      "support": "Destek erişimi"
     },
     "search": "Randevu ara",
     "searchPlaceholder": "Randevu no veya misafir adı",
@@ -937,6 +1101,40 @@
       "linkDesc": "Hesap oluşunca bir link gösterilir. Linki kişiye siz iletirsiniz; 7 gün geçerlidir ve tek kullanımlıktır.",
       "later": "Sonrası",
       "laterDesc": "Hesabı organizasyon sayfasından askıya alabilir veya yeni link üretebilirsiniz."
+    }
+  },
+  "support": {
+    "title": "Destek erişimi",
+    "hint": "Bu hesabın randevularını ve misafir bilgilerini yalnızca bir destek talebi için, gerekçe yazarak ve sınırlı süreyle görebilirsiniz. Erişim salt okunurdur; her görüntüleme kaydedilir ve hesap sahibi kimin, ne zaman, neden baktığını görür.",
+    "reason": "Gerekçe",
+    "reasonPlaceholder": "Örn. Talep #123: misafir randevusunu göremiyor",
+    "reasonTooShort": "Gerekçe en az 10 karakter olmalı.",
+    "duration": "Süre",
+    "minutes": "{count} dakika",
+    "start": "Erişimi aç",
+    "end": "Erişimi kapat",
+    "openUntil": "Erişiminiz {time} saatine kadar açık",
+    "viewBookings": "Randevuları görüntüle",
+    "recent": "Son erişimler",
+    "adminEmpty": "Bu hesaba henüz destek erişimi açılmadı.",
+    "active": "Açık",
+    "unknownAdmin": "Aktiverno yönetimi",
+    "window": "{start} – {end}",
+    "endedEarly": "erken kapatıldı",
+    "backToOrganization": "Organizasyon",
+    "required": "Açık bir destek erişiminiz yok.",
+    "requiredHint": "Randevuları görmek için organizasyon sayfasından gerekçe yazarak destek erişimi açın.",
+    "bookingsTitle": "Randevular (destek erişimi)",
+    "bookingsHint": "Salt okunur görünüm. Bu sayfadaki her görüntüleme hesabın kayıtlarına işlenir.",
+    "from": "Başlangıç",
+    "to": "Bitiş",
+    "searchPlaceholder": "Randevu no veya misafir adı",
+    "readOnly": "Destek erişimiyle görüntülüyorsunuz: salt okunur, bu görüntüleme kaydedildi.",
+    "tenantTitle": "Aktiverno destek erişimleri",
+    "tenantHint": "Aktiverno yönetimi hesabınızdaki randevulara yalnızca destek için, gerekçeli ve süreli erişebilir.",
+    "tenantEmpty": "Aktiverno yönetimi hesabınıza henüz destek erişimi açmadı.",
+    "errors": {
+      "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
     }
   }
 }

@@ -10,6 +10,8 @@ model User {
   image           String?
   /// Platform administrator flag (FR-IAM-06). Not settable through auth endpoints (input: false).
   isPlatformAdmin Boolean      @default(false) @map("is_platform_admin")
+  /// Set when the platform administration blocks the account (SPR-011): sign-in refused, sessions revoked.
+  disabledAt      DateTime?    @map("disabled_at") @db.Timestamptz(3)
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
   sessions        Session[]

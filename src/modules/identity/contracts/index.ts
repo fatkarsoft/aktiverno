@@ -7,6 +7,8 @@ export {
   issueSetPasswordLink,
   normalizeEmail,
   requirePlatformAdmin,
+  revokeUserSessions,
+  setUserDisabled,
   SET_PASSWORD_TTL_MS,
   userNames,
   usersWithoutPassword,

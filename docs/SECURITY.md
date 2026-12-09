@@ -68,6 +68,11 @@ Order of checks for every protected use case (implemented once in an `authorize(
 - Platform admin actions are separate endpoints (`/api/v1/admin/*`), require the user-level admin flag (others get 404) and are always
   audited with actor type `PLATFORM_ADMIN` on the target organization — reads of tenant data included (organization list and
   detail, FR-ADM-04). Platform admins are not members of the tenants they manage.
+- Tenant booking and guest data are visible to platform admins only under a **support access** (ADR-0013): reason
+  required, 30–120 minutes, read-only (`booking:read`), every read audited with the access id, visible to the tenant's
+  owners and managers. No impersonation.
+- Platform admins can **block** an account (`user.disabled_at`): its sessions end at once and new sign-ins are refused
+  (`ACCOUNT_DISABLED`, only after a correct password). Platform admin accounts are managed through the CLI only.
 - Enumeration safety: invisible resources return 404.
 
 ## 3. Tenant Isolation (multi-tenancy risks)
@@ -128,5 +133,5 @@ Personal data processed: employee users (name, email, phone), guests (name, phon
 
 - Hosting location and provider (KVKK transfer) — TD-014.
 - Legal retention periods for booking/financial records (Turkish Commercial Code / tax law may require years of retention for financial data).
-- Whether platform admins may impersonate users for support (recommended: no impersonation, read-only audited access).
+- ~~Whether platform admins may impersonate users for support~~ → no impersonation; read-only, time-limited, audited support access (ADR-0013, proposed).
 - Penetration test before production launch (recommended).

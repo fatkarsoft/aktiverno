@@ -865,7 +865,14 @@ export async function listBookings(
   ctx: AuthenticatedContext,
   query: z.input<typeof bookingListSchema>,
 ): Promise<BookingPage> {
-  const orgCtx = await authorize(ctx, 'booking:read');
+  return listBookingsIn(await authorize(ctx, 'booking:read'), query);
+}
+
+/** `listBookings` for an already authorized organization context (also used under support access, SPR-011). */
+export async function listBookingsIn(
+  orgCtx: OrganizationContext,
+  query: z.input<typeof bookingListSchema>,
+): Promise<BookingPage> {
   const q = bookingListSchema.parse(query);
   if (q.to < q.from || q.to > addDays(q.from, 92)) {
     throw invalid('/to', 'RANGE_INVALID', 'Choose a range of at most 3 months.');

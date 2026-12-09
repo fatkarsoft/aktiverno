@@ -105,3 +105,35 @@ export async function userNames(ids: readonly string[]): Promise<Map<string, str
   const rows = await db().user.findMany({ where: { id: { in: unique } }, select: { id: true, name: true } });
   return new Map(rows.map((r) => [r.id, r.name]));
 }
+
+/**
+ * Block or unblock an account inside the caller's transaction (platform administration, SPR-011). Blocking ends every
+ * session at once; a blocked account cannot sign in (auth `session.create` hook). Returns the previous state and the
+ * number of sessions ended. Platform admin accounts are managed only through the CLI and are never blocked here.
+ */
+export async function setUserDisabled(
+  tx: TransactionClient,
+  userId: string,
+  disabled: boolean,
+): Promise<{ wasDisabled: boolean; sessionsRevoked: number }> {
+  const rows = await tx.$queryRaw<{ disabled_at: Date | null; is_platform_admin: boolean }[]>`
+    SELECT disabled_at, is_platform_admin FROM "user" WHERE id = ${userId} FOR UPDATE`;
+  const row = rows[0];
+  if (!row) throw new AppError('NOT_FOUND', 'User not found.');
+  if (row.is_platform_admin) {
+    throw new AppError('CONFLICT', 'Platform admin accounts cannot be blocked here.', {
+      extensions: { reason: 'PLATFORM_ADMIN_ACCOUNT' },
+    });
+  }
+  const wasDisabled = row.disabled_at !== null;
+  if (wasDisabled !== disabled) {
+    await tx.user.update({ where: { id: userId }, data: { disabledAt: disabled ? new Date() : null } });
+  }
+  const sessionsRevoked = disabled ? (await tx.session.deleteMany({ where: { userId } })).count : 0;
+  return { wasDisabled, sessionsRevoked };
+}
+
+/** End every session of a user (sign out everywhere). Returns the number of sessions ended. */
+export async function revokeUserSessions(tx: TransactionClient, userId: string): Promise<number> {
+  return (await tx.session.deleteMany({ where: { userId } })).count;
+}
