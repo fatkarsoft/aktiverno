@@ -39,7 +39,7 @@ SPR-009 → IN_REVIEW: booking emails and realtime refresh.
   while its channel is not live and catches up when it becomes live; the page refresher refreshes on every (re)subscription;
   provider price-only changes notify the agency (`booking.price_changed`); notify events carry a snapshot of the booking (and
   change) as of the action, so emails never describe later state.
-- Commands: `pnpm check` ✓ (158 unit); `pnpm test:integration` ✓ (108, 16 files; `notifications.int.test.ts` 4 tests);
+- Commands: `pnpm check` ✓ (158 unit); `pnpm test:integration` ✓ (109, 16 files; `notifications.int.test.ts` 5 tests, incl. events queued before snapshots);
   `pnpm build` ✓; browser smoke as agency: pages load without console errors; the sandbox cannot reach `ws.pubb.io`, so the live
   path was not exercised here (fallback polling active).
 

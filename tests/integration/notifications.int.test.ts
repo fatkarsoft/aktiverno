@@ -193,6 +193,45 @@ describe('booking notifications and realtime', () => {
     expect(sent.filter((m) => m.subject.includes(b.reference))).toEqual([]);
   });
 
+  it('still renders events queued before snapshots existed', async () => {
+    const op = await org('PROVIDER');
+    const agency = await org('AGENCY');
+    const a = await balloon(op.jar);
+    const b = await agencyBook(agency.jar, op.organizationId, body(a));
+    await ok(await call(postConfirm, op.jar, { id: b.id, body: {} }));
+    await ok(
+      await call(patchBooking, agency.jar, {
+        id: b.id,
+        method: 'PATCH',
+        body: { sessionId: a.sessionId, lines: [{ categoryCode: 'ADULT', quantity: 3 }] },
+      }),
+    );
+    await drain();
+    capture();
+    sent.length = 0;
+    const change = await db().bookingChange.findFirstOrThrow({ where: { bookingId: b.id, status: 'PENDING' } });
+    await db().outboxEvent.create({
+      data: {
+        id: uuidv7(),
+        type: 'booking.notify',
+        organizationId: op.organizationId,
+        aggregateType: 'booking',
+        aggregateId: b.id,
+        payload: {
+          bookingId: b.id,
+          action: 'booking.change_requested',
+          audience: 'PROVIDER',
+          actorUserId: null,
+          changeId: change.id,
+        },
+      },
+    });
+    await drain();
+    const mail = sent.find((m) => m.subject.includes(b.reference))!;
+    expect(mail.text).toContain('İstenen: Balon');
+    expect(mail.text).toContain('3 kişi');
+  });
+
   it('sends no email for the provider’s own direct bookings', async () => {
     const op = await org('PROVIDER');
     const a = await balloon(op.jar);

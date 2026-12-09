@@ -76,10 +76,16 @@ const notifyOtherParty: OutboxHandler = async (event) => {
   const num = (key: string) => (typeof p[key] === 'number' ? p[key] : null);
   const startsAt = date('startsAt') ?? booking.startsAt;
   const endsAt = date('endsAt') ?? booking.endsAt;
-  const hold = date('holdExpiresAt');
-  const changeStartsAt = date('changeStartsAt');
-  const changeEndsAt = date('changeEndsAt');
-  const changeHold = date('changeHoldExpiresAt');
+  // Events queued before snapshots existed (no `startsAt`): read the details from the current rows, as before.
+  const legacy = !('startsAt' in p);
+  const changeId = str(event.payload, 'changeId');
+  const legacyChange = legacy && changeId ? await db().bookingChange.findUnique({ where: { id: changeId } }) : null;
+  const hold = legacy ? booking.holdExpiresAt : date('holdExpiresAt');
+  const changeStartsAt = legacyChange?.startsAt ?? date('changeStartsAt');
+  const changeEndsAt = legacyChange?.endsAt ?? date('changeEndsAt');
+  const changeHold = legacyChange?.holdExpiresAt ?? date('changeHoldExpiresAt');
+  const legacyReason =
+    action === 'booking.change_rejected' ? (legacyChange?.decisionReason ?? null) : booking.cancelReason;
   const base: Omit<BookingEmailData, 'to'> = {
     link: `${serverEnv().BETTER_AUTH_URL.replace(/\/$/, '')}/bookings/${booking.id}`,
     reference: booking.reference,
@@ -93,13 +99,15 @@ const notifyOtherParty: OutboxHandler = async (event) => {
     }),
     totalMinor: num('totalMinor') ?? booking.totalMinor,
     holdUntil: hold ? formatWallTime(utcToWallTime(hold, TIME_ZONE)) : null,
-    reason: str(event.payload, 'reason'),
+    reason: legacy ? legacyReason : str(event.payload, 'reason'),
     change:
       changeStartsAt && changeEndsAt && changeHold
         ? {
             when: range(changeStartsAt, changeEndsAt),
-            amount: amountOf({ units: num('changeUnits') ?? 0, participants: num('changeParticipants') ?? 0 }),
-            totalMinor: num('changeTotalMinor') ?? 0,
+            amount: amountOf(
+              legacyChange ?? { units: num('changeUnits') ?? 0, participants: num('changeParticipants') ?? 0 },
+            ),
+            totalMinor: legacyChange?.listTotalMinor ?? num('changeTotalMinor') ?? 0,
             holdUntil: formatWallTime(utcToWallTime(changeHold, TIME_ZONE)),
           }
         : null,
