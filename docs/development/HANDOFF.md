@@ -1,10 +1,10 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 9 (notifications & realtime)
+Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 10 (dashboards & calendar)
 
 ## Current Branch
-`feature/notifications` (based on `main` `1552ada`).
+`feature/dashboards` (based on `main` `71d16c2`).
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -14,13 +14,58 @@ Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 9 (notifications & realtime
 - The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it is preserved (stash/pop) when updating and
   never committed.
 
+- After pulling: `pnpm install` when `package.json` changed, `pnpm db:migrate` + `pnpm db:generate` when migrations arrived;
+  tell the owner explicitly each time.
+
 ## Last Completed Task
-Sprint 8 (PR #22 + follow-up #23): booking lifecycle.
+Sprint 9 (PR #24 + #25) and the migration drift fix (PR #26). The owner verified live realtime locally (2026-12-09): channel
+auth 200, a new agency request appeared on the provider's screen without reload.
 
 ## Current Task
+SPR-010 → IN_REVIEW: start pages, calendar, filters.
+
+## Summary of Changes (SPR-010)
+- `reservations/application/dashboard.ts`: `getDashboard` (kind-specific), `listBookingParties`; `bookings.ts` exports
+  `toViews`, `bookingInclude`, `scopeOf`; list filters `partyId` (providers: agency id or `direct`; agencies: provider id) and
+  `q` (reference contains, upper-cased / guest name contains, case-insensitive); all OR conditions combined under `AND`.
+- API: `GET /api/v1/dashboard`, `GET /api/v1/bookings/parties`.
+- UI: `features/dashboard/dashboard-parts.tsx` (KPI, panels, sessions with occupancy meter, booking rows, week strip), start page
+  for both kinds, `/calendar` week grid (Mon–Sun, cancelled/no-show hidden unless filtered, up to 1000 bookings per week),
+  `BookingFilters` (URL-driven) on Randevular and Takvim, nav item Takvim.
+- TD-015 decided: own week grid, no calendar library.
+- Commands: `pnpm check` ✓ (158 unit); `pnpm test:integration` ✓ (110, 17 files; new `dashboard.int.test.ts`); browser run
+  as organizasyon@ and acente@: home, calendar, list — no console errors.
+
+## Next Action
+1. This PR: CI green and no P1/security finding → merge; sync the owner's clone (no new dependency or migration).
+2. Sprint 11: platform administration (users, plans, audit viewer, support access).
+
+---
+
+## History (previous handoffs)
+
+### 2026-12-09 — Sprint 9
+#### Last Agent
+Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 9 (notifications & realtime)
+
+#### Current Branch
+`feature/notifications` (based on `main` `1552ada`).
+
+#### Working Agreement (owner, 2026-12-08)
+- "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
+- Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.
+- Owner runs locally: `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:deploy` (or `pnpm db:migrate`),
+  `pnpm db:seed`, `pnpm dev`, `pnpm worker`. After pulling new migrations: `pnpm db:migrate` + `pnpm db:generate`, then restart dev.
+- The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it is preserved (stash/pop) when updating and
+  never committed.
+
+#### Last Completed Task
+Sprint 8 (PR #22 + follow-up #23): booking lifecycle.
+
+#### Current Task
 SPR-009 → IN_REVIEW: booking emails and realtime refresh.
 
-## Summary of Changes (SPR-009)
+#### Summary of Changes (SPR-009)
 - `booking-events.ts`: `audit()` in `bookings.ts` also enqueues `booking.realtime` (every action) and, for agency bookings,
   `booking.notify` (agency actions → provider; provider/system actions → agency) in the same transaction.
 - `booking-notifications.ts` (worker handlers, registered in `src/worker/handlers.ts`): Pubb publish of `booking.changed` to the
@@ -43,22 +88,19 @@ SPR-009 → IN_REVIEW: booking emails and realtime refresh.
   `pnpm build` ✓; browser smoke as agency: pages load without console errors; the sandbox cannot reach `ws.pubb.io`, so the live
   path was not exercised here (fallback polling active).
 
-## Note (2026-12-09): migration drift fixed
+#### Note (2026-12-09): migration drift fixed
 `booking_change_session_id_idx` was created only in SQL (`…_booking_changes`), so `prisma migrate dev` on the owner's machine
 generated an unnamed migration `20261209061432` dropping it. The index is now declared in the schema
 (`@@index([sessionId], map: …)`); verified: `prisma migrate diff --from-config-datasource --to-schema` on a database built from
 all migrations is empty (before the fix it produced the DROP INDEX). Rule: every index created in migration SQL that Prisma can
 express must also be declared in the schema (partial indexes are fine — Prisma ignores them).
 
-## Next Action
+#### Next Action
 1. This PR: CI green and no P1/security finding → merge; sync the owner's clone.
 2. Owner check: with `PUBB_APP_SECRET` in the local `.env`, two browsers (agency + provider) should update without reload; emails
    appear in Mailpit (http://localhost:8025) while `pnpm worker` runs.
 3. Sprint 10: dashboards & calendar.
 
----
-
-## History (previous handoffs)
 
 ### 2026-12-09 — Sprint 8
 #### Last Agent

@@ -100,7 +100,29 @@
       "pendingLink": "Talepleri gör",
       "agencyTitle": "Randevu almaya başlayın",
       "agencyBody": "Organizasyonları inceleyin, uygun saati seçin ve randevu talebi gönderin.",
-      "agencyLink": "Organizasyonlar"
+      "agencyLink": "Organizasyonlar",
+      "todayBookings": "Bugünkü randevular",
+      "todayPeople": "Bugün gelecek",
+      "peopleUnits": "{people} kişi · {units} adet",
+      "todayRevenue": "Bugünkü onaylı tutar",
+      "pending": "Onay bekleyen",
+      "seePending": "Talepleri gör",
+      "sessionsTitle": "Bugünkü randevu saatleri",
+      "sessionsEmpty": "Bugün randevu saati yok.",
+      "occupancy": "{booked} / {capacity}",
+      "noCapacity": "{booked} kişi",
+      "closed": "Kapalı",
+      "nextTitle": "Sıradaki randevular",
+      "nextEmpty": "Bugün başka randevu yok.",
+      "agencyNextTitle": "Önümüzdeki 7 gün",
+      "agencyNextEmpty": "Önümüzdeki 7 gün için randevu yok.",
+      "weekTitle": "Haftalık görünüm",
+      "weekBookings": "{count, plural, =0 {Randevu yok} other {# randevu}}",
+      "upcoming": "Yaklaşan randevular (7 gün)",
+      "waiting": "Organizasyon onayı bekleyen",
+      "openCalendar": "Takvimi aç",
+      "allBookings": "Tüm randevular",
+      "direct": "Direkt"
     }
   },
   "org": {
@@ -810,5 +832,38 @@
     "back": "Organizasyonlar",
     "contact": "İletişim",
     "cancellationUntilStart": "İptal: başlangıca kadar"
+  },
+  "calendar": {
+    "nav": "Takvim",
+    "title": "Takvim",
+    "subtitle": "Randevular haftalık görünümde.",
+    "previous": "Önceki hafta",
+    "next": "Sonraki hafta",
+    "today": "Bu hafta",
+    "range": "{from} – {to}",
+    "empty": "Randevu yok",
+    "more": "Bu hafta {count} randevudan ilk {shown} tanesi gösteriliyor. Filtreleri daraltın.",
+    "weekdays": ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
+  },
+  "filters": {
+    "activity": "Aktivite",
+    "allActivities": "Tüm aktiviteler",
+    "agency": "Acente",
+    "provider": "Organizasyon",
+    "allParties": "Tümü",
+    "direct": "Direkt (kendi randevularınız)",
+    "status": "Durum",
+    "activeStatuses": "Aktif (onay bekleyen ve onaylı)",
+    "search": "Ara",
+    "searchPlaceholder": "Randevu no veya misafir adı",
+    "apply": "Uygula",
+    "clear": "Temizle",
+    "statuses": {
+      "PENDING": "Onay bekleyen",
+      "CONFIRMED": "Onaylı",
+      "COMPLETED": "Tamamlandı",
+      "NO_SHOW": "Gelmedi",
+      "CANCELLED": "İptal"
+    }
   }
 }

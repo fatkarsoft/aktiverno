@@ -16,7 +16,7 @@ Testing, security and tenant isolation are part of every sprint, not only S13.
 | S7 | Agency booking | Agency browses all providers → activity → people/vehicles → `PENDING` booking (capacity held); provider approves/rejects; agency workspace and booking history (ADR-0012, no partnerships) | S6 |
 | S8 | Booking lifecycle | Modify (staff and agency; agency changes of confirmed bookings as change requests), complete/no-show by staff, booking history, concurrency tests (pending/confirm, hold expiry and agency cancel done in S7; unit assignment postponed by the owner 2026-12-09) | S7 |
 | S9 | Notifications & realtime refresh | Booking emails (Turkish, ADR-0012) through the outbox, Pubb realtime adapter + `/api/realtime/auth` + client refresh (ADR-0010), polling fallback; platform announcement channel later | S8 |
-| S10 | Dashboards & calendar | Operator dashboard, partner dashboard, booking calendar (TD-015), filters | S8 |
+| S10 | Dashboards & calendar | Provider and agency start pages, booking week calendar (TD-015: own grid), list/calendar filters (activity, agency/provider, status, search) | S8 |
 | S11 | Platform administration | (basic admin panel moved to S4b) Admin user management, manual subscriptions/plans, audit viewer, support access | S3 (can run parallel after S8) |
 | S12 | Reporting | Provider: booking history, finance and occupancy reports; agency: booking history and reports; CSV export | S8 |
 | S13 | Hardening | Security review (ASVS checklist), rate-limit tuning, performance tests, E2E Playwright suite, backup/restore drill, KVKK items | S9–S12 |

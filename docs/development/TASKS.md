@@ -185,5 +185,13 @@ specific unit assignment is not needed for now.
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| SPR-009-T001 | Booking outbox events (`booking.realtime`, `booking.notify`) in the booking transaction; worker handlers: Turkish emails to the other party (members with `booking:update`, actor excluded, no guest data), Pubb publish with idempotency keys | IN_REVIEW | `booking-emails.test.ts` ✓, `realtime.test.ts` ✓, `notifications.int.test.ts` ✓ |
-| SPR-009-T002 | `/api/realtime/auth` (own organization channel, provider availability channel for staff / agencies), client connection (live only after subscription success), page refresh, live availability in the booking form, polling fallback | IN_REVIEW | `notifications.int.test.ts` ✓; browser smoke (fallback, no console errors) ✓; live Pubb not testable in the sandbox |
+| SPR-009-T001 | Booking outbox events (`booking.realtime`, `booking.notify`) in the booking transaction; worker handlers: Turkish emails to the other party (members with `booking:update`, actor excluded, no guest data), Pubb publish with idempotency keys | DONE (PR #24, #25) | `booking-emails.test.ts` ✓, `realtime.test.ts` ✓, `notifications.int.test.ts` ✓ |
+| SPR-009-T002 | `/api/realtime/auth` (own organization channel, provider availability channel for staff / agencies), client connection (live only after subscription success), page refresh, live availability in the booking form, polling fallback | DONE (PR #24, #25; live path verified by the owner 2026-12-09) | `notifications.int.test.ts` ✓; browser smoke (fallback, no console errors) ✓; live Pubb not testable in the sandbox |
+
+
+## Sprint 10 — Dashboards & calendar (started 2026-12-09)
+
+| ID | Description | Status | Verification |
+|---|---|---|---|
+| SPR-010-T001 | `GET /dashboard` (provider: today + sessions occupancy + next + week; agency: upcoming + waiting + next + week), `GET /bookings/parties`, list filters `partyId` / `q` | IN_REVIEW | `dashboard.int.test.ts` ✓ |
+| SPR-010-T002 | Start pages, Takvim (week grid, TD-015), filter bar on Randevular and Takvim | IN_REVIEW | browser run ✓ (both kinds, no console errors) |
