@@ -1,8 +1,6 @@
-import { getSellableActivity, listSellableActivities, priceOn, type ActivityView } from '@/modules/catalog';
+import { getSellableActivity, listSellableActivities, type ActivityView } from '@/modules/catalog';
 import type { AuthenticatedContext } from '@/modules/identity';
 import { activeProvider, authorizeForKind, type ProviderSummary } from '@/modules/organizations';
-import { TIME_ZONE } from '@/shared/locale';
-import { utcToWallTime } from '@/shared/zoned-time';
 
 /**
  * What an agency sees of a provider's activities (S7, ADR-0012): only activities on sale, only what is needed to choose
@@ -27,19 +25,10 @@ export type OfferView = {
   cancellationPolicy: string | null;
   cancellationCutoffMinutes: number;
   categories: { code: string; name: string; minAge: number | null; maxAge: number | null }[];
-  /** Today's list prices per category (or per resource, code null); null when not set. */
-  todayPrices: { categoryCode: string | null; amountMinor: number | null }[];
 };
 
-async function offerOf(providerId: string, a: ActivityView): Promise<OfferView> {
-  const today = utcToWallTime(new Date(), TIME_ZONE).slice(0, 10);
-  const codes = a.bookingUnit === 'PARTICIPANT' ? a.categories.map((c) => c.code) : [null];
-  const todayPrices = await Promise.all(
-    codes.map(async (categoryCode) => ({
-      categoryCode,
-      amountMinor: (await priceOn(providerId, a.id, categoryCode, today))?.amountMinor ?? null,
-    })),
-  );
+/** Agencies see no prices (ADR-0014): the provider prices each request when confirming it. */
+function offerOf(a: ActivityView): OfferView {
   return {
     id: a.id,
     type: a.type,
@@ -59,7 +48,6 @@ async function offerOf(providerId: string, a: ActivityView): Promise<OfferView> 
     cancellationPolicy: a.cancellationPolicy,
     cancellationCutoffMinutes: a.effectiveCancellationCutoffMinutes,
     categories: a.categories.map(({ code, name, minAge, maxAge }) => ({ code, name, minAge, maxAge })),
-    todayPrices,
   };
 }
 
@@ -71,7 +59,7 @@ export async function listProviderOffers(
   await authorizeForKind(ctx, 'AGENCY', 'availability:read');
   const provider = await activeProvider(providerId);
   const activities = await listSellableActivities(providerId);
-  return { provider, activities: await Promise.all(activities.map((a) => offerOf(providerId, a))) };
+  return { provider, activities: activities.map(offerOf) };
 }
 
 /** One activity on sale at a provider (`availability:read`, agencies only). */
@@ -82,5 +70,5 @@ export async function getProviderOffer(
 ): Promise<{ provider: ProviderSummary; activity: OfferView }> {
   await authorizeForKind(ctx, 'AGENCY', 'availability:read');
   const provider = await activeProvider(providerId);
-  return { provider, activity: await offerOf(providerId, await getSellableActivity(providerId, activityId)) };
+  return { provider, activity: offerOf(await getSellableActivity(providerId, activityId)) };
 }

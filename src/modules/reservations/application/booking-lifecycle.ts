@@ -10,7 +10,7 @@ import { uuidv7 } from '@/shared/ids';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime } from '@/shared/zoned-time';
 import { occupancy } from '../domain/availability';
-import { agencyMayCancel, holdExpiry } from '../domain/booking';
+import { agencyMayCancel, enteredPrice, holdExpiry } from '../domain/booking';
 import {
   audit,
   bookingError,
@@ -22,6 +22,10 @@ import {
   lockSessions,
   notInState,
   plan,
+  checkedTotal,
+  priceBasis,
+  priceRequired,
+  type priceSchema,
   quoteOf,
   readOne,
   release,
@@ -38,9 +42,9 @@ import {
 
 /**
  * Booking lifecycle after creation (S8, BR-BKG-05/06/08). Owner decisions 2026-12-09:
- * - Staff modify any pending or confirmed booking directly; the price is recalculated (a manual total is reset unless
- *   given again). The old places are released and the new ones taken in one transaction: if they do not fit, nothing
- *   changes (BR-BKG-06).
+ * - Staff modify any pending or confirmed booking directly. Prices are the provider's (ADR-0014): a booking priced per
+ *   resource / per person follows the new count unless a new price is given; one priced by total keeps its total. The
+ *   old places are released and the new ones taken in one transaction: if they do not fit, nothing changes (BR-BKG-06).
  * - Agencies change guest details directly. A change of time or amounts on a pending request is applied (it stays
  *   pending); on a confirmed booking it becomes a change request: the new places are held next to the current ones for
  *   24 h (or until the cut-off) and the provider approves (the booking moves) or rejects (it stays as it was).
@@ -96,8 +100,8 @@ async function applySlot(
   p: Plan,
   opts: {
     lines?: ChangeLine[];
-    listTotalMinor?: number;
-    totalMinor: number | null;
+    /** A price the provider entered with this change; otherwise see `priceAfter`. */
+    price?: Price | null;
     participants?: number;
     holdExpiresAt?: Date | null;
   },
@@ -109,9 +113,9 @@ async function applySlot(
       categoryName: l.categoryName,
       quantity: l.quantity,
       capacityWeight: l.capacityWeight,
-      unitPriceMinor: l.unitPriceMinor,
     }));
-  const listTotalMinor = opts.listTotalMinor ?? p.listTotalMinor;
+  const participants = p.participants || (opts.participants ?? booking.participants);
+  const price = checkedTotal(opts.price ?? priceAfter(booking, { units: p.units, participants }));
   await tx.bookingLine.deleteMany({ where: { bookingId: booking.id } });
   await tx.bookingLine.createMany({ data: lines.map((l) => ({ id: uuidv7(), bookingId: booking.id, ...l })) });
   if (p.allocations.length > 0) {
@@ -138,14 +142,28 @@ async function applySlot(
       endsAt: p.endsAt,
       seats: p.seats,
       units: p.units,
-      participants: p.participants || (opts.participants ?? booking.participants),
-      listTotalMinor,
-      totalMinor: opts.totalMinor ?? listTotalMinor,
+      participants,
+      unitPriceMinor: price.unitPriceMinor,
+      totalMinor: price.totalMinor,
       ...(opts.holdExpiresAt !== undefined ? { holdExpiresAt: opts.holdExpiresAt } : {}),
       version: { increment: 1 },
     },
   });
 }
+
+type Price = { unitPriceMinor: number | null; totalMinor: number | null };
+
+/**
+ * The price after a new count when the provider entered none (ADR-0014): a price per resource / per person follows the
+ * count; a total stays as it was; an unpriced agency request stays unpriced.
+ */
+const priceAfter = (booking: LockedBooking, counts: { units: number; participants: number }): Price =>
+  booking.unitPriceMinor !== null && booking.totalMinor !== null
+    ? { unitPriceMinor: booking.unitPriceMinor, totalMinor: booking.unitPriceMinor * priceBasis(counts) }
+    : { unitPriceMinor: booking.unitPriceMinor, totalMinor: booking.totalMinor };
+
+const priceTouched = (input: { unitPriceMinor?: unknown; totalMinor?: unknown }) =>
+  input.unitPriceMinor !== undefined || input.totalMinor !== undefined;
 
 const guestData = (input: ModifyInput, byAgency: boolean, booking: LockedBooking) => ({
   // People count of bookings by resource count (informational); bookings by people derive it from their lines.
@@ -245,7 +263,8 @@ export async function modifyBooking(
 ): Promise<BookingView> {
   const orgCtx = await authorize(ctx, 'booking:update');
   const byAgency = orgCtx.organization.kind === 'AGENCY';
-  if (byAgency && input.totalMinor !== undefined) {
+  // Prices are the provider's (ADR-0014).
+  if (byAgency && priceTouched(input)) {
     throw new AppError('FORBIDDEN', 'You may not change the price.', { extensions: { permission: 'booking:update' } });
   }
   await inTransaction(async (tx) => {
@@ -261,27 +280,36 @@ export async function modifyBooking(
     }
     const guest = guestData(input, byAgency, booking);
     const fields = Object.keys(guest);
+    // A new price (staff only): an agency request is priced when it is confirmed, not before. It is multiplied by the
+    // counts the booking ends up with: the current ones here, the planned ones for a new slot (below).
+    if (priceTouched(input) && booking.status === 'PENDING') {
+      throw bookingError('INVALID_STATE_TRANSITION', 'The price is set when confirming.', 'PRICE_ON_CONFIRM');
+    }
+    const priceFor = (counts: { units: number; participants: number }): Price | null => {
+      if (!priceTouched(input)) return null;
+      const entered = enteredPrice(input, priceBasis(counts));
+      if (!entered) throw priceRequired();
+      return checkedTotal(entered);
+    };
     if (!changesSlot(input)) {
-      const totalChanged = input.totalMinor !== undefined;
-      if (fields.length === 0 && !totalChanged) return;
+      const price = priceFor({ units: booking.units, participants: input.participants ?? booking.participants });
+      if (fields.length === 0 && !price) return;
       await tx.booking.update({
         where: { id: bookingId },
-        data: {
-          ...guest,
-          ...(totalChanged ? { totalMinor: input.totalMinor ?? booking.listTotalMinor } : {}),
-          version: { increment: 1 },
-        },
+        data: { ...guest, ...(price ?? {}), version: { increment: 1 } },
       });
-      // A new total is news for the agency (it pays it); guest details alone are not.
-      await audit(tx, orgCtx, booking, totalChanged ? 'booking.price_changed' : 'booking.updated', bookingId, {
+      // A new price is news for the agency (it pays it); guest details alone are not.
+      await audit(tx, orgCtx, booking, price ? 'booking.price_changed' : 'booking.updated', bookingId, {
         fields,
-        ...(totalChanged
-          ? { totalMinor: input.totalMinor ?? booking.listTotalMinor, manual: input.totalMinor != null }
-          : {}),
+        ...(price ?? {}),
       });
       return;
     }
     const { path, activity, p } = await planChange(tx, orgCtx, booking, input, now);
+    const price = priceFor({
+      units: p.units,
+      participants: p.participants || (input.participants ?? booking.participants),
+    });
     if (path === 'APPLY') {
       const holdExpiresAt =
         booking.status === 'PENDING'
@@ -292,17 +320,12 @@ export async function modifyBooking(
               ),
             )
           : undefined;
-      await applySlot(tx, booking, p, {
-        totalMinor: byAgency ? null : (input.totalMinor ?? null),
-        participants: input.participants,
-        holdExpiresAt,
-      });
+      await applySlot(tx, booking, p, { price, participants: input.participants, holdExpiresAt });
       if (fields.length > 0) await tx.booking.update({ where: { id: bookingId }, data: guest });
       await audit(tx, orgCtx, booking, 'booking.modified', bookingId, {
         from: { start: utcToWallTime(booking.startsAt, TIME_ZONE), seats: booking.seats, units: booking.units },
         to: { start: utcToWallTime(p.startsAt, TIME_ZONE), seats: p.seats, units: p.units },
-        listTotalMinor: p.listTotalMinor,
-        ...(input.totalMinor != null ? { totalMinor: input.totalMinor, manual: true } : {}),
+        ...(price ?? {}),
         ...(fields.length ? { fields } : {}),
       });
       return;
@@ -321,7 +344,6 @@ export async function modifyBooking(
       categoryName: l.categoryName,
       quantity: l.quantity,
       capacityWeight: l.capacityWeight,
-      unitPriceMinor: l.unitPriceMinor,
     }));
     await tx.bookingChange.create({
       data: {
@@ -338,7 +360,6 @@ export async function modifyBooking(
         participants: p.participants || (input.participants ?? booking.participants),
         heldSeats: p.heldSeats,
         lines: lines as unknown as Prisma.InputJsonValue,
-        listTotalMinor: p.listTotalMinor,
         holdExpiresAt,
         createdByUserId: orgCtx.user.id,
       },
@@ -369,7 +390,6 @@ export async function modifyBooking(
       start: utcToWallTime(p.startsAt, TIME_ZONE),
       seats: p.seats,
       units: p.units,
-      listTotalMinor: p.listTotalMinor,
       holdExpiresAt: holdExpiresAt.toISOString(),
       ...(fields.length ? { fields } : {}),
     });
@@ -377,7 +397,7 @@ export async function modifyBooking(
   return readOne(orgCtx, bookingId);
 }
 
-/** Price and feasibility of a new slot for an existing booking, without changing anything (`booking:update`). */
+/** Feasibility of a new slot for an existing booking, without changing anything (`booking:update`). */
 export async function quoteBookingChange(
   ctx: AuthenticatedContext,
   bookingId: string,
@@ -403,9 +423,14 @@ const noPendingChange = () =>
 
 /**
  * The provider approves an agency's change request (`booking:update`): the current places and the held difference are
- * released and the new slot is taken in one transaction, at the prices the agency was shown.
+ * released and the new slot is taken in one transaction. The price (ADR-0014): the one entered now, or a price per
+ * resource / per person applied to the new count; a booking priced by total needs a new price (422 PRICE_REQUIRED).
  */
-export async function approveBookingChange(ctx: AuthenticatedContext, bookingId: string): Promise<BookingView> {
+export async function approveBookingChange(
+  ctx: AuthenticatedContext,
+  bookingId: string,
+  input: z.infer<typeof priceSchema> = {},
+): Promise<BookingView> {
   const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:update');
   await inTransaction(async (tx) => {
     const booking = await lockBooking(tx, orgCtx, bookingId);
@@ -420,7 +445,13 @@ export async function approveBookingChange(ctx: AuthenticatedContext, bookingId:
     await lockSessions(tx, [booking.sessionId, change.sessionId]);
     await release(tx, booking, now);
     await releaseChange(tx, change, now);
-    const lines = changeLines(change);
+    // Only the line fields of today's model (requests filed before ADR-0014 also carried a unit price).
+    const lines = changeLines(change).map(({ categoryCode, categoryName, quantity, capacityWeight }) => ({
+      categoryCode,
+      categoryName,
+      quantity,
+      capacityWeight,
+    }));
     const slot: SlotInput = {
       activityId: booking.activityId,
       ...(activity.bookingMode === 'SESSION'
@@ -431,17 +462,16 @@ export async function approveBookingChange(ctx: AuthenticatedContext, bookingId:
         : { units: change.units }),
     };
     const p = await plan(tx, booking.organizationId, slot);
-    await applySlot(tx, booking, p, {
-      lines,
-      listTotalMinor: change.listTotalMinor,
-      totalMinor: null,
-      participants: change.participants,
-    });
+    const counts = { units: p.units, participants: p.participants || change.participants };
+    const price =
+      enteredPrice(input, priceBasis(counts)) ?? (booking.unitPriceMinor !== null ? priceAfter(booking, counts) : null);
+    if (!price) throw priceRequired();
+    await applySlot(tx, booking, p, { lines, price, participants: change.participants });
     await tx.bookingChange.update({ where: { id: change.id }, data: { status: 'APPROVED', decidedAt: now } });
     await audit(tx, orgCtx, booking, 'booking.change_approved', bookingId, {
       changeId: change.id,
       start: utcToWallTime(p.startsAt, TIME_ZONE),
-      listTotalMinor: change.listTotalMinor,
+      ...price,
     });
   });
   return readOne(orgCtx, bookingId);

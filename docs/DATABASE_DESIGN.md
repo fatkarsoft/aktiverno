@@ -251,3 +251,9 @@ if row-lock contention becomes measurable.
 - Raw SQL additions (extensions, exclusion constraints, range columns, partial indexes) live in migration SQL files and are reviewed.
 - Expand → migrate data → contract for breaking changes; backward-compatible with the previous app version during deploy.
 - Backup before every production migration (see DEPLOYMENT.md).
+
+### Provider-entered prices (ADR-0014, 2026-12-09)
+`activity_price` is dropped. `booking.unit_price_minor` (nullable: price per resource / per person) and
+`booking.total_minor` (nullable only while an agency request waits for the provider) hold the provider's price;
+`booking.list_total_minor`, `booking_line.unit_price_minor` and `booking_change.list_total_minor` are dropped.
+

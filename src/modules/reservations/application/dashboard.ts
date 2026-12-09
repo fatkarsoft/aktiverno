@@ -137,7 +137,7 @@ export async function getDashboard(ctx: AuthenticatedContext): Promise<Dashboard
     todayBookings: todayRows.length,
     todayPeople: todayRows.reduce((sum, r) => sum + r.participants, 0),
     todayUnits: todayRows.reduce((sum, r) => sum + r.units, 0),
-    todayRevenueMinor: todayRows.filter((r) => r.status !== 'PENDING').reduce((sum, r) => sum + r.totalMinor, 0),
+    todayRevenueMinor: todayRows.filter((r) => r.status !== 'PENDING').reduce((sum, r) => sum + (r.totalMinor ?? 0), 0),
     pendingDecisions,
     sessions: sessions.map((s) => ({
       id: s.id,

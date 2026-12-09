@@ -82,7 +82,7 @@ export async function bookingListCsv(rows: ExportRow[], isAgency: boolean): Prom
       r.leadGuestName,
       r.participants,
       r.units,
-      csvAmount(r.totalMinor),
+      r.totalMinor === null ? '' : csvAmount(r.totalMinor),
       tStatus(r.status),
       r.enteredBy ?? (isAgency ? '' : t('agencyEntries')),
       r.createdAt.replace('T', ' '),

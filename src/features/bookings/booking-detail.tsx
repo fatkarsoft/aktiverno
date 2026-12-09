@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { FormAlert } from '@/features/auth/auth-card';
 import { apiRequest } from '@/features/organizations/api-client';
-import { formatLira } from '@/features/shared/money';
+import { formatLira, parseLira } from '@/features/shared/money';
 import type { BookingHistoryEntry, BookingView } from '@/modules/reservations/contracts/views';
 import { Button } from '@/ui/components/base/buttons/button';
 import { Input } from '@/ui/components/base/input/input';
@@ -62,19 +62,23 @@ export function BookingDetail({
   type Action =
     'cancel' | 'reject' | 'confirm' | 'complete' | 'no-show' | 'change/approve' | 'change/reject' | 'change/withdraw';
   const needsReason = (action: Action) => action === 'cancel' || action === 'reject' || action === 'change/reject';
-  const act = async (action: Action) => {
+  // Confirming a request or approving a change asks for the provider's price first (ADR-0014).
+  const [pricing, setPricing] = useState<'confirm' | 'change/approve' | null>(null);
+  const act = async (action: Action, price?: { unitPriceMinor: number | null; totalMinor: number | null }) => {
     setBusy(true);
     setError(null);
     try {
       const result = await apiRequest(`/api/v1/bookings/${b.id}/${action}`, {
         method: 'POST',
-        body: needsReason(action) ? { reason: reason.trim() } : {},
+        body: needsReason(action) ? { reason: reason.trim() } : (price ?? {}),
         headers: { 'x-organization-id': organizationId },
       });
       if (!result.ok) {
         const code = (result.problem as { reason?: string }).reason;
         if (code && (KNOWN as readonly string[]).includes(code))
           setError(t(`detail.errors.${code}` as 'detail.errors.HOLD_EXPIRED'));
+        else if (code === 'PRICE_REQUIRED') setError(t('form.errors.priceRequired'));
+        else if (code === 'TOTAL_TOO_LARGE') setError(t('form.errors.TOTAL_TOO_LARGE'));
         else if (result.problem.status === 422)
           setError(action === 'cancel' ? t('detail.reasonRequired') : t('detail.reasonRequiredReject'));
         else setError(t('form.errors.generic'));
@@ -82,6 +86,7 @@ export function BookingDetail({
         return;
       }
       setCancelling(null);
+      setPricing(null);
       router.refresh();
     } finally {
       setBusy(false);
@@ -133,26 +138,52 @@ export function BookingDetail({
           <section className="flex flex-col gap-2 rounded-xl border border-secondary bg-primary p-4 text-sm shadow-xs md:p-6">
             <h2 className="text-md font-semibold text-primary">{t('detail.price')}</h2>
             {b.lines.map((l) => (
-              <div key={l.categoryCode ?? 'unit'} className="flex justify-between gap-4 text-secondary">
-                <span>
-                  {l.quantity} × {l.categoryName ?? t('form.perUnit')} ({formatLira(l.unitPriceMinor)} TL)
-                </span>
-                <span className="tabular-nums">{formatLira(l.quantity * l.unitPriceMinor)} TL</span>
-              </div>
+              <span key={l.categoryCode ?? 'unit'} className="text-secondary">
+                {l.quantity} × {l.categoryName ?? t('form.perUnit')}
+              </span>
             ))}
-            {b.priceOverridden && (
-              <div className="flex justify-between gap-4 text-tertiary">
-                <span>{t('detail.listTotal')}</span>
-                <span className="tabular-nums line-through">{formatLira(b.listTotalMinor)} TL</span>
-              </div>
+            {b.units > 0 && <span className="text-secondary">{t('form.peopleCount', { count: b.participants })}</span>}
+            {b.totalMinor === null ? (
+              <p className="border-t border-secondary pt-2 text-tertiary">
+                {t(isAgency ? 'detail.priceAgencyPending' : 'detail.priceProviderPending')}
+              </p>
+            ) : (
+              <>
+                {b.unitPriceMinor !== null && (
+                  <div className="flex justify-between gap-4 text-secondary">
+                    <span>{b.units > 0 ? t('detail.unitPriceResource') : t('detail.unitPricePerson')}</span>
+                    <span className="tabular-nums">{formatLira(b.unitPriceMinor)} TL</span>
+                  </div>
+                )}
+                <div className="flex justify-between gap-4 border-t border-secondary pt-2 font-semibold text-primary">
+                  <span>{t('form.total')}</span>
+                  <span className="tabular-nums">{formatLira(b.totalMinor)} TL</span>
+                </div>
+              </>
             )}
-            <div className="flex justify-between gap-4 border-t border-secondary pt-2 font-semibold text-primary">
-              <span>{b.priceOverridden ? t('detail.manualTotal') : t('form.total')}</span>
-              <span className="tabular-nums">{formatLira(b.totalMinor)} TL</span>
-            </div>
           </section>
           {error && <FormAlert>{error}</FormAlert>}
-          {cancelling ? (
+          {pricing ? (
+            <PricePanel
+              title={pricing === 'confirm' ? t('detail.confirmPriceTitle') : t('detail.approvePriceTitle')}
+              byResource={b.units > 0}
+              count={
+                pricing === 'change/approve' && change
+                  ? change.units > 0
+                    ? change.units
+                    : change.participants
+                  : b.units > 0
+                    ? b.units
+                    : b.participants
+              }
+              initialUnitMinor={b.unitPriceMinor}
+              submitLabel={pricing === 'confirm' ? t('detail.confirm') : t('detail.approveChange')}
+              busy={busy}
+              onCancel={() => setPricing(null)}
+              onSubmit={(price) => void act(pricing, price)}
+              onInvalid={(message) => setError(message)}
+            />
+          ) : cancelling ? (
             <section className="flex flex-col gap-3 rounded-xl border border-error_subtle bg-primary p-4 sm:flex-row sm:items-end">
               <Input
                 className="flex-1"
@@ -177,7 +208,7 @@ export function BookingDetail({
           ) : (
             <section className="flex flex-wrap gap-3">
               {canConfirm && b.status === 'PENDING' && (
-                <Button size="md" isLoading={busy} onPress={() => void act('confirm')}>
+                <Button size="md" onPress={() => setPricing('confirm')}>
                   {t('detail.confirm')}
                 </Button>
               )}
@@ -223,14 +254,14 @@ export function BookingDetail({
                   when: `${change.start.slice(0, 10)} ${change.start.slice(11)}–${change.end.slice(11)}`,
                 })}
                 {' · '}
-                {change.units > 0 ? t('units', { count: change.units }) : t('people', { count: change.participants })}
-                {' · '}
-                {t('detail.changeTotal', { total: formatLira(change.listTotalMinor) })}
+                {change.units > 0
+                  ? `${t('units', { count: change.units })} · ${t('people', { count: change.participants })}`
+                  : t('people', { count: change.participants })}
               </p>
-              {!cancelling && (
+              {!cancelling && !pricing && (
                 <div className="flex flex-wrap gap-3">
                   {canConfirm && (
-                    <Button size="md" isLoading={busy} onPress={() => void act('change/approve')}>
+                    <Button size="md" onPress={() => setPricing('change/approve')}>
                       {t('detail.approveChange')}
                     </Button>
                   )}
@@ -270,5 +301,84 @@ export function BookingDetail({
         </aside>
       </div>
     </div>
+  );
+}
+
+/**
+ * The provider's price for a booking (ADR-0014): per resource / per person, the total following the count unless typed
+ * over. Used when confirming an agency request and approving its change.
+ */
+function PricePanel({
+  title,
+  byResource,
+  count,
+  initialUnitMinor,
+  submitLabel,
+  busy,
+  onCancel,
+  onSubmit,
+  onInvalid,
+}: {
+  title: string;
+  byResource: boolean;
+  count: number;
+  initialUnitMinor: number | null;
+  submitLabel: string;
+  busy: boolean;
+  onCancel: () => void;
+  onSubmit: (price: { unitPriceMinor: number | null; totalMinor: number | null }) => void;
+  onInvalid: (message: string) => void;
+}) {
+  const t = useTranslations('bookings');
+  const [unit, setUnit] = useState(initialUnitMinor !== null ? formatLira(initialUnitMinor) : '');
+  const [total, setTotal] = useState('');
+  const [typed, setTyped] = useState(false);
+  const unitMinor = parseLira(unit);
+  const computed = unitMinor !== null && !Number.isNaN(unitMinor) ? formatLira(unitMinor * count) : '';
+  const submit = () => {
+    const totalMinor = typed && total.trim() ? parseLira(total) : null;
+    if ((unitMinor !== null && Number.isNaN(unitMinor)) || (totalMinor !== null && Number.isNaN(totalMinor))) {
+      return onInvalid(t('form.errors.amount'));
+    }
+    if (unitMinor === null && totalMinor === null) return onInvalid(t('form.errors.priceRequired'));
+    onSubmit({ unitPriceMinor: unitMinor, totalMinor });
+  };
+  return (
+    <section className="flex flex-col gap-4 rounded-xl border border-brand bg-primary p-4 shadow-xs md:p-6">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-md font-semibold text-primary">{title}</h2>
+        <p className="text-sm text-tertiary">{t('detail.priceHint')}</p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Input
+          label={byResource ? t('form.unitPriceResource') : t('form.unitPricePerson')}
+          inputMode="decimal"
+          placeholder="0"
+          value={unit}
+          onChange={(value) => {
+            setUnit(value);
+            setTyped(false);
+          }}
+        />
+        <Input
+          label={t('form.total')}
+          hint={typed ? t('form.totalTypedHint') : t('form.totalHint')}
+          inputMode="decimal"
+          value={typed ? total : computed}
+          onChange={(value) => {
+            setTotal(value);
+            setTyped(true);
+          }}
+        />
+      </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button size="md" color="secondary" onPress={onCancel}>
+          {t('form.cancel')}
+        </Button>
+        <Button size="md" isLoading={busy} onPress={submit}>
+          {submitLabel}
+        </Button>
+      </div>
+    </section>
   );
 }

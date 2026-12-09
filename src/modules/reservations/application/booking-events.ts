@@ -86,7 +86,6 @@ export async function enqueueBookingEvents(
       changeEndsAt: change?.endsAt.toISOString() ?? null,
       changeUnits: change?.units ?? null,
       changeParticipants: change?.participants ?? null,
-      changeTotalMinor: change?.listTotalMinor ?? null,
       changeHoldExpiresAt: change?.holdExpiresAt.toISOString() ?? null,
     },
   });

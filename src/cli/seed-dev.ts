@@ -1,6 +1,6 @@
 import { hashPassword } from 'better-auth/crypto';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
-import { createActivity, replacePrices } from '@/modules/catalog';
+import { createActivity } from '@/modules/catalog';
 import { findOrCreateUser, type AuthenticatedContext } from '@/modules/identity';
 import {
   changeActivityStatus,
@@ -90,9 +90,6 @@ async function seedSamples() {
       maxParticipantsPerBooking: 20,
       meetingPoint: 'Göreme kalkış alanı',
     });
-    await replacePrices(ctx, id, {
-      prices: [{ categoryCode: 'ADULT', validFrom: null, validTo: null, amountMinor: 450_000 }],
-    });
     await changeActivityStatus(ctx, id, 'ACTIVE');
     await createSchedule(ctx, id, { validFrom: today, weekdays: everyDay, startTimes: ['06:00', '07:00'] });
   }
@@ -107,7 +104,7 @@ async function seedSamples() {
       bookingUnit: 'RESOURCE',
     });
     await editActivity(ctx, id, {
-      description: 'Rehberli orman parkuru. Fiyat ATV başına.',
+      description: "Rehberli orman parkuru. Bir ATV'ye en fazla iki kişi.",
       rentalMinMinutes: 60,
       rentalMaxMinutes: 240,
       rentalStepMinutes: 30,
@@ -115,9 +112,6 @@ async function seedSamples() {
       openingHours: everyDay.map((weekday) => ({ weekday, open: '09:00', close: '19:00' })),
     });
     await replaceRequirements(ctx, id, { requirements: [{ poolId: pool.id, mode: 'PER_UNIT', quantity: 1 }] });
-    await replacePrices(ctx, id, {
-      prices: [{ categoryCode: null, validFrom: null, validTo: null, amountMinor: 120_000 }],
-    });
     await changeActivityStatus(ctx, id, 'ACTIVE');
   }
 }

@@ -155,10 +155,12 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                   </td>
                   <td className="px-4 py-3 text-secondary">{b.leadGuestName}</td>
                   <td className="px-4 py-3 text-secondary">
-                    {b.units > 0 ? t('units', { count: b.units }) : t('people', { count: b.participants })}
+                    {b.units > 0
+                      ? `${t('units', { count: b.units })} · ${t('people', { count: b.participants })}`
+                      : t('people', { count: b.participants })}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-secondary tabular-nums">
-                    {formatLira(b.totalMinor)} TL
+                    {b.totalMinor === null ? t('noPriceYet') : `${formatLira(b.totalMinor)} TL`}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">

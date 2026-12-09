@@ -66,7 +66,6 @@ model Activity {
   createdAt                  DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                  DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
   participantCategories      ParticipantCategory[]
-  prices                     ActivityPrice[]
 
   @@index([organizationId, status])
   @@map("activity")
@@ -101,23 +100,3 @@ model CatalogSettings {
   @@map("catalog_settings")
 }
 
-/// Base prices (FR-PRC-01/02, SPR-005-T003), entered by the provider: per participant category (by code, so prices survive
-/// category edits) or per resource (`categoryCode` null) for activities booked by resource count. A row without dates is
-/// the default; dated rows (seasons) override it on the days they cover. Amounts in minor units of `currency` (TRY).
-model ActivityPrice {
-  id             String    @id @db.Uuid
-  organizationId String    @map("organization_id")
-  activityId     String    @map("activity_id") @db.Uuid
-  activity       Activity  @relation(fields: [activityId], references: [id], onDelete: Cascade)
-  categoryCode   String?   @map("category_code")
-  validFrom      DateTime? @map("valid_from") @db.Date
-  validTo        DateTime? @map("valid_to") @db.Date
-  amountMinor    Int       @map("amount_minor")
-  currency       String    @default("TRY") @db.Char(3)
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  @@index([organizationId])
-  @@index([activityId])
-  @@map("activity_price")
-}

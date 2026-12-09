@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { PUT as putPrices } from '@/app/api/v1/activities/[id]/prices/route';
 import { PUT as putRequirements } from '@/app/api/v1/activities/[id]/resource-requirements/route';
 import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
 import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/route';
@@ -73,13 +72,6 @@ describe('reports', () => {
         body: { requirements: [{ poolId: pool.id, mode: 'PER_PARTICIPANT', quantity: 1 }] },
       }),
     );
-    await ok(
-      await call(putPrices, jar, {
-        id,
-        method: 'PUT',
-        body: { prices: [{ categoryCode: 'ADULT', validFrom: null, validTo: null, amountMinor: 100_000 }] },
-      }),
-    );
     await ok(await call(postStatus, jar, { id, body: { status: 'ACTIVE' } }));
     await ok(
       await call(postSchedule, jar, {
@@ -114,17 +106,28 @@ describe('reports', () => {
     const agency = await org('AGENCY', 'Rapor Acente');
     const b = await balloon(op.jar);
 
-    const direct = await ok(await call(postBooking, op.jar, { body: slot(b.activityId, b.s1, 3, '=1+1 Ali') }), 201);
+    const direct = await ok(
+      await call(postBooking, op.jar, {
+        body: { ...slot(b.activityId, b.s1, 3, '=1+1 Ali'), unitPriceMinor: 100_000 },
+      }),
+      201,
+    );
     const fromAgency = await ok(
       await agencyBook(agency.jar, op.organizationId, slot(b.activityId, b.s1, 2, 'Ayşe')),
       201,
     );
-    await ok(await call(confirmBooking, op.jar, { id: fromAgency.id, body: {} }));
+    await ok(await call(confirmBooking, op.jar, { id: fromAgency.id, body: { unitPriceMinor: 100_000 } }));
     const pending = await ok(await agencyBook(agency.jar, op.organizationId, slot(b.activityId, b.s2, 1, 'Can')), 201);
-    const cancelled = await ok(await call(postBooking, op.jar, { body: slot(b.activityId, b.s2, 4, 'Deniz') }), 201);
+    const cancelled = await ok(
+      await call(postBooking, op.jar, { body: { ...slot(b.activityId, b.s2, 4, 'Deniz'), unitPriceMinor: 100_000 } }),
+      201,
+    );
     await ok(await call(cancelBooking, op.jar, { id: cancelled.id, body: { reason: 'Hava' } }));
     // one completed booking on d2 (marked directly: the outcome API only allows it after the start)
-    const done = await ok(await call(postBooking, op.jar, { body: slot(b.activityId, b.s2, 2, 'Ece') }), 201);
+    const done = await ok(
+      await call(postBooking, op.jar, { body: { ...slot(b.activityId, b.s2, 2, 'Ece'), unitPriceMinor: 100_000 } }),
+      201,
+    );
     await db().booking.update({ where: { id: done.id }, data: { status: 'COMPLETED' } });
 
     const byDay = await ok(await report(op.jar, `from=${d1}&to=${d2}&groupBy=day`));
@@ -202,8 +205,14 @@ describe('reports', () => {
     );
     await setPassword(added.setPasswordLink.url);
     const staff = await signIn(email);
-    await ok(await call(postBooking, staff, { body: slot(b.activityId, b.s1, 2, 'Fatma') }), 201);
-    await ok(await call(postBooking, op.jar, { body: slot(b.activityId, b.s1, 6, 'Gül') }), 201);
+    await ok(
+      await call(postBooking, staff, { body: { ...slot(b.activityId, b.s1, 2, 'Fatma'), unitPriceMinor: 100_000 } }),
+      201,
+    );
+    await ok(
+      await call(postBooking, op.jar, { body: { ...slot(b.activityId, b.s1, 6, 'Gül'), unitPriceMinor: 100_000 } }),
+      201,
+    );
 
     const own = await ok(await report(staff, `from=${d1}&to=${d1}`));
     expect(own).toMatchObject({ ownOnly: true, totals: { confirmedCount: 1, confirmedMinor: 200_000 } });

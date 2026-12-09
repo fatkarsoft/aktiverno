@@ -108,8 +108,9 @@ stateDiagram-v2
 - BR-BKG-08 Agencies may cancel their own bookings: a pending request until the start, a confirmed booking until the activity's cancellation cut-off (organization default 24 h); after that only the provider may. The same cut-off applies to an agency's change of a confirmed booking (S8). [DECIDED with Q-05; implemented S7/S8]
 - BR-BKG-09 Every state change is recorded with actor and reason (audit log, target `booking`; S6).
 - BR-BKG-12 (S6) Guest data: lead guest name and phone required; hotel/pickup, notes and agency reference optional (Q-15 decided).
-- BR-BKG-13 (S6) The total is the price list snapshot of the booked day; staff with `booking:update` may set a manual total, kept
-  next to the list total and audited.
+- BR-BKG-13 (ADR-0014, 2026-12-09) The provider enters each booking's price: per resource (e.g. per ATV) or per person, and/or a
+  total (total = unit price × count unless typed). Own bookings need it at creation; agency requests carry none until the
+  provider confirms them, which needs a price; the agency sees the price only once confirmed.
 - BR-BKG-10 Each create/modify/cancel request carries an `Idempotency-Key`; repeating the same key with the same payload returns the original result; same key with different payload → `422`.
 - BR-BKG-11 Bookings on a cancelled session: session cancellation requires the operator to choose to cancel all its active bookings (with reason) in the same operation. [PENDING Q-09]
 - BR-BKG-12 Optimistic concurrency on booking updates via a `version` field (`If-Match`/ETag) to avoid lost updates between two staff members.
@@ -117,10 +118,12 @@ stateDiagram-v2
 ## 6. Pricing
 
 - BR-PRC-01 Prices are integers in minor units with an ISO 4217 currency.
-- BR-PRC-02 A booking stores a price snapshot; later price changes do not affect existing bookings.
-- BR-PRC-03 Price resolution (S5): a season covering the day → the default price of that participant category (or per resource).
-  The provider enters all prices; every agency sees the same table for now; agency-specific prices later (Q-04).
-- BR-PRC-05 An activity can be activated without prices; a booking (S6/S7) needs a price for every booked category/resource.
+- BR-PRC-02 A booking stores the price the provider entered; nothing else changes it afterwards except the provider.
+- BR-PRC-03 (ADR-0014) No price lists: prices differ per customer and per agency, so the provider prices each booking.
+  A price per resource / per person follows a changed count; a typed total stays. Approving an agency change takes a
+  new price or applies the price per unit to the new count (a booking priced by total needs a new price).
+- BR-PRC-05 (ADR-0014) Agencies never see a price before the provider confirms their request; bookings by resource count
+  record the number of people too (required; no rule between people and resources).
 - BR-PRC-04 Multi-currency: price list currency fixed per list; no FX conversion in MVP. [ASSUMPTION]
 
 ## 7. Time
@@ -151,7 +154,7 @@ stateDiagram-v2
 | Q-01 | Do partner bookings need operator approval (PENDING) or are they instantly confirmed? Do pending bookings hold capacity and for how long? | **DECIDED 2026-12-08:** agency bookings always PENDING until the provider approves (24 h hold, capacity held); provider staff bookings CONFIRMED. |
 | Q-02 | Is capacity always "seat-based" per session, or do operators also sell resources by duration (e.g. rent ATV for 3 h, any start time)? | **DECIDED 2026-12-08:** both — per activity `SESSION` (operator-defined slots) or `RENTAL` (customer-chosen start/end); booking unit per activity: participants or resources (ADR-0011). |
 | Q-03 | Do operators allocate fixed allotments/quotas per partner (common with agencies)? | Not in MVP; shared pool for all partners. |
-| Q-04 | How do partner prices work: net contract price per partner, discount %, or commission-based? Who sees which price? | **DECIDED 2026-12-08 (partly):** prices are entered by the provider; for now one price list for all agencies (agency-specific prices later). |
+| Q-04 | How do partner prices work: net contract price per partner, discount %, or commission-based? Who sees which price? | **DECIDED 2026-12-09 (ADR-0014):** no price lists; the provider enters the price on each booking (per resource / per person or a total); agencies see it only after confirmation. |
 | Q-05 | Default cut-off times for partner booking / modification / cancellation? | **DECIDED 2026-12-08:** configurable in the UI by the owner/authorized users: organization defaults (initially booking cut-off 60 min, cancellation cut-off 24 h), overridable per activity. |
 | Q-06 | Cancellation fees / no-show charges: just recorded, or enforced? | **DECIDED 2026-12-08:** record policy text and fee only; not enforced or charged. |
 | Q-07 | Are custom roles per organization required in MVP? | **DECIDED 2026-12-08:** No; predefined roles only. |

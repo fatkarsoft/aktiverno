@@ -40,7 +40,6 @@ describe('OpenAPI document', () => {
       '/api/v1/sessions/{id}',
       '/api/v1/activities/{id}/availability/sessions',
       '/api/v1/activities/{id}/availability/rental',
-      '/api/v1/activities/{id}/prices',
       '/api/v1/bookings',
       '/api/v1/bookings/quote',
       '/api/v1/bookings/search',

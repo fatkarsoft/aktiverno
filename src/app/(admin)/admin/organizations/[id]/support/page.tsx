@@ -135,7 +135,7 @@ export default async function SupportBookingsPage({
                   <td className="px-4 py-3 font-medium text-primary">{b.activityName}</td>
                   <td className="hidden px-4 py-3 text-secondary md:table-cell">{b.leadGuestName}</td>
                   <td className="hidden px-4 py-3 whitespace-nowrap text-secondary tabular-nums lg:table-cell">
-                    {formatLira(b.totalMinor)} TL
+                    {b.totalMinor === null ? '—' : `${formatLira(b.totalMinor)} TL`}
                   </td>
                   <td className="px-4 py-3">
                     <BookingStatusBadge status={b.status} />

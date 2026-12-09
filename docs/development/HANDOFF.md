@@ -1,10 +1,10 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 12 (reporting)
+Claude Code (Claude Opus 5.5) — 2026-12-09, pricing change (ADR-0014)
 
 ## Current Branch
-`fix/active-users-metric` (based on `main` `9fe618f`, after PR #34).
+`feature/provider-pricing` (based on `main` `6f6a1fa`).
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -17,12 +17,69 @@ Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 12 (reporting)
   tell the owner explicitly each time.
 
 ## Last Completed Task
-Sprint 11 without subscriptions (PR #32, follow-up #33). Owner accepted ADR-0013 (2026-12-09).
+Sprint 12 reporting (PR #34, #35); dev port 3030 (#36); tunnel origin (#37).
 
 ## Current Task
+Pricing change PRC-T001…T004 → IN_REVIEW (TASKS.md "Pricing change").
+
+## Summary of Changes (ADR-0014, owner decisions 2026-12-09)
+- Migration `20261209170000_provider_pricing`: drops `activity_price`, `booking.list_total_minor`,
+  `booking_line.unit_price_minor`, `booking_change.list_total_minor`; `booking.total_minor` nullable; adds
+  `booking.unit_price_minor`; clears the list price of pending agency requests. **Owner approved removing price lists.**
+- Catalog: price lists removed (`prices.ts`, `domain/pricing.ts`, route, `PricesForm`, `prices.int.test.ts`).
+- Reservations: `priceFields`/`priceSchema`; `enteredPrice` (domain, unit-tested); direct bookings need a price
+  (`PRICE_REQUIRED`); agency schema has none; resource bookings need `participants` (`PARTICIPANTS_REQUIRED`);
+  `confirmBooking(ctx, id, price)` requires a price; `modifyBooking` price only by staff, not on pending requests
+  (`PRICE_ON_CONFIRM`); `priceAfter` keeps per-unit prices following counts; `approveBookingChange(ctx, id, price?)`.
+  Quotes carry no prices. Emails omit the price while unpriced; change copy has no price.
+- HTTP: `readOptionalJson` (approve with or without a body); OpenAPI updated.
+- UI: new-booking form (people count for resource bookings; provider price per unit + total; agencies see "Fiyatı
+  organizasyon onaylarken belirler"); booking detail price section + `PricePanel` on confirm/approve; edit form prefill;
+  provider catalogue without prices; list shows "Onayda belirlenecek".
+- Seed without price lists.
+- PR #38 review P2s fixed in the same PR: a new price sent with new counts uses the planned counts; a typed total is
+  stored without a price per unit (stays fixed through changes; edit form prefills it); open change requests with
+  legacy unit prices are cleaned by the migration and approval reads only today's line fields; totals computed from a
+  price per unit are capped (422 `TOTAL_TOO_LARGE`, max 10.000.000 TL) instead of failing in the database. Tests added.
+- The branch was based on a stale local `main` (missing #37): merged `origin/main` in (HANDOFF conflict resolved);
+  GitHub had marked the PR as conflicting, so CI had not started.
+- Commands: `pnpm check` ✓ (159 unit); `pnpm test:integration` ✓ (113, 18 files); `pnpm db:seed` ✓; Playwright:
+  provider ATV booking 2 × 1.500 = 3.000 TL; agency request (3 ATV, 5 kişi) without price; provider confirms at
+  1.200/ATV → agency sees 3.600 TL (1440/390 px), no console errors.
+
+## Next Action
+1. This PR: CI green, no P1/security finding → merge; sync the owner's clone. New migration → owner runs
+   `pnpm db:migrate` + `pnpm db:generate`, restarts `pnpm dev`.
+2. Sprint 13 (hardening).
+
+---
+
+## History (previous handoffs)
+
+### 2026-12-09 — Sprint 12 / dev setup
+#### Last Agent
+Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 12 (reporting)
+
+#### Current Branch
+`fix/active-users-metric` (based on `main` `9fe618f`, after PR #34).
+
+#### Working Agreement (owner, 2026-12-08)
+- "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
+- Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.
+- Owner runs locally: `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:deploy` (or `pnpm db:migrate`),
+  `pnpm db:seed`, `pnpm dev`, `pnpm worker`. After pulling new migrations: `pnpm db:migrate` + `pnpm db:generate`, then restart dev.
+- The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it is preserved (stash/pop) when updating and
+  never committed.
+- After pulling: `pnpm install` when `package.json` changed, `pnpm db:migrate` + `pnpm db:generate` when migrations arrived;
+  tell the owner explicitly each time.
+
+#### Last Completed Task
+Sprint 11 without subscriptions (PR #32, follow-up #33). Owner accepted ADR-0013 (2026-12-09).
+
+#### Current Task
 SPR-012-T001…T005 → IN_REVIEW.
 
-## Summary of Changes (SPR-012)
+#### Summary of Changes (SPR-012)
 Owner decisions (2026-12-09): revenue on the activity day; confirmed = expected, completed = realized; occupancy by both
 time-slot capacity and resources; breakdowns by day/month, activity, party and staff (BUSINESS_RULES BR-RPT-01…04).
 - `reservations/application/reports.ts` (behind reservations contracts; ARCHITECTURE notes why not a separate module yet):
@@ -46,26 +103,23 @@ time-slot capacity and resources; breakdowns by day/month, activity, party and s
 - PR #34 merged. Follow-up `fix/active-users-metric` (review P2): `user.last_sign_in_at` (migration
   `20261209140000_user_last_sign_in`) set by a `session.create` after-hook; active users = recent sign-in or session refresh.
 
-## Dev port (2026-12-09, owner request)
+#### Dev port (2026-12-09, owner request)
 `pnpm dev` / `pnpm start` listen on **3030** (another app uses 3000 on the owner's machine); `.env.example`
 `BETTER_AUTH_URL=http://localhost:3030`. The owner's local `.env` was updated to match. Docker/production still use 3000
 inside the container.
 
-## Dev tunnel (2026-12-09, owner request)
-`next.config.ts` allows the host of `BETTER_AUTH_URL` (`allowedDevOrigins`, Server Actions `allowedOrigins`) when it is
-not localhost, so the dev server works through ngrok/Cloudflare tunnels (README). Owner uses a Cloudflare quick tunnel to
-3030 (ngrok stays on 3000 for Inkspect); the owner's local `.env` `BETTER_AUTH_URL` points at the tunnel (changes on every
-`cloudflared` restart). Verified locally: page + dev asset 200 with the tunnel host, sign-in 200 with the tunnel origin,
-403 from a foreign origin.
+#### Dev tunnel (2026-12-09, owner request, PR #37)
+`next.config.ts` allows the host of `BETTER_AUTH_URL` (`allowedDevOrigins`, Server Actions `allowedOrigins`, development
+only) when it is not localhost, so the dev server works through ngrok/Cloudflare tunnels (README). Owner uses a
+Cloudflare quick tunnel to 3030 (ngrok stays on 3000 for Inkspect); the owner's local `.env` `BETTER_AUTH_URL` points at
+the tunnel (changes on every `cloudflared` restart).
 
-## Next Action
+#### Next Action
 1. Follow-up PR: CI green and no P1/security finding → merge; sync the owner's clone. New migration → owner runs
    `pnpm db:migrate` + `pnpm db:generate` and restarts `pnpm dev`.
 2. Sprint 13 (hardening).
 
 ---
-
-## History (previous handoffs)
 
 ### 2026-12-09 — Sprint 11
 #### Last Agent
