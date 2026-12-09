@@ -181,7 +181,9 @@ enum BookingCancelSource {
 
 model Booking {
   id                   String               @id @db.Uuid
-  reference            String               @unique
+  /// Booking number shown to people (e.g. 1042): one sequence across the platform (ADR-0015). Every lookup is still
+  /// scoped to the caller's organization or agency, so a guessed number reveals nothing.
+  number               Int                  @unique @default(autoincrement())
   organizationId       String               @map("organization_id")
   agencyOrganizationId String?              @map("agency_organization_id")
   activityId           String               @map("activity_id") @db.Uuid

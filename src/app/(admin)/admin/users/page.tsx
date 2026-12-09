@@ -6,6 +6,7 @@ import { requirePlatformAdminPage } from '@/features/organizations/workspace';
 import { adminListUsers } from '@/modules/organizations';
 import { Badge } from '@/ui/components/base/badges/badges';
 import { Button } from '@/ui/components/base/buttons/button';
+import { LinkRow } from '@/features/shared/link-row';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations('admin.users'))('title') };
@@ -78,7 +79,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
             </thead>
             <tbody className="divide-y divide-secondary">
               {page.data.map((u) => (
-                <tr key={u.userId} className="hover:bg-primary_hover">
+                <LinkRow key={u.userId} href={`/admin/users/${u.userId}`}>
                   <td className="px-4 py-4 md:px-6">
                     <Link href={`/admin/users/${u.userId}`} className="flex min-w-0 flex-col hover:underline">
                       <span className="truncate font-semibold text-primary">{u.name}</span>
@@ -119,7 +120,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
                       )}
                     </div>
                   </td>
-                </tr>
+                </LinkRow>
               ))}
             </tbody>
           </table>

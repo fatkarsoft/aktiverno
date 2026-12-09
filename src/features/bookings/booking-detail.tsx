@@ -106,7 +106,9 @@ export function BookingDetail({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-mono text-display-xs font-semibold text-primary">{b.reference}</h1>
+        <h1 className="text-display-xs font-semibold text-primary tabular-nums">
+          {t('detail.number', { number: b.number })}
+        </h1>
         <BookingStatusBadge status={b.status} />
       </div>
       {b.status === 'PENDING' && b.holdExpiresAt && (
@@ -139,7 +141,7 @@ export function BookingDetail({
             <h2 className="text-md font-semibold text-primary">{t('detail.price')}</h2>
             {b.lines.map((l) => (
               <span key={l.categoryCode ?? 'unit'} className="text-secondary">
-                {l.quantity} × {l.categoryName ?? t('form.perUnit')}
+                {l.categoryName ? `${l.quantity} × ${l.categoryName}` : `${l.quantity} ${t('form.perUnit')}`}
               </span>
             ))}
             {b.units > 0 && <span className="text-secondary">{t('form.peopleCount', { count: b.participants })}</span>}

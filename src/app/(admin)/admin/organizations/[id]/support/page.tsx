@@ -14,6 +14,7 @@ import { isUuid } from '@/shared/ids';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime } from '@/shared/zoned-time';
 import { Button } from '@/ui/components/base/buttons/button';
+import { LinkRow } from '@/features/shared/link-row';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations('support'))('title') };
@@ -94,7 +95,7 @@ export default async function SupportBookingsPage({
           {
             type: 'text',
             key: 'q',
-            label: tb('columns.reference'),
+            label: tb('columns.number'),
             placeholder: t('searchPlaceholder'),
             search: true,
             maxLength: 60,
@@ -110,7 +111,7 @@ export default async function SupportBookingsPage({
           <table className="w-full text-left text-sm">
             <thead className="border-b border-secondary bg-secondary_subtle text-xs font-medium text-tertiary">
               <tr>
-                <th className="px-4 py-3">{tb('columns.reference')}</th>
+                <th className="px-4 py-3">{tb('columns.number')}</th>
                 <th className="px-4 py-3">{tb('columns.when')}</th>
                 <th className="px-4 py-3">{tb('columns.activity')}</th>
                 <th className="hidden px-4 py-3 md:table-cell">{tb('columns.guest')}</th>
@@ -120,13 +121,13 @@ export default async function SupportBookingsPage({
             </thead>
             <tbody className="divide-y divide-secondary">
               {page.data.map((b) => (
-                <tr key={b.id} className="hover:bg-primary_hover">
-                  <td className="px-4 py-3 font-mono text-xs">
+                <LinkRow key={b.id} href={`/admin/organizations/${id}/support/${b.id}`}>
+                  <td className="px-4 py-3 tabular-nums">
                     <Link
                       href={`/admin/organizations/${id}/support/${b.id}`}
                       className="font-semibold text-brand-secondary hover:underline"
                     >
-                      {b.reference}
+                      {b.number}
                     </Link>
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-secondary tabular-nums">
@@ -140,7 +141,7 @@ export default async function SupportBookingsPage({
                   <td className="px-4 py-3">
                     <BookingStatusBadge status={b.status} />
                   </td>
-                </tr>
+                </LinkRow>
               ))}
             </tbody>
           </table>

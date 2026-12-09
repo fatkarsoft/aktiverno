@@ -2,7 +2,7 @@
 export type { PoolView, UnavailabilityView, UnitView } from '../application/resources';
 export type { ActivityDetail, RequirementView } from '../application/activity-setup';
 export type { ScheduleView, SessionView } from '../application/sessions';
-export type { RentalAvailability, SessionAvailability } from '../application/availability';
+export type { RentalAvailability, SessionAvailability, SlotAvailability } from '../application/availability';
 export type { BookingPage, BookingView, PendingChangeView, Quote, QuoteLine } from '../application/bookings';
 export type { BookingHistoryEntry } from '../application/booking-lifecycle';
 export type { OfferView } from '../application/agency-catalog';

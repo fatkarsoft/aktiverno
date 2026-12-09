@@ -63,7 +63,6 @@ describe('schedules and sessions', () => {
     return db().booking.create({
       data: {
         id: uuidv7(),
-        reference: `T-${uuidv7().slice(-8)}`,
         organizationId,
         activityId,
         sessionId,

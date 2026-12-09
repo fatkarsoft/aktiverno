@@ -3,7 +3,6 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { ActivityEditor } from '@/features/activities/activity-editor';
 import { requireWorkspace } from '@/features/organizations/workspace';
-import { getCatalogSettings } from '@/modules/catalog';
 import { getActivityDetail, listPools } from '@/modules/reservations';
 import { isAppError } from '@/shared/errors';
 import { isUuid } from '@/shared/ids';
@@ -23,10 +22,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
     throw error;
   });
   if (!detail) notFound();
-  const [pools, defaults] = await Promise.all([
-    listPools(active, { includeArchived: true }),
-    getCatalogSettings(active),
-  ]);
+  const pools = await listPools(active, { includeArchived: true });
   return (
     <div>
       <ActivityEditor
@@ -35,7 +31,6 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
         organizationId={active.organization.organizationId}
         detail={detail}
         pools={pools}
-        defaults={defaults}
         canManage={active.permissions.includes('activity:manage')}
       />
     </div>

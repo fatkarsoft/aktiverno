@@ -42,7 +42,8 @@ export default async function ActivitiesPage() {
                 <div className="flex min-w-0 flex-col">
                   <span className="truncate text-sm font-semibold text-primary">{activity.name}</span>
                   <span className="text-sm text-tertiary">
-                    {activity.type} · {t(`mode.${activity.bookingMode}`)} · {t(`unit.${activity.bookingUnit}`)}
+                    {activity.type}
+                    {activity.durationMinutes ? ` · ${t('durationLabel', { minutes: activity.durationMinutes })}` : ''}
                   </span>
                 </div>
                 <Badge color={STATUS_COLOR[activity.status]} size="md">

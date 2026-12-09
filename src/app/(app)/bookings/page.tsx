@@ -15,6 +15,7 @@ import { Badge } from '@/ui/components/base/badges/badges';
 import { Button } from '@/ui/components/base/buttons/button';
 import { FeaturedIcon } from '@/ui/components/foundations/featured-icon/featured-icon';
 import { cx } from '@/ui/utils/cx';
+import { LinkRow } from '@/features/shared/link-row';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations('bookings'))('title') };
@@ -133,6 +134,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
           <table className="w-full text-left text-sm">
             <thead className="border-b border-secondary bg-secondary_subtle text-xs font-medium text-tertiary">
               <tr>
+                <th className="px-4 py-3">{t('columns.number')}</th>
                 <th className="px-4 py-3">{t('columns.when')}</th>
                 <th className="px-4 py-3">{t('columns.activity')}</th>
                 <th className="px-4 py-3">{isAgency ? t('columns.provider') : t('columns.source')}</th>
@@ -140,12 +142,16 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                 <th className="px-4 py-3">{t('columns.amount')}</th>
                 <th className="px-4 py-3">{t('columns.total')}</th>
                 <th className="px-4 py-3">{t('columns.status')}</th>
-                <th className="px-4 py-3">{t('columns.reference')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-secondary">
               {bookings.map((b) => (
-                <tr key={b.id} className="hover:bg-primary_hover">
+                <LinkRow key={b.id} href={`/bookings/${b.id}`}>
+                  <td className="px-4 py-3 tabular-nums">
+                    <Link href={`/bookings/${b.id}`} className="font-semibold text-brand-secondary hover:underline">
+                      {b.number}
+                    </Link>
+                  </td>
                   <td className="px-4 py-3 whitespace-nowrap text-secondary tabular-nums">
                     {b.start.slice(0, 10)} {b.start.slice(11)}–{b.end.slice(11)}
                   </td>
@@ -172,12 +178,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                       )}
                     </div>
                   </td>
-                  <td className="px-4 py-3 font-mono text-xs">
-                    <Link href={`/bookings/${b.id}`} className="font-semibold text-brand-secondary hover:underline">
-                      {b.reference}
-                    </Link>
-                  </td>
-                </tr>
+                </LinkRow>
               ))}
             </tbody>
           </table>

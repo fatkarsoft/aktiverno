@@ -4,7 +4,7 @@ import { bookingEmail, formatWallTime, type BookingEmailData } from './booking-e
 const data: BookingEmailData = {
   to: 'ops@example.test',
   link: 'https://app.example.test/bookings/b1',
-  reference: 'ABCD-1234',
+  number: 1042,
   activityName: 'Balon <b>',
   providerName: 'Kapadokya Balon',
   agencyName: 'Gökhan Turizm',
@@ -23,7 +23,7 @@ describe('booking emails (S9)', () => {
 
   it('tells the provider about a new request with its deadline, escaping HTML', () => {
     const mail = bookingEmail('booking.created', 'PROVIDER', data)!;
-    expect(mail.subject).toBe('Aktiverno — Yeni randevu talebi — ABCD-1234');
+    expect(mail.subject).toBe('Aktiverno — Yeni randevu talebi — No 1042');
     expect(mail.text).toContain('Gökhan Turizm acentesi randevu talebi gönderdi.');
     expect(mail.text).toContain('13.500 TL');
     expect(mail.text).toContain('10.12.2026 02:04');
@@ -32,7 +32,7 @@ describe('booking emails (S9)', () => {
   });
 
   it('words cancellations by audience and includes the reason', () => {
-    expect(bookingEmail('booking.cancelled', 'PROVIDER', data)!.text).toContain('Gökhan Turizm acentesi ABCD-1234');
+    expect(bookingEmail('booking.cancelled', 'PROVIDER', data)!.text).toContain('Gökhan Turizm acentesi 1042 numaralı');
     const toAgency = bookingEmail('booking.cancelled', 'AGENCY', data)!;
     expect(toAgency.subject).toContain('Randevunuz iptal edildi');
     expect(toAgency.text).toContain('Gerekçe: Hava durumu');

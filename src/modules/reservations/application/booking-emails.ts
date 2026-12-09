@@ -7,7 +7,8 @@ import type { EmailMessage } from '@/infrastructure/email/mailer';
 export type BookingEmailData = {
   to: string;
   link: string;
-  reference: string;
+  /** Booking number (ADR-0015). */
+  number: number;
   activityName: string;
   providerName: string;
   agencyName: string;
@@ -45,7 +46,7 @@ const reasonLine = (d: BookingEmailData) => (d.reason ? [`Gerekçe: ${d.reason}`
 
 /** Copy per action; null = no email for this action. */
 function copyFor(action: string, d: BookingEmailData): Copy | null {
-  const ref = d.reference;
+  const ref = `No ${d.number}`;
   switch (action) {
     case 'booking.created':
       return {
@@ -124,11 +125,11 @@ function copyFor(action: string, d: BookingEmailData): Copy | null {
 function cancellationCopy(audience: 'PROVIDER' | 'AGENCY', d: BookingEmailData): Copy {
   return audience === 'PROVIDER'
     ? {
-        subject: `Randevu iptal edildi — ${d.reference}`,
-        lines: [`${d.agencyName} acentesi ${d.reference} numaralı randevuyu iptal etti.`, summary(d), ...reasonLine(d)],
+        subject: `Randevu iptal edildi — No ${d.number}`,
+        lines: [`${d.agencyName} acentesi ${d.number} numaralı randevuyu iptal etti.`, summary(d), ...reasonLine(d)],
       }
     : {
-        subject: `Randevunuz iptal edildi — ${d.reference}`,
+        subject: `Randevunuz iptal edildi — No ${d.number}`,
         lines: [`${d.providerName} randevunuzu iptal etti.`, summary(d), ...reasonLine(d)],
       };
 }

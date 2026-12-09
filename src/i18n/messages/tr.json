@@ -307,7 +307,7 @@
   "activities": {
     "nav": "Aktiviteler",
     "title": "Aktiviteler",
-    "subtitle": "Sattığınız turlar ve kiralamalar. Bir aktivite, satışa açılmadan önce tamamlanmalıdır.",
+    "subtitle": "Sattığınız aktiviteler. Bir aktivite, satışa açılmadan önce tamamlanmalıdır.",
     "empty": "Henüz aktivite yok.",
     "status": {
       "DRAFT": "Taslak",
@@ -337,7 +337,8 @@
       "name": "Ad",
       "mode": "Satış modu",
       "unit": "Randevu birimi",
-      "submit": "Aktivite oluştur"
+      "submit": "Aktivite oluştur",
+      "hint": "Randevular araç (kaynak) adedine göre alınır; acente ya da müşteri araç ve kişi sayısını girer. Süre ve çalışma saatlerini oluşturduktan sonra ayarlarsınız."
     },
     "editor": {
       "back": "Aktiviteler",
@@ -379,7 +380,8 @@
       "save": "Kaydet",
       "saved": "Kaydedildi.",
       "addRange": "Aralık ekle",
-      "removeRange": "Aralığı kaldır"
+      "removeRange": "Aralığı kaldır",
+      "timingHint": "Randevu saatleri çalışma saatleri içinde süre aralığıyla oluşur (örn. 09:00–18:00, 60 dk → 09:00, 10:00 …)."
     },
     "categories": {
       "title": "Katılımcı türleri",
@@ -394,7 +396,7 @@
       "save": "Türleri kaydet"
     },
     "requirements": {
-      "title": "Kullanılan kaynaklar",
+      "title": "Satılan araçlar",
       "hintParticipant": "Bu aktivitenin hangi kaynak havuzlarından ne kadar kullandığını belirtin.",
       "hintResource": "Satılan araç havuzunu seçin; isteğe bağlı olarak randevu başına ek kaynak (örn. rehber) ekleyin.",
       "pool": "Havuz",
@@ -409,9 +411,12 @@
       },
       "add": "Kaynak ekle",
       "remove": "Kaldır",
-      "save": "Kaynakları kaydet",
+      "save": "Kaydet",
       "noPools": "Önce Kaynaklar sayfasından bir havuz oluşturun.",
-      "archivedPool": "arşivlendi, kaldırın"
+      "archivedPool": "arşivlendi, kaldırın",
+      "hint": "Bu aktivitede hangi araç havuzunun satıldığını seçin. Her randevu, girilen araç adedi kadar araç kullanır.",
+      "choose": "Havuz seçin",
+      "saved": "Kaydedildi."
     },
     "readiness": {
       "title": "Satışa açmak için eksikler",
@@ -419,12 +424,12 @@
       "issues": {
         "NAME_MISSING": "Aktivite adı girin.",
         "DURATION_MISSING": "Randevu süresini girin.",
-        "RENTAL_RULES_MISSING": "En kısa, en uzun kiralama ve başlangıç adımını girin.",
+        "RENTAL_RULES_MISSING": "Randevu süresini girin.",
         "RENTAL_RANGE_INVALID": "En kısa kiralama en uzundan büyük olamaz.",
         "OPENING_HOURS_MISSING": "Çalışma saatlerini girin.",
         "CATEGORIES_MISSING": "Kapasite kaplayan en az bir katılımcı türü ekleyin.",
         "CAPACITY_LIMIT_MISSING": "Kişi başı/grup başı bir kaynak veya randevu saati kapasitesi tanımlayın.",
-        "UNIT_POOL_MISSING": "Satılan araç havuzunu seçin (\"Satılan birim\").",
+        "UNIT_POOL_MISSING": "Satılan araç havuzunu seçin.",
         "REQUIREMENT_MODE_INVALID": "Kaynak kullanım türleri randevu birimine uymuyor."
       },
       "activate": "Satışa aç",
@@ -564,7 +569,8 @@
         "OUTSIDE_OPENING_HOURS": "Çalışma saatleri dışında.",
         "START_NOT_ON_STEP": "Başlangıç saati, başlangıç adımına uymuyor."
       }
-    }
+    },
+    "durationLabel": "{minutes} dk"
   },
   "admin": {
     "nav": "Organizasyonlar",
@@ -801,15 +807,15 @@
     "next": "Sonraki hafta",
     "empty": "Bu tarihlerde randevu yok.",
     "people": "{count} kişi",
-    "units": "{count} adet",
+    "units": "{count} araç",
     "columns": {
       "when": "Tarih ve saat",
       "activity": "Aktivite",
       "guest": "Sorumlu kişi",
-      "amount": "Kişi/adet",
+      "amount": "Araç / kişi",
       "total": "Tutar",
       "status": "Durum",
-      "reference": "Randevu no",
+      "number": "Randevu no",
       "source": "Acente",
       "provider": "Organizasyon"
     },
@@ -836,11 +842,12 @@
         "CLOSED": "Kapalı",
         "CANCELLED": "İptal",
         "CUTOFF_PASSED": "Satış kapandı",
-        "FULL": "Dolu"
+        "FULL": "Dolu",
+        "BEYOND_HORIZON": "Henüz satışta değil"
       },
-      "what": "Kişi / adet",
-      "units": "Adet",
-      "perUnit": "adet",
+      "what": "Araç ve kişi sayısı",
+      "units": "Araç sayısı",
+      "perUnit": "araç",
       "total": "Toplam",
       "guest": "Sorumlu kişi",
       "guestName": "Ad soyad",
@@ -886,11 +893,14 @@
       "summaryEmpty": "Uygunluğu görmek için saat ve miktarı seçin.",
       "people": "Kişi sayısı",
       "peopleCount": "{count} kişi",
-      "unitPriceResource": "Araç / kaynak başı fiyat (TL)",
+      "unitPriceResource": "Araç başı fiyat (TL)",
       "unitPricePerson": "Kişi başı fiyat (TL)",
       "totalHint": "Birim fiyat × adet. İsterseniz toplamı kendiniz yazabilirsiniz.",
       "totalTypedHint": "Toplamı elle girdiniz; birim fiyatı değiştirirseniz yeniden hesaplanır.",
-      "priceOnConfirm": "Fiyatı organizasyon talebi onaylarken belirler; onaydan sonra randevuda görürsünüz."
+      "priceOnConfirm": "Fiyatı organizasyon talebi onaylarken belirler; onaydan sonra randevuda görürsünüz.",
+      "vehiclesLeft": "{count} araç boş",
+      "notEnough": "{count} araç boş — yetersiz",
+      "pickTime": "Saat seçin."
     },
     "detail": {
       "when": "Tarih ve saat",
@@ -960,11 +970,12 @@
       },
       "priceAgencyPending": "Fiyatı organizasyon talebi onaylarken belirleyecek.",
       "priceProviderPending": "Fiyat henüz girilmedi. Talebi onaylarken fiyatı girin.",
-      "unitPriceResource": "Araç / kaynak başı",
+      "unitPriceResource": "Araç başı",
       "unitPricePerson": "Kişi başı",
       "confirmPriceTitle": "Fiyatı girip onaylayın",
       "approvePriceTitle": "Değişikliğin fiyatını girip onaylayın",
-      "priceHint": "Bu acenteye verdiğiniz fiyatı girin. Acente fiyatı onaydan sonra görür."
+      "priceHint": "Bu acenteye verdiğiniz fiyatı girin. Acente fiyatı onaydan sonra görür.",
+      "number": "Randevu no {number}"
     },
     "agencySubtitle": "Acentenizin aldığı randevular, başlangıç saatine göre.",
     "agencyNew": "Randevu al",
@@ -1237,7 +1248,7 @@
       "cancelled": "İptal",
       "noShow": "Gelmedi",
       "totalRow": "TOPLAM",
-      "reference": "Randevu no",
+      "number": "Randevu no",
       "date": "Tarih",
       "start": "Başlangıç",
       "end": "Bitiş",

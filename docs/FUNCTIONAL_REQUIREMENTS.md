@@ -95,7 +95,7 @@ IDs: `FR-<AREA>-<NN>`. Status: all **[PROPOSED]** unless marked. Business rules 
 | FR-BKG-07 | Operator-created direct bookings (walk-ins, own sales) without a partner. |
 | FR-BKG-08 | Optional resource-unit assignment (which ATV/horse) by operations staff; unit double-assignment prevented by DB constraint. |
 | FR-BKG-09 | Booking history (who changed what, when) visible to both sides of the booking. |
-| FR-BKG-10 | Human-readable booking reference (e.g. `AKT-7K3M9Q`), unique platform-wide. |
+| FR-BKG-10 | Booking number: a plain integer from one platform-wide sequence (e.g. 1042), unique; looking it up never crosses tenants (ADR-0015). |
 
 ## PRC — Pricing
 

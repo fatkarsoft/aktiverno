@@ -121,7 +121,19 @@ describe('dashboards and booking filters', () => {
         (b: { id: string }) => b.id,
       );
     expect(await found(op.jar, 'ayşe')).toEqual([requested.id]);
-    expect(await found(op.jar, direct.reference)).toEqual([direct.id]);
+    // Booking numbers (ADR-0015): exact match, `#` allowed; another organization's or agency's number finds nothing.
+    expect(await found(op.jar, String(direct.number))).toEqual([direct.id]);
+    expect(await found(op.jar, `#${requested.number}`)).toEqual([requested.id]);
+    expect(await found(agency.jar, String(direct.number))).toEqual([]);
+    expect(await found(agency.jar, String(requested.number))).toEqual([requested.id]);
+    expect(await found(other.jar, String(direct.number))).toEqual([]);
+    expect(await found(other.jar, String(requested.number))).toEqual([]);
+    const rival = await org('PROVIDER', 'Rakip Org');
+    expect(await found(rival.jar, String(direct.number))).toEqual([]);
+    expect(
+      (await ok(await call(listBookings, rival.jar, { query: `from=${startDay}&to=${startDay}&q=${direct.number}` })))
+        .data,
+    ).toEqual([]);
     expect(await found(agency.jar, 'mehmet')).toEqual([]);
     expect((await call(searchBookings, op.jar, { query: 'q=a' })).status).toBe(422);
     const bell = await ok(await call(getAttention, op.jar));
@@ -135,7 +147,8 @@ describe('dashboards and booking filters', () => {
     expect(await ids(op.jar, `partyId=${agency.organizationId}`)).toEqual([requested.id]);
     expect(await ids(op.jar, 'partyId=direct')).toEqual([direct.id]);
     expect(await ids(op.jar, 'q=ayşe')).toEqual([requested.id]);
-    expect(await ids(op.jar, `q=${direct.reference.slice(0, 4).toLowerCase()}`)).toEqual([direct.id]);
+    expect(await ids(op.jar, `q=${direct.number}`)).toEqual([direct.id]);
+    expect(await ids(agency.jar, `q=${direct.number}`)).toEqual([]);
     expect(await ids(agency.jar, `partyId=${op.organizationId}`)).toEqual([requested.id]);
     expect(await ids(agency.jar, 'q=mehmet')).toEqual([]); // the provider's direct booking is not the agency's
     await db().booking.update({

@@ -470,7 +470,7 @@ async function poolOccupancy(
 // Booking list export (CSV is built by the delivery layer; the read is audited)
 
 export type ExportRow = {
-  reference: string;
+  number: number;
   start: string;
   end: string;
   activityName: string;
@@ -508,7 +508,7 @@ export async function exportBookings(
     orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
     take: EXPORT_MAX_ROWS + 1,
     select: {
-      reference: true,
+      number: true,
       startsAt: true,
       endsAt: true,
       activityId: true,
@@ -549,7 +549,7 @@ export async function exportBookings(
     }),
   );
   const data = rows.map((r) => ({
-    reference: r.reference,
+    number: r.number,
     start: utcToWallTime(r.startsAt, TIME_ZONE),
     end: utcToWallTime(r.endsAt, TIME_ZONE),
     activityName: activities.get(r.activityId) ?? '',

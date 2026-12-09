@@ -186,10 +186,10 @@ describe('reports', () => {
     const listText = await list.text();
     expect(listText.split('\r\n').filter(Boolean)).toHaveLength(1 + 5);
     expect(listText).toContain(
-      `${direct.reference};${d1};${d1} 09:00;${d1} 10:00;Balon;Doğrudan (kendi girişleriniz);'=1+1 Ali;3;0;3000,00;Onaylı;`,
+      `${direct.number};${d1};${d1} 09:00;${d1} 10:00;Balon;Doğrudan (kendi girişleriniz);'=1+1 Ali;3;0;3000,00;Onaylı;`,
     );
     expect(listText).toContain(';Acente talepleri;'); // agency staff names are not shown to the provider
-    expect(listText).toContain(pending.reference);
+    expect(listText).toContain(`\n${pending.number};`);
     expect(
       await db().auditLog.count({ where: { organizationId: op.organizationId, action: 'report.bookings_exported' } }),
     ).toBe(1);

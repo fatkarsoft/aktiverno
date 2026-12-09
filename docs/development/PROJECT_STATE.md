@@ -1,19 +1,19 @@
 # Project State
 
-_Last updated: 2026-12-09 (Sprint 12) by Claude Code (Opus 5.5)_
+_Last updated: 2026-12-10 (simplification, ADR-0015) by Claude Code (Opus 5.5)_
 
 | Item | Value |
 |---|---|
 | Current phase | Sprint 12 — Reporting |
 | Current sprint | S12 |
-| Current task | Pricing change (ADR-0014) in review |
-| Branch | `feature/provider-pricing` |
+| Current task | Simplification (ADR-0015) in review |
+| Branch | `feat/simple-activities` |
 
 ## Implemented features
-Identity: Better Auth email/password, verification, reset, `/api/v1/me`, auth rate limits (Redis optional). Web UI: Untitled UI shell, Turkish only (next-intl catalogue), light/dark, auth screens. Organizations: provider/agency kinds (ADR-0012), created by the platform admin panel (`/admin`, set-password links, suspend), switch/settings, code-defined roles and permissions, tenant isolation tests, audit log. Team members added by owners with set-password links, transactional outbox + background worker. Resource pools, units, unavailability. Activities (sessions/rentals, booked by people or vehicles), participant types, resource requirements, booking rules. Session plans and sessions (90-day horizon, worker roll-forward), availability per session and rental range, base prices with seasons. Bookings by provider staff with allocation under locks (no overbooking), price snapshot, idempotency, cancellation. Agency booking: browse every active provider, PENDING requests holding capacity 24 h, provider confirm/reject, automatic expiry, agency cancel until the cut-off, paginated booking lists. Dev seed (`pnpm db:seed`). Booking lifecycle: staff and agency modifications (agency changes of confirmed bookings as change requests), completed/no-show, booking history. Booking emails to the other party and realtime screen refresh (Pubb, polling fallback). Start pages for providers and agencies, weekly booking calendar, list filters. Left sidebar + top bar, wide-screen layouts. Platform administration: users (block, sign out everywhere), audit viewer, support access (ADR-0013). Reports: revenue by activity day with breakdowns, occupancy (slots, resources), CSV export, admin overview. Pricing (ADR-0014): no price lists; providers price each booking; agencies book without a price. Engineering foundation: Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
+Identity: Better Auth email/password, verification, reset, `/api/v1/me`, auth rate limits (Redis optional). Web UI: Untitled UI shell, Turkish only (next-intl catalogue), light/dark, auth screens. Organizations: provider/agency kinds (ADR-0012), created by the platform admin panel (`/admin`, set-password links, suspend), switch/settings, code-defined roles and permissions, tenant isolation tests, audit log. Team members added by owners with set-password links, transactional outbox + background worker. Resource pools, units, unavailability. Activities (sessions/rentals, booked by people or vehicles), participant types, resource requirements, booking rules. Session plans and sessions (90-day horizon, worker roll-forward), availability per session and rental range, base prices with seasons. Bookings by provider staff with allocation under locks (no overbooking), price snapshot, idempotency, cancellation. Agency booking: browse every active provider, PENDING requests holding capacity 24 h, provider confirm/reject, automatic expiry, agency cancel until the cut-off, paginated booking lists. Dev seed (`pnpm db:seed`). Booking lifecycle: staff and agency modifications (agency changes of confirmed bookings as change requests), completed/no-show, booking history. Booking emails to the other party and realtime screen refresh (Pubb, polling fallback). Start pages for providers and agencies, weekly booking calendar, list filters. Left sidebar + top bar, wide-screen layouts. Platform administration: users (block, sign out everywhere), audit viewer, support access (ADR-0013). Reports: revenue by activity day with breakdowns, occupancy (slots, resources), CSV export, admin overview. Pricing (ADR-0014): no price lists; providers price each booking; agencies book without a price. One activity model (ADR-0015): vehicles × fixed duration at the day's free start times, plain booking numbers, clickable list rows. Engineering foundation: Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
 
 ## Incomplete / next
-- Sprint 12 in review. Next: Sprint 13 (hardening). Subscriptions/plans (FR-ADM-02) deferred by the owner.
+- Simplification (ADR-0015) in review. Next: Sprint 13 (hardening), starting with SPR-013-T005 (remove the retired session/participant code). Subscriptions/plans (FR-ADM-02) deferred by the owner.
 - Owner approval of ADR-0001…0010 (still `Proposed`); answers to business questions Q-01…Q-18 (`docs/BUSINESS_RULES.md` §9).
 
 ## Current architecture (proposed)
@@ -25,7 +25,7 @@ notifications, reporting, subscriptions, audit, platform-admin. See `docs/ARCHIT
 None (no code).
 
 ## Technical debt
-None yet.
+- Retired session/participant model (ADR-0015) still in the code and API, unreachable from the UI: SPR-013-T005.
 
 ## Blockers
 None. (TD-001 resolved: realtime provider is **Pubb**, pubb.io — ADR-0010. Inkspect approved for AI PR review — TD-031.)

@@ -5,6 +5,7 @@ Format based on Keep a Changelog. Versions follow SemVer once the application is
 ## [Unreleased]
 
 ### Changed
+- 2026-12-10: One activity model (ADR-0015) — every activity is booked by vehicle count for a fixed duration; a day's free start times (opening hours stepped by the duration) show how many vehicles are left; the booking party enters vehicles and people. The activity screen keeps only name, duration, opening hours and the sold pool. Bookings carry a plain number (1001, 1002 …) shown in lists, search, emails and CSV; whole list rows open the detail; confirmation asks for the price per vehicle.
 - 2026-12-09: Pricing (ADR-0014) — price lists removed; the provider enters each booking's price (per vehicle / per person, or a total). Agencies book without seeing a price; the provider enters it when confirming and the agency sees it from then on. ATV-style bookings record both the vehicle and the people count.
 - 2026-12-08: Wording — time slots are "randevu saati" and bookings "randevu" across the UI (no more "seans"/"rezervasyon").
 - 2026-12-08: Follow-ups — several opening ranges per weekday; participant minimum checked against the maximum; requirements on archived pools refused with a clear message; agencies see an explanation instead of 404 on provider pages; platform-admin reads audited; consistent `KIND_REQUIRED` errors; no more theme script warning in development. (SPR-004B-T003)

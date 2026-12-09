@@ -14,6 +14,7 @@ import type {
 } from '@/modules/organizations/contracts/views';
 import { Badge } from '@/ui/components/base/badges/badges';
 import { Button } from '@/ui/components/base/buttons/button';
+import { LinkRow } from '@/features/shared/link-row';
 
 /** Platform admin view of one organization: profile, suspend/reactivate, members and set-password links. */
 export function AdminOrganizationDetail({
@@ -142,8 +143,10 @@ export function AdminOrganizationDetail({
           <h2 className="text-md font-semibold text-primary">{t('detail.members')}</h2>
           <ul className="divide-y divide-secondary overflow-hidden rounded-xl border border-secondary bg-primary shadow-xs">
             {members.map((member) => (
-              <li
+              <LinkRow
+                as="li"
                 key={member.memberId}
+                href={`/admin/users/${member.userId}`}
                 className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-6"
               >
                 <div className="flex min-w-0 flex-col">
@@ -167,7 +170,7 @@ export function AdminOrganizationDetail({
                     </Button>
                   </div>
                 )}
-              </li>
+              </LinkRow>
             ))}
           </ul>
         </section>

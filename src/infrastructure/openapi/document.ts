@@ -706,6 +706,20 @@ export function buildOpenApiDocument(serverUrl = '/') {
           },
         },
       },
+      '/api/v1/activities/{id}/availability/slots': {
+        parameters: [idParameter],
+        get: {
+          operationId: 'slotAvailability',
+          tags: ['availability'],
+          summary:
+            "A day's start times (every duration within the opening hours) with the resources still free (ADR-0015)",
+          parameters: [{ name: 'date', in: 'query', required: true, schema: { type: 'string', format: 'date' } }],
+          responses: {
+            '200': { description: '`{ data: [{ start, end, remaining, bookable, reason }] }`.' },
+            '409': problemResponse('Session activity (NOT_RENTAL_MODE).'),
+          },
+        },
+      },
       '/api/v1/bookings': {
         get: {
           operationId: 'listBookings',
@@ -764,7 +778,7 @@ export function buildOpenApiDocument(serverUrl = '/') {
         get: {
           operationId: 'searchBookings',
           tags: ['bookings'],
-          summary: 'Quick search by reference or guest name, any date, at most 8 (booking:read)',
+          summary: 'Quick search by booking number or guest name, any date, at most 8 (booking:read)',
           parameters: [
             { name: 'q', in: 'query', required: true, schema: { type: 'string', minLength: 2, maxLength: 60 } },
           ],
@@ -1047,6 +1061,16 @@ export function buildOpenApiDocument(serverUrl = '/') {
             { name: 'end', in: 'query', required: true, schema: { type: 'string' } },
           ],
           responses: { '200': { description: 'RentalAvailability.' } },
+        },
+      },
+      '/api/v1/providers/{providerId}/activities/{id}/availability/slots': {
+        parameters: [providerParameter, idParameter],
+        get: {
+          operationId: 'agencySlotAvailability',
+          tags: ['agency'],
+          summary: "A day's bookable start times with the resources still free (agencies; past the cut-off left out)",
+          parameters: [{ name: 'date', in: 'query', required: true, schema: { type: 'string', format: 'date' } }],
+          responses: { '200': { description: '`{ data: SlotAvailability[] }`.' } },
         },
       },
       '/api/v1/providers/{providerId}/bookings/quote': {

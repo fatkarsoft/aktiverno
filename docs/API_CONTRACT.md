@@ -11,7 +11,7 @@ machine-readable source of truth from Sprint 1 onward; this file keeps conventio
 | Format | JSON, UTF-8. Field names `camelCase`. Dates ISO 8601 with offset (UTC `Z` in responses). Money `{ "amountMinor": 150000, "currency": "TRY" }`. |
 | Authentication | Web: Better Auth session cookie `aktiverno.session_token` (HTTP-only, SameSite=Lax, Secure in production) via `/api/auth/*` (sign-up/email, sign-in/email, sign-out, verify-email, request-password-reset, reset-password, get-session). Mobile/external (FUTURE): `Authorization: Bearer <token>` (TD-006). |
 | Tenant | Active organization from session. Optional precondition header `X-Organization-Id`: if it differs from the active organization the request fails with 412 `ORGANIZATION_CHANGED` (UI binds writes to the organization on screen). Endpoints never accept a tenant ID to choose the acting organization; IDs in paths are validated for ownership/visibility. Switching org: `POST /api/v1/me/active-organization`. |
-| IDs | UUID strings. Booking also has human `reference`. |
+| IDs | UUID strings. Booking also has a human `number` (integer, platform-wide sequence, ADR-0015). |
 | Validation | Request schemas (Zod proposed) generate OpenAPI schemas. Unknown fields rejected. |
 | Errors | RFC 9457 `application/problem+json` (see §2). |
 | Pagination | Cursor-based: `?limit=50&cursor=…` → `{ data: [...], page: { nextCursor, hasMore } }`. Max limit 100. |
@@ -59,7 +59,7 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `GET /members`, `POST /members` | Members (with `passwordSet`); add `{name, email, role}` → `{member, setPasswordLink}` (new addresses only: 409 `ALREADY_MEMBER` / `EMAIL_IN_USE`) | O/P | GET: any member; POST: `member:invite` |
 | `POST /members/{id}/set-password-link` | New set-password link while the member has no password (409 `PASSWORD_ALREADY_SET`) | O/P | `member:invite` |
 | `GET /dashboard` | Start page summary (S10): providers — today's bookings, people/units, confirmed total, pending decisions, today's sessions with occupancy, next bookings, 7-day counts; agencies — upcoming (7 days), waiting for providers, next bookings, 7-day counts | O/P | `booking:read` |
-| `GET /bookings/search?q=` | Top bar quick search by reference or guest name (contains), any date, newest start first, at most 8 | O/P | `booking:read` |
+| `GET /bookings/search?q=` | Top bar quick search by exact booking number (`1042`/`#1042`) or guest name (contains), any date, newest start first, at most 8 | O/P | `booking:read` |
 | `GET /bookings/attention` | Top bar bell: `{ count, items }` — providers: pending requests and change requests waiting for their decision; agencies: their requests waiting for providers | O/P | `booking:read` |
 | `GET /bookings/parties` | Filter options (S10): agencies a provider has bookings from / providers an agency booked with | O/P | `booking:read` |
 | `POST /api/realtime/auth` `{ socket_id, channel_name }` | Sign a private Pubb channel subscription (S9, ADR-0010): own organization channel, or a provider's availability channel (its staff / any agency); 403 otherwise; 503 when realtime is off | O/P | session |
@@ -121,7 +121,7 @@ Content-Type: application/json
 }
 ```
 
-`201 Created` → booking with `status`, `reference`, `seats`, `price`, `version`; `Location` header.
+`201 Created` → booking with `status`, `number`, `seats`, `price`, `version`; `Location` header.
 `409 CAPACITY_EXCEEDED` with `availableSeats` extension when capacity is insufficient.
 
 ## 5. Events (integration contracts)

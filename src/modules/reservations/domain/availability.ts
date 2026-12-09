@@ -89,3 +89,28 @@ export function rentalIssues(rules: RentalRules, start: string, end: string, wee
   else if ((from - minutesOf(range.open)) % rules.stepMinutes !== 0) issues.push('START_NOT_ON_STEP');
   return issues;
 }
+
+/**
+ * Start times of a day for an activity with a fixed duration (ADR-0015): within each opening range of that weekday,
+ * every `durationMinutes` from the opening time, as long as the booking ends by the closing time. Returns wall times
+ * `HH:mm`; an end at midnight is `24:00`.
+ */
+export function daySlots(
+  openingHours: OpeningHours | null,
+  weekday: number,
+  durationMinutes: number | null,
+): { start: string; end: string }[] {
+  if (!openingHours || !durationMinutes || durationMinutes <= 0) return [];
+  const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  return openingHours
+    .filter((h) => h.weekday === weekday)
+    .sort((a, b) => a.open.localeCompare(b.open))
+    .flatMap((h) => {
+      const slots: { start: string; end: string }[] = [];
+      const close = minutesOf(h.close);
+      for (let from = minutesOf(h.open); from + durationMinutes <= close; from += durationMinutes) {
+        slots.push({ start: hhmm(from), end: hhmm(from + durationMinutes) });
+      }
+      return slots;
+    });
+}

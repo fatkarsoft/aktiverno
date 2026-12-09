@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   agencyMayCancel,
-  bookingReference,
+  bookingNumberOf,
   enteredPrice,
   holdExpiry,
   participantsOf,
@@ -38,9 +38,12 @@ describe('booking rules', () => {
     expect(participantsWithinLimits(7, null, 6)).toBe(false);
   });
 
-  it('makes readable references', () => {
-    const reference = bookingReference((n) => Uint8Array.from({ length: n }, (_, i) => i * 7));
-    expect(reference).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+  it('reads typed booking numbers', () => {
+    expect(bookingNumberOf('1042')).toBe(1042);
+    expect(bookingNumberOf(' #1042 ')).toBe(1042);
+    expect(bookingNumberOf('Ayşe')).toBeNull();
+    expect(bookingNumberOf('10-42')).toBeNull();
+    expect(bookingNumberOf('1234567890')).toBeNull();
   });
 });
 

@@ -119,7 +119,7 @@ export async function BookingRows({
               </span>
               <span className="text-sm text-tertiary">
                 {b.units > 0 ? tb('units', { count: b.units }) : tb('people', { count: b.participants })} ·{' '}
-                {isAgency ? b.providerName : (b.agencyName ?? tb('direct'))} · {b.reference}
+                {isAgency ? b.providerName : (b.agencyName ?? tb('direct'))} · {b.number}
               </span>
             </span>
             <BookingStatusBadge status={b.status} />

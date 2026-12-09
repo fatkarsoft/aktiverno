@@ -57,9 +57,6 @@ export default async function ProviderPage({ params }: { params: Promise<{ id: s
             <li key={a.id} className="flex flex-col gap-3 rounded-xl border border-secondary bg-primary p-5 shadow-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-md font-semibold text-primary">{a.name}</h2>
-                <Badge color="gray" size="sm">
-                  {a.bookingMode === 'SESSION' ? t('session') : t('rental')}
-                </Badge>
                 {a.durationMinutes && (
                   <Badge color="gray" size="sm">
                     {t('duration', { minutes: a.durationMinutes })}
@@ -67,16 +64,8 @@ export default async function ProviderPage({ params }: { params: Promise<{ id: s
                 )}
               </div>
               {a.description && <p className="line-clamp-3 text-sm text-tertiary">{a.description}</p>}
-              {a.bookingUnit === 'PARTICIPANT' && a.categories.length > 0 && (
-                <p className="text-sm text-secondary">{a.categories.map((c) => c.name).join(' · ')}</p>
-              )}
               {/* Agencies see no prices (ADR-0014): the provider sets the price when confirming the request. */}
               <p className="text-sm text-tertiary">{t('priceOnConfirm')}</p>
-              {a.meetingPoint && (
-                <p className="text-sm text-tertiary">
-                  {t('meetingPoint')}: {a.meetingPoint}
-                </p>
-              )}
               <p className="text-sm text-tertiary">
                 {a.cancellationCutoffMinutes === 0
                   ? t('cancellationUntilStart')
