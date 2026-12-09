@@ -26,6 +26,9 @@ Tokens are centralized in the Tailwind theme (`src/ui/styles/theme.css`); compon
 
 - Mobile-first, responsive (operations staff use phones in the field; partners use desktop).
 - Role- and kind-aware navigation: menu items appear according to the active organization's kind (provider/agency) and the user's permissions.
+- Layout (owner request 2026-12-09): Untitled UI **sidebar navigation** — fixed left sidebar on `lg` and up (logo, organization,
+  pages; settings, account with theme toggle and sign-out at the bottom); below `lg` a top bar whose menu button opens the same
+  sidebar as a modal drawer (React Aria `ModalOverlay`/`Dialog`, closes on navigation). Implemented in `src/features/shell/app-shell.tsx`.
 - Organization switcher always visible in the app shell.
 - Every data view has **loading** (skeleton), **empty** (explanation + primary action) and **error** (message + retry) states.
 - Forms: inline validation, server errors mapped to fields via problem `errors[].pointer`, disabled submit while pending, idempotent submission.

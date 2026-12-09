@@ -38,6 +38,12 @@ SPR-010 → IN_REVIEW: start pages, calendar, filters.
 - Commands: `pnpm check` ✓ (158 unit); `pnpm test:integration` ✓ (110, 17 files; new `dashboard.int.test.ts`); browser run
   as organizasyon@ and acente@: home, calendar, list — no console errors.
 
+## Design change (2026-12-09, owner request)
+Top header replaced by a left sidebar: `src/features/shell/app-shell.tsx` (`AppShell` used by the `(app)` and `(admin)` layouts;
+`app-header.tsx` removed). Desktop: fixed `w-72` sidebar; below `lg`: top bar + drawer (React Aria modal, closes on navigation).
+The active item uses `bg-primary_hover` (the old `bg-active` class did not exist). Browser run: desktop (provider, admin) and
+390 px phone (drawer, navigation closes it), no console errors.
+
 ## Next Action
 1. This PR: CI green and no P1/security finding → merge; sync the owner's clone (no new dependency or migration).
 2. Sprint 11: platform administration (users, plans, audit viewer, support access).
