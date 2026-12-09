@@ -50,6 +50,9 @@ Choices: quick search, bell, new booking button, breadcrumbs; sticky. `src/featu
 realtime `booking.changed`, navigation, opening and 60 s polling when not live, `NewBookingButton`); `AppShell` renders it for
 every page (admin: breadcrumbs only). `dashboard.int.test.ts` covers search and attention (incl. isolation); browser run at 1440 px
 and 390 px, no console errors. The bookings page no longer has its own new-booking button.
+PR #30 review P2s fixed in the same PR: icon-only "Yeni randevu" keeps an accessible name; the bell reloads when its channel
+becomes live; `/admin/organizations` crumb links to `/admin`; bell items ranked by hold deadline. The bell's "Tümünü gör" link
+(`/bookings?status=PENDING`) already includes change requests (`needsDecision`).
 
 ## Next Action
 1. This PR: CI green and no P1/security finding → merge; sync the owner's clone (no new dependency or migration).

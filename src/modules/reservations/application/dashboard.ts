@@ -199,7 +199,8 @@ export type Attention = { count: number; items: BookingView[] };
 
 /**
  * The bell of the top bar: providers — agency requests and change requests waiting for their decision; agencies — their
- * requests still waiting for providers. Live holds only, soonest deadline first, at most 8 items.
+ * requests still waiting for providers. Live holds only, soonest deadline first, at most 8 items (ranked among the first
+ * 500 by start; more open requests than that are not expected).
  */
 export async function getAttention(ctx: AuthenticatedContext): Promise<Attention> {
   const orgCtx = await authorize(ctx, 'booking:read');
@@ -211,9 +212,15 @@ export async function getAttention(ctx: AuthenticatedContext): Promise<Attention
       { status: 'CONFIRMED' as const, changes: { some: { status: 'PENDING' as const, holdExpiresAt: { gt: now } } } },
     ],
   };
-  const [count, rows] = await Promise.all([
-    db().booking.count({ where }),
-    db().booking.findMany({ where, include: bookingInclude, orderBy: [{ startsAt: 'asc' }, { id: 'asc' }], take: 8 }),
-  ]);
-  return { count, items: await toViews(rows) };
+  // Most urgent first: the deadline of the open request (the booking's hold, or its change request's hold).
+  const rows = await db().booking.findMany({
+    where,
+    include: bookingInclude,
+    orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+    take: 500,
+  });
+  const deadline = (r: (typeof rows)[number]) =>
+    (r.status === 'PENDING' ? r.holdExpiresAt : r.changes[0]?.holdExpiresAt)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+  const urgent = [...rows].sort((a, b) => deadline(a) - deadline(b)).slice(0, 8);
+  return { count: rows.length < 500 ? rows.length : await db().booking.count({ where }), items: await toViews(urgent) };
 }

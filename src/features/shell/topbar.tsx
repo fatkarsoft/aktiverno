@@ -22,6 +22,12 @@ import type { Attention, BookingView } from '@/modules/reservations/contracts/vi
 import { Button } from '@/ui/components/base/buttons/button';
 import { cx } from '@/ui/utils/cx';
 
+/** Path segments without a page of their own link to the page that lists them. */
+const LIST_PAGES: Record<string, string> = { '/admin/organizations': '/admin' };
+const hrefOf = (segments: string[]) => {
+  const path = `/${segments.join('/')}`;
+  return LIST_PAGES[path] ?? path;
+};
 const isId = (segment: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(segment) || segment.length > 24;
 
 /** Page path from the URL (S10+): known segments get names, IDs read "Detay"; the last item is the current page. */
@@ -32,7 +38,7 @@ export function Breadcrumbs() {
   const crumbs = [
     ...(segments[0] === 'admin' ? [] : [{ href: '/', label: t('crumbs.home') }]),
     ...segments.map((segment, i) => ({
-      href: `/${segments.slice(0, i + 1).join('/')}`,
+      href: hrefOf(segments.slice(0, i + 1)),
       label: isId(segment)
         ? t('crumbs.detail')
         : t.has(`crumbs.${segment}` as 'crumbs.home')
@@ -172,7 +178,11 @@ export function AttentionBell({ organizationId, isProvider }: { organizationId: 
     queueMicrotask(load);
   }, [load, pathname]);
   useEffect(() => {
-    if (live) return;
+    // Live again (or for the first time): catch up on events missed while not subscribed.
+    if (live) {
+      queueMicrotask(load);
+      return;
+    }
     const interval = setInterval(() => document.visibilityState === 'visible' && load(), 60_000);
     return () => clearInterval(interval);
   }, [live, load]);
@@ -248,8 +258,13 @@ export function AttentionBell({ organizationId, isProvider }: { organizationId: 
 export function NewBookingButton({ isProvider }: { isProvider: boolean }) {
   const t = useTranslations('topbar');
   return (
-    <Button size="sm" href={isProvider ? '/bookings/new' : '/providers'} iconLeading={<Plus data-icon />}>
-      <span className={cx('hidden xl:inline')}>{t('newBooking')}</span>
+    <Button
+      size="sm"
+      href={isProvider ? '/bookings/new' : '/providers'}
+      iconLeading={<Plus data-icon />}
+      aria-label={t('newBooking')}
+    >
+      <span className={cx('sr-only xl:not-sr-only')}>{t('newBooking')}</span>
     </Button>
   );
 }
