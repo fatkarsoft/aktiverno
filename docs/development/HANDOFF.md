@@ -46,6 +46,11 @@ time-slot capacity and resources; breakdowns by day/month, activity, party and s
 - PR #34 merged. Follow-up `fix/active-users-metric` (review P2): `user.last_sign_in_at` (migration
   `20261209140000_user_last_sign_in`) set by a `session.create` after-hook; active users = recent sign-in or session refresh.
 
+## Dev port (2026-12-09, owner request)
+`pnpm dev` / `pnpm start` listen on **3030** (another app uses 3000 on the owner's machine); `.env.example`
+`BETTER_AUTH_URL=http://localhost:3030`. The owner's local `.env` was updated to match. Docker/production still use 3000
+inside the container.
+
 ## Next Action
 1. Follow-up PR: CI green and no P1/security finding → merge; sync the owner's clone. New migration → owner runs
    `pnpm db:migrate` + `pnpm db:generate` and restarts `pnpm dev`.
