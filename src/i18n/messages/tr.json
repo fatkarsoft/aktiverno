@@ -867,5 +867,40 @@
       "NO_SHOW": "Gelmedi",
       "CANCELLED": "İptal"
     }
+  },
+  "topbar": {
+    "breadcrumb": "Sayfa yolu",
+    "crumbs": {
+      "home": "Ana sayfa",
+      "bookings": "Randevular",
+      "new": "Yeni randevu",
+      "edit": "Düzenle",
+      "calendar": "Takvim",
+      "activities": "Aktiviteler",
+      "sessions": "Randevu saatleri",
+      "resources": "Kaynaklar",
+      "providers": "Organizasyonlar",
+      "book": "Randevu talebi",
+      "settings": "Ayarlar",
+      "organization": "Organizasyon",
+      "team": "Ekip",
+      "booking": "Randevu ayarları",
+      "admin": "Yönetim",
+      "organizations": "Organizasyonlar",
+      "detail": "Detay"
+    },
+    "search": "Randevu ara",
+    "searchPlaceholder": "Randevu no veya misafir adı",
+    "searchEmpty": "Sonuç yok",
+    "searchHint": "En az 2 karakter yazın",
+    "bell": "Bildirimler",
+    "bellCount": "{count, plural, =0 {Bildirim yok} other {# bildirim}}",
+    "providerTitle": "Kararınızı bekleyenler",
+    "agencyTitle": "Organizasyon onayı bekleyenler",
+    "empty": "Bekleyen bir şey yok.",
+    "changeRequest": "Değişiklik talebi",
+    "newRequest": "Yeni talep",
+    "seeAll": "Tümünü gör",
+    "newBooking": "Yeni randevu"
   }
 }

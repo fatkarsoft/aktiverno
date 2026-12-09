@@ -607,6 +607,26 @@ export function buildOpenApiDocument(serverUrl = '/') {
           responses: { '200': { description: 'Quote.' }, '409': problemResponse('Not bookable (see createBooking).') },
         },
       },
+      '/api/v1/bookings/search': {
+        get: {
+          operationId: 'searchBookings',
+          tags: ['bookings'],
+          summary: 'Quick search by reference or guest name, any date, at most 8 (booking:read)',
+          parameters: [
+            { name: 'q', in: 'query', required: true, schema: { type: 'string', minLength: 2, maxLength: 60 } },
+          ],
+          responses: { '200': { description: '`{ data: Booking[] }`.' } },
+        },
+      },
+      '/api/v1/bookings/attention': {
+        get: {
+          operationId: 'getBookingAttention',
+          tags: ['bookings'],
+          summary:
+            'Top bar bell: providers — requests waiting for their decision; agencies — requests waiting for providers (booking:read)',
+          responses: { '200': { description: '`{ count, items: Booking[] }` (at most 8 items).' } },
+        },
+      },
       '/api/v1/bookings/parties': {
         get: {
           operationId: 'listBookingParties',

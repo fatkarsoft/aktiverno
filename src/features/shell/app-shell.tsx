@@ -23,12 +23,15 @@ import { Avatar } from '@/ui/components/base/avatar/avatar';
 import { ThemeToggle } from '@/ui/theme-toggle';
 import { cx } from '@/ui/utils/cx';
 import { OrganizationSwitcher, type SwitcherOrganization } from './organization-switcher';
+import { AttentionBell, Breadcrumbs, NewBookingButton, QuickSearch } from './topbar';
 
 export type ShellUser = { name: string; email: string };
 export type ShellWorkspace = {
   organizations: SwitcherOrganization[];
   activeOrganizationId: string;
   isProvider: boolean;
+  canReadBookings: boolean;
+  canCreateBooking: boolean;
 };
 
 const initials = (name: string) =>
@@ -75,23 +78,6 @@ export function AppShell({
         <Sidebar user={user} workspace={workspace} isPlatformAdmin={isPlatformAdmin} />
       </aside>
 
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-secondary bg-primary px-4 lg:hidden">
-        <AriaLink
-          href={home}
-          aria-label={t('common.appName')}
-          className="rounded-md outline-focus-ring focus-visible:outline-2"
-        >
-          <AppLogo />
-        </AriaLink>
-        <AriaButton
-          aria-label={t('app.openMenu')}
-          onPress={() => setMenuOpen(true)}
-          className="flex cursor-pointer items-center rounded-lg p-2 text-fg-quaternary outline-focus-ring hover:bg-primary_hover focus-visible:outline-2"
-        >
-          <Menu02 className="size-6" aria-hidden="true" />
-        </AriaButton>
-      </header>
-
       <ModalOverlay
         isOpen={menuOpen}
         onOpenChange={setMenuOpen}
@@ -118,6 +104,41 @@ export function AppShell({
       </ModalOverlay>
 
       <div className="lg:pl-72">
+        {/* Top bar (owner request 2026-12-09): page path, quick search, bell, new booking; sticky. */}
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-secondary bg-primary px-4 md:px-8">
+          <AriaLink
+            href={home}
+            aria-label={t('common.appName')}
+            className="rounded-md outline-focus-ring focus-visible:outline-2 lg:hidden"
+          >
+            <AppLogo />
+          </AriaLink>
+          <div className="hidden min-w-0 flex-1 lg:block">
+            <Breadcrumbs />
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            {workspace?.canReadBookings && (
+              <>
+                <div className="hidden w-80 md:block">
+                  <QuickSearch organizationId={workspace.activeOrganizationId} />
+                </div>
+                <AttentionBell organizationId={workspace.activeOrganizationId} isProvider={workspace.isProvider} />
+              </>
+            )}
+            {workspace?.canCreateBooking && (
+              <div className="hidden sm:block">
+                <NewBookingButton isProvider={workspace.isProvider} />
+              </div>
+            )}
+            <AriaButton
+              aria-label={t('app.openMenu')}
+              onPress={() => setMenuOpen(true)}
+              className="flex cursor-pointer items-center rounded-lg p-2 text-fg-quaternary outline-focus-ring hover:bg-primary_hover focus-visible:outline-2 lg:hidden"
+            >
+              <Menu02 className="size-6" aria-hidden="true" />
+            </AriaButton>
+          </div>
+        </header>
         <main className="mx-auto w-full max-w-container px-4 py-8 md:px-8">{children}</main>
       </div>
     </div>

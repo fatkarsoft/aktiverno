@@ -8,6 +8,7 @@ export type { BookingHistoryEntry } from '../application/booking-lifecycle';
 export type { OfferView } from '../application/agency-catalog';
 export type {
   AgencyDashboard,
+  Attention,
   BookingParty,
   Dashboard,
   DayCount,

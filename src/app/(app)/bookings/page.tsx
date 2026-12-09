@@ -1,4 +1,4 @@
-import { CalendarCheck01, Plus } from '@untitledui/icons';
+import { CalendarCheck01 } from '@untitledui/icons';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
@@ -74,7 +74,6 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
     () => listBookings(active, { from, to, limit: PAGE, ...filter }),
   );
   const bookings = page.data;
-  const canCreate = active.permissions.includes('booking:create');
   const href = (params: { from?: string; status?: Filter; cursor?: string }) => {
     const search = new URLSearchParams(narrow as Record<string, string>);
     if (params.from && params.from !== today) search.set('from', params.from);
@@ -90,11 +89,6 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
           <h1 className="text-display-xs font-semibold text-primary">{t('title')}</h1>
           <p className="text-md text-tertiary">{isAgency ? t('agencySubtitle') : t('subtitle')}</p>
         </div>
-        {canCreate && (
-          <Button size="md" href={isAgency ? '/providers' : '/bookings/new'} iconLeading={<Plus data-icon />}>
-            {isAgency ? t('agencyNew') : t('new')}
-          </Button>
-        )}
       </div>
       <BookingFilters activities={activities} parties={parties} isAgency={isAgency} showSearch />
       <div className="flex flex-wrap items-center justify-between gap-3">

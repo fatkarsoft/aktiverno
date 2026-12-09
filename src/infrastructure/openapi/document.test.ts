@@ -34,6 +34,8 @@ describe('OpenAPI document', () => {
       '/api/v1/activities/{id}/prices',
       '/api/v1/bookings',
       '/api/v1/bookings/quote',
+      '/api/v1/bookings/search',
+      '/api/v1/bookings/attention',
       '/api/v1/bookings/parties',
       '/api/v1/dashboard',
       '/api/v1/bookings/{id}',

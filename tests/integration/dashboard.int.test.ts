@@ -4,7 +4,9 @@ import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
 import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/route';
 import { POST as postStatus } from '@/app/api/v1/activities/[id]/status/route';
 import { POST as postActivity } from '@/app/api/v1/activities/route';
+import { GET as getAttention } from '@/app/api/v1/bookings/attention/route';
 import { GET as getParties } from '@/app/api/v1/bookings/parties/route';
+import { GET as searchBookings } from '@/app/api/v1/bookings/search/route';
 import { GET as listBookings, POST as postBooking } from '@/app/api/v1/bookings/route';
 import { GET as getDashboard } from '@/app/api/v1/dashboard/route';
 import { POST as postAgencyBooking } from '@/app/api/v1/providers/[providerId]/bookings/route';
@@ -117,6 +119,20 @@ describe('dashboards and booking filters', () => {
     expect(agencyBoard).toMatchObject({ kind: 'AGENCY', upcomingBookings: 1, waiting: 1 });
     expect(agencyBoard.next[0]).toMatchObject({ id: requested.id, providerName: expect.stringContaining('Balon Org') });
     expect(await ok(await call(getDashboard, other.jar))).toMatchObject({ upcomingBookings: 0, waiting: 0, next: [] });
+
+    // Top bar: quick search (any date) and the bell.
+    const found = async (jar: Jar, q: string) =>
+      (await ok(await call(searchBookings, jar, { query: `q=${encodeURIComponent(q)}` }))).data.map(
+        (b: { id: string }) => b.id,
+      );
+    expect(await found(op.jar, 'ayşe')).toEqual([requested.id]);
+    expect(await found(op.jar, direct.reference)).toEqual([direct.id]);
+    expect(await found(agency.jar, 'mehmet')).toEqual([]);
+    expect((await call(searchBookings, op.jar, { query: 'q=a' })).status).toBe(422);
+    const bell = await ok(await call(getAttention, op.jar));
+    expect(bell).toMatchObject({ count: 1, items: [expect.objectContaining({ id: requested.id })] });
+    expect(await ok(await call(getAttention, agency.jar))).toMatchObject({ count: 1 });
+    expect(await ok(await call(getAttention, other.jar))).toEqual({ count: 0, items: [] });
 
     const range = `from=${startDay}&to=${startDay}`;
     const ids = async (jar: Jar, query: string) =>

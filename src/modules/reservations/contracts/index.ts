@@ -86,9 +86,16 @@ export type { BookingHistoryEntry } from '../application/booking-lifecycle';
 export { getProviderOffer, listProviderOffers } from '../application/agency-catalog';
 export type { OfferView } from '../application/agency-catalog';
 export { bookingOutboxHandlers } from '../application/booking-notifications';
-export { getDashboard, listBookingParties } from '../application/dashboard';
+export {
+  bookingSearchSchema,
+  getAttention,
+  getDashboard,
+  listBookingParties,
+  searchBookings,
+} from '../application/dashboard';
 export type {
   AgencyDashboard,
+  Attention,
   BookingParty,
   Dashboard,
   DayCount,
