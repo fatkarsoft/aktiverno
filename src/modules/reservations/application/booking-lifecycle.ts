@@ -272,7 +272,8 @@ export async function modifyBooking(
           version: { increment: 1 },
         },
       });
-      await audit(tx, orgCtx, booking, 'booking.updated', bookingId, {
+      // A new total is news for the agency (it pays it); guest details alone are not.
+      await audit(tx, orgCtx, booking, totalChanged ? 'booking.price_changed' : 'booking.updated', bookingId, {
         fields,
         ...(totalChanged
           ? { totalMinor: input.totalMinor ?? booking.listTotalMinor, manual: input.totalMinor != null }

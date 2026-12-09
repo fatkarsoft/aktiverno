@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { eventData, useRealtime } from '@/features/realtime/realtime-client';
+import { useRealtime } from '@/features/realtime/realtime-client';
 import { FormAlert } from '@/features/auth/auth-card';
 import { apiRequest, type Problem } from '@/features/organizations/api-client';
 import { formatLira, parseLira } from '@/features/shared/money';
@@ -107,11 +107,22 @@ export function NewBookingForm({
   // One key per form: a double click or a retry after a network error never books twice.
   const idempotencyKey = useRef(crypto.randomUUID());
 
-  // Live availability (S9): another booking changed places of this activity → refetch times and price check.
+  // Live availability (S9): any availability change of the provider (activities can share resource pools) → refetch
+  // times and the price check. While the channel is not live, poll every minute; when it becomes live, catch up once.
   const [availabilityTick, setAvailabilityTick] = useState(0);
-  useRealtime(availabilityChannel ?? null, ['availability.changed'], (_event, data) => {
-    if (eventData(data).activityId === activityId) setAvailabilityTick((n) => n + 1);
-  });
+  const availabilityLive = useRealtime(availabilityChannel ?? null, ['availability.changed'], () =>
+    setAvailabilityTick((n) => n + 1),
+  );
+  useEffect(() => {
+    if (availabilityLive) {
+      queueMicrotask(() => setAvailabilityTick((n) => n + 1));
+      return;
+    }
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') setAvailabilityTick((n) => n + 1);
+    }, 60_000);
+    return () => clearInterval(interval);
+  }, [availabilityLive]);
 
   const messageFor = (problem: Problem) => {
     const reason = (problem as { reason?: string }).reason ?? (problem as { code?: string }).code;

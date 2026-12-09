@@ -21,12 +21,10 @@ export function RealtimeRefresher({ organizationId }: { organizationId: string }
   };
   const connected = useRealtime(`private-org-${organizationId}`, ['booking.changed', 'availability.changed'], refresh);
 
-  const everConnected = useRef(false);
   useEffect(() => {
     if (connected) {
-      // Reconnected after a drop: catch up on anything missed while offline.
-      if (everConnected.current) router.refresh();
-      everConnected.current = true;
+      // Subscribed (first time or after a drop): catch up on anything that changed since the page was rendered.
+      router.refresh();
       return;
     }
     const interval = setInterval(() => {

@@ -60,8 +60,6 @@ const notifyOtherParty: OutboxHandler = async (event) => {
   if (!bookingId || !action || (audience !== 'PROVIDER' && audience !== 'AGENCY')) return;
   const booking = await db().booking.findUnique({ where: { id: bookingId } });
   if (!booking?.agencyOrganizationId) return;
-  const changeId = str(event.payload, 'changeId');
-  const change = changeId ? await db().bookingChange.findUnique({ where: { id: changeId } }) : null;
   const recipientOrg = audience === 'PROVIDER' ? booking.organizationId : booking.agencyOrganizationId;
   const actorUserId = str(event.payload, 'actorUserId');
   const recipients = (await membersWithPermission(recipientOrg, 'booking:update')).filter(
@@ -72,27 +70,47 @@ const notifyOtherParty: OutboxHandler = async (event) => {
     organizationNames([booking.organizationId, booking.agencyOrganizationId]),
     activityNames([booking.activityId]),
   ]);
-  const reason =
-    action === 'booking.change_rejected' ? (change?.decisionReason ?? null) : (booking.cancelReason ?? null);
+  // Details as of the action (snapshot in the event); the current row only for the fixed identity of the booking.
+  const p = event.payload as Record<string, unknown>;
+  const date = (key: string) => (typeof p[key] === 'string' ? new Date(p[key]) : null);
+  const num = (key: string) => (typeof p[key] === 'number' ? p[key] : null);
+  const startsAt = date('startsAt') ?? booking.startsAt;
+  const endsAt = date('endsAt') ?? booking.endsAt;
+  // Events queued before snapshots existed (no `startsAt`): read the details from the current rows, as before.
+  const legacy = !('startsAt' in p);
+  const changeId = str(event.payload, 'changeId');
+  const legacyChange = legacy && changeId ? await db().bookingChange.findUnique({ where: { id: changeId } }) : null;
+  const hold = legacy ? booking.holdExpiresAt : date('holdExpiresAt');
+  const changeStartsAt = legacyChange?.startsAt ?? date('changeStartsAt');
+  const changeEndsAt = legacyChange?.endsAt ?? date('changeEndsAt');
+  const changeHold = legacyChange?.holdExpiresAt ?? date('changeHoldExpiresAt');
+  const legacyReason =
+    action === 'booking.change_rejected' ? (legacyChange?.decisionReason ?? null) : booking.cancelReason;
   const base: Omit<BookingEmailData, 'to'> = {
     link: `${serverEnv().BETTER_AUTH_URL.replace(/\/$/, '')}/bookings/${booking.id}`,
     reference: booking.reference,
     activityName: activities.get(booking.activityId) ?? 'Aktivite',
     providerName: orgNames.get(booking.organizationId) ?? 'Organizasyon',
     agencyName: orgNames.get(booking.agencyOrganizationId) ?? 'Acente',
-    when: range(booking.startsAt, booking.endsAt),
-    amount: amountOf(booking),
-    totalMinor: booking.totalMinor,
-    holdUntil: booking.holdExpiresAt ? formatWallTime(utcToWallTime(booking.holdExpiresAt, TIME_ZONE)) : null,
-    reason,
-    change: change
-      ? {
-          when: range(change.startsAt, change.endsAt),
-          amount: amountOf(change),
-          totalMinor: change.listTotalMinor,
-          holdUntil: formatWallTime(utcToWallTime(change.holdExpiresAt, TIME_ZONE)),
-        }
-      : null,
+    when: range(startsAt, endsAt),
+    amount: amountOf({
+      units: num('units') ?? booking.units,
+      participants: num('participants') ?? booking.participants,
+    }),
+    totalMinor: num('totalMinor') ?? booking.totalMinor,
+    holdUntil: hold ? formatWallTime(utcToWallTime(hold, TIME_ZONE)) : null,
+    reason: legacy ? legacyReason : str(event.payload, 'reason'),
+    change:
+      changeStartsAt && changeEndsAt && changeHold
+        ? {
+            when: range(changeStartsAt, changeEndsAt),
+            amount: amountOf(
+              legacyChange ?? { units: num('changeUnits') ?? 0, participants: num('changeParticipants') ?? 0 },
+            ),
+            totalMinor: legacyChange?.listTotalMinor ?? num('changeTotalMinor') ?? 0,
+            holdUntil: formatWallTime(utcToWallTime(changeHold, TIME_ZONE)),
+          }
+        : null,
   };
   for (const recipient of recipients) {
     const message = bookingEmail(action, audience, { ...base, to: recipient.email });

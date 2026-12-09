@@ -35,6 +35,7 @@ export const TO_AGENCY = new Set([
   'booking.expired',
   'booking.cancelled',
   'booking.modified',
+  'booking.price_changed',
   'booking.change_approved',
   'booking.change_rejected',
   'booking.change_expired',
@@ -60,6 +61,10 @@ export async function enqueueBookingEvents(
   const toProvider = actorKind === 'AGENCY' && TO_PROVIDER.has(action);
   const toAgency = actorKind !== 'AGENCY' && TO_AGENCY.has(action);
   if (!toProvider && !toAgency) return;
+  // Snapshot of what the email describes, as of this action (a later change must not rewrite an earlier message).
+  const row = await tx.booking.findUniqueOrThrow({ where: { id: bookingId } });
+  const changeId = typeof changes.changeId === 'string' ? changes.changeId : null;
+  const change = changeId ? await tx.bookingChange.findUnique({ where: { id: changeId } }) : null;
   await enqueueEvent(tx, {
     type: NOTIFY_EVENT,
     organizationId: booking.organizationId,
@@ -69,7 +74,20 @@ export async function enqueueBookingEvents(
       action,
       audience: toProvider ? 'PROVIDER' : 'AGENCY',
       actorUserId: by === 'SYSTEM' ? null : by.user.id,
-      changeId: typeof changes.changeId === 'string' ? changes.changeId : null,
+      changeId,
+      startsAt: row.startsAt.toISOString(),
+      endsAt: row.endsAt.toISOString(),
+      units: row.units,
+      participants: row.participants,
+      totalMinor: row.totalMinor,
+      holdExpiresAt: row.holdExpiresAt?.toISOString() ?? null,
+      reason: action === 'booking.change_rejected' ? (change?.decisionReason ?? null) : row.cancelReason,
+      changeStartsAt: change?.startsAt.toISOString() ?? null,
+      changeEndsAt: change?.endsAt.toISOString() ?? null,
+      changeUnits: change?.units ?? null,
+      changeParticipants: change?.participants ?? null,
+      changeTotalMinor: change?.listTotalMinor ?? null,
+      changeHoldExpiresAt: change?.holdExpiresAt.toISOString() ?? null,
     },
   });
 }
