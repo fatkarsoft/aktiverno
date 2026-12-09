@@ -199,13 +199,48 @@ export async function authorizeSupport(ctx: AuthenticatedContext, organizationId
   };
 }
 
-/** Who opened support access to the caller's organization, newest first (owners and admins, `audit:read`). */
-export async function listOwnSupportAccesses(ctx: AuthenticatedContext): Promise<SupportAccessView[]> {
+export const supportAccessListSchema = z.object({
+  cursor: z.string().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+const encodeCursor = (row: { startedAt: Date; id: string }) =>
+  Buffer.from(`${row.startedAt.toISOString()}|${row.id}`).toString('base64url');
+function decodeCursor(cursor: string): { startedAt: Date; id: string } {
+  const [at, id] = Buffer.from(cursor, 'base64url').toString().split('|');
+  const startedAt = new Date(at ?? '');
+  if (!id || !z.uuid().safeParse(id).success || Number.isNaN(startedAt.getTime())) {
+    throw new AppError('VALIDATION_FAILED', 'Invalid cursor.', {
+      errors: [{ pointer: '/cursor', code: 'CURSOR_INVALID' }],
+    });
+  }
+  return { startedAt, id };
+}
+
+/**
+ * Who opened support access to the caller's organization, newest first, a page at a time (owners and managers,
+ * `audit:read`). The whole history is reachable through `nextCursor`.
+ */
+export async function listOwnSupportAccesses(
+  ctx: AuthenticatedContext,
+  query: z.input<typeof supportAccessListSchema> = {},
+): Promise<{ data: SupportAccessView[]; nextCursor: string | null }> {
   const orgCtx = await authorize(ctx, 'audit:read');
+  const q = supportAccessListSchema.parse(query);
+  const after = q.cursor ? decodeCursor(q.cursor) : null;
   const rows = await db().supportAccess.findMany({
-    where: { organizationId: orgCtx.organization.organizationId },
+    where: {
+      organizationId: orgCtx.organization.organizationId,
+      ...(after
+        ? { OR: [{ startedAt: { lt: after.startedAt } }, { startedAt: after.startedAt, id: { lt: after.id } }] }
+        : {}),
+    },
     orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
-    take: 50,
+    take: q.limit + 1,
   });
-  return toViews(rows);
+  const page = rows.slice(0, q.limit);
+  return {
+    data: await toViews(page),
+    nextCursor: rows.length > q.limit ? encodeCursor(page[page.length - 1]!) : null,
+  };
 }

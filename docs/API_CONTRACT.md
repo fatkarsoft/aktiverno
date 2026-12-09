@@ -54,7 +54,7 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `POST /me/active-organization` | Switch active organization `{ organizationId }` → 204; non-member → 404 | U | membership |
 | `GET /organizations` | My organizations (created by the platform admin, ADR-0012) | U | – |
 | `GET/PATCH /organization` | Active organization profile (GET: any member, incl. own roles/permissions); PATCH cannot change `kind` (422) | O/P | PATCH: `organization:update` |
-| `GET /organization/support-accesses` | Who from Aktiverno opened support access, when and why (ADR-0013, S11) | O/P | `audit:read` |
+| `GET /organization/support-accesses?[cursor][&limit]` | Who from Aktiverno opened support access, when and why, newest first, paged `{data, nextCursor}` (ADR-0013, S11) | O/P | `audit:read` |
 | `GET /members`, `PATCH/DELETE /members/{id}` | Members (GET: any member; PATCH `{role}`; DELETE also = leave). Owner role only granted/changed by owners; last owner protected (409 `LAST_OWNER`) | O/P | `member:update` / `member:remove` |
 | `GET /members`, `POST /members` | Members (with `passwordSet`); add `{name, email, role}` → `{member, setPasswordLink}` (new addresses only: 409 `ALREADY_MEMBER` / `EMAIL_IN_USE`) | O/P | GET: any member; POST: `member:invite` |
 | `POST /members/{id}/set-password-link` | New set-password link while the member has no password (409 `PASSWORD_ALREADY_SET`) | O/P | `member:invite` |

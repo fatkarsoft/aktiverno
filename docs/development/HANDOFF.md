@@ -44,6 +44,9 @@ SPR-011-T001…T003 → IN_REVIEW. T004 subscriptions/plans: DEFERRED (owner 202
   latest 20); sessions are also deleted on unblock (a sign-in racing the block cannot survive it); audit `from`/`to` must be
   real calendar dates (422 otherwise); the audit page retries only a bad cursor. Tests added for each.
 
+- Follow-up PR (`fix/support-history-paging`): tenant support-access history is paged (`cursor`, settings page "Daha eski
+  erişimler") — PR #32 review P2.
+
 ## Next Action
 1. This PR: CI green and no P1/security finding → merge; sync the owner's clone. New migration → owner runs
    `pnpm db:migrate` + `pnpm db:generate` and restarts `pnpm dev`.

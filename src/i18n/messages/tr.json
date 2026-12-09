@@ -1135,6 +1135,8 @@
     "tenantEmpty": "Aktiverno yönetimi hesabınıza henüz destek erişimi açmadı.",
     "errors": {
       "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
-    }
+    },
+    "newest": "En yeniler",
+    "older": "Daha eski erişimler"
   }
 }

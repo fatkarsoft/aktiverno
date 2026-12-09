@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { InfoPanel, SideLayout } from '@/features/shared/side-layout';
+import { Button } from '@/ui/components/base/buttons/button';
 import { OrganizationSettingsForm } from '@/features/organizations/organization-settings-form';
 import { requireWorkspace } from '@/features/organizations/workspace';
 import { SupportAccessList } from '@/features/organizations/support-access-list';
@@ -10,13 +11,24 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations('org.settings'))('title') };
 }
 
-export default async function OrganizationSettingsPage() {
+export default async function OrganizationSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ supportCursor?: string | string[] }>;
+}) {
   const t = await getTranslations('org');
   const th = await getTranslations('help');
   const { active } = await requireWorkspace();
   const { organization, membership } = await getActiveOrganization(active);
   const ts = await getTranslations('support');
-  const supportAccesses = membership.permissions.includes('audit:read') ? await listOwnSupportAccesses(active) : null;
+  const supportCursor = (await searchParams).supportCursor;
+  const cursor = typeof supportCursor === 'string' ? supportCursor : undefined;
+  const supportAccesses = membership.permissions.includes('audit:read')
+    ? await listOwnSupportAccesses(active, { limit: 10, ...(cursor ? { cursor } : {}) }).catch(() =>
+        // a stale or edited cursor: show the newest page
+        listOwnSupportAccesses(active, { limit: 10 }),
+      )
+    : null;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -47,7 +59,25 @@ export default async function OrganizationSettingsPage() {
                   <h2 className="text-md font-semibold text-primary">{ts('tenantTitle')}</h2>
                   <p className="text-sm text-tertiary">{ts('tenantHint')}</p>
                 </div>
-                <SupportAccessList accesses={supportAccesses} empty={ts('tenantEmpty')} />
+                <SupportAccessList accesses={supportAccesses.data} empty={ts('tenantEmpty')} />
+                {(cursor || supportAccesses.nextCursor) && (
+                  <div className="flex flex-wrap gap-2">
+                    {cursor && (
+                      <Button size="sm" color="secondary" href="/settings/organization">
+                        {ts('newest')}
+                      </Button>
+                    )}
+                    {supportAccesses.nextCursor && (
+                      <Button
+                        size="sm"
+                        color="secondary"
+                        href={`/settings/organization?supportCursor=${supportAccesses.nextCursor}`}
+                      >
+                        {ts('older')}
+                      </Button>
+                    )}
+                  </div>
+                )}
               </section>
             )}
           </>
