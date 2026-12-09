@@ -163,6 +163,10 @@ export function createAuth(deps: AuthDependencies) {
               throw new APIError('FORBIDDEN', { message: 'This account is disabled.', code: 'ACCOUNT_DISABLED' });
             }
           },
+          // Remembered after the session exists: signing out later (sessions deleted) must not erase recent activity.
+          after: async (session) => {
+            await deps.prisma.user.update({ where: { id: session.userId }, data: { lastSignInAt: new Date() } });
+          },
         },
       },
     },

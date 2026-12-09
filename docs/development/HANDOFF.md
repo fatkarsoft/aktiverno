@@ -4,7 +4,7 @@
 Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 12 (reporting)
 
 ## Current Branch
-`feature/reports` (based on `main` `9df0d7e`).
+`fix/active-users-metric` (based on `main` `9fe618f`, after PR #34).
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -43,9 +43,12 @@ time-slot capacity and resources; breakdowns by day/month, activity, party and s
   `reports.int.test.ts`); `pnpm build` ✓; Playwright as organizasyon@, acente@, admin@ at 1440/390 px — no console errors,
   no horizontal overflow.
 
+- PR #34 merged. Follow-up `fix/active-users-metric` (review P2): `user.last_sign_in_at` (migration
+  `20261209140000_user_last_sign_in`) set by a `session.create` after-hook; active users = recent sign-in or session refresh.
+
 ## Next Action
-1. This PR: CI green and no P1/security finding → merge; sync the owner's clone (no migration, no new dependency;
-   new messages → restart `pnpm dev`).
+1. Follow-up PR: CI green and no P1/security finding → merge; sync the owner's clone. New migration → owner runs
+   `pnpm db:migrate` + `pnpm db:generate` and restarts `pnpm dev`.
 2. Sprint 13 (hardening).
 
 ---

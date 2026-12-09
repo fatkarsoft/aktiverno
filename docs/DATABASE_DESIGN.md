@@ -207,6 +207,10 @@ Index `(occurred_at)` for the platform-wide audit viewer (S11).
 ### user.disabled_at (identity, S11)
 Set when the platform administration blocks the account; sign-in refused, sessions deleted (ADR-0013).
 
+### user.last_sign_in_at (identity, S12)
+Set after every successful sign-in (Better Auth `session.create` after-hook). The admin overview counts a user as active
+when this or a session refresh falls within 30 days; it survives signing out.
+
 ## 5. Overbooking Prevention (ADR-0004)
 
 Booking create (modify and cancel follow the same pattern):
