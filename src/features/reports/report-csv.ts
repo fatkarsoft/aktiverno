@@ -74,8 +74,9 @@ export async function bookingListCsv(rows: ExportRow[], isAgency: boolean): Prom
     rows.map((r) => [
       r.reference,
       r.start.slice(0, 10),
-      r.start.slice(11),
-      r.end.slice(11),
+      // Full date and time on both ends: rentals and late sessions can end on a later day.
+      r.start.replace('T', ' '),
+      r.end.replace('T', ' '),
       r.activityName,
       r.partyName ?? (isAgency ? '' : t('direct')),
       r.leadGuestName,

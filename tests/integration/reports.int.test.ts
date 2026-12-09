@@ -183,7 +183,7 @@ describe('reports', () => {
     const listText = await list.text();
     expect(listText.split('\r\n').filter(Boolean)).toHaveLength(1 + 5);
     expect(listText).toContain(
-      `${direct.reference};${d1};09:00;10:00;Balon;Doğrudan (kendi girişleriniz);'=1+1 Ali;3;0;3000,00;Onaylı;`,
+      `${direct.reference};${d1};${d1} 09:00;${d1} 10:00;Balon;Doğrudan (kendi girişleriniz);'=1+1 Ali;3;0;3000,00;Onaylı;`,
     );
     expect(listText).toContain(';Acente talepleri;'); // agency staff names are not shown to the provider
     expect(listText).toContain(pending.reference);
@@ -228,6 +228,10 @@ describe('reports', () => {
         resourceHours: 8,
       }),
     ]);
+    // an archived pool keeps its past usage in the report
+    await db().resourcePool.update({ where: { id: b.poolId }, data: { archivedAt: new Date() } });
+    const archived = await ok(await call(occupancyReport, op.jar, { query: `from=${d1}&to=${d2}` }));
+    expect(archived.pools).toEqual([expect.objectContaining({ poolId: b.poolId, peak: 8 })]);
     const byActivity = await ok(await call(occupancyReport, op.jar, { query: `from=${d1}&to=${d2}&groupBy=activity` }));
     expect(byActivity.slots).toEqual([expect.objectContaining({ key: b.activityId, label: 'Balon', rate: 0.4 })]);
     expect((await call(occupancyReport, op.jar, { query: `from=${d1}&to=${addDays(d1, 92)}` })).status).toBe(422);

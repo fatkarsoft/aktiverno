@@ -36,6 +36,8 @@ time-slot capacity and resources; breakdowns by day/month, activity, party and s
 - UI: nav "Raporlar" (by permission), `/reports` with tabs, period presets, KPI cards, revenue chart (stacked realized +
   expected, legend, hover titles; table as accessible view), occupancy bars and pool table, CSV buttons. Admin start page:
   4 KPI cards.
+- PR #34 review P2s fixed in the same PR: the booking CSV has full start/end date-times (bookings can end on a later
+  day); archived pools that were used in the period stay in the occupancy report.
 - Docs: ADR-0013 accepted; API_CONTRACT, FUNCTIONAL_REQUIREMENTS (RPT), BUSINESS_RULES (BR-RPT), ARCHITECTURE, CHANGELOG.
 - Commands: `pnpm check` ✓ (161 unit; new `csv.test.ts`); `pnpm test:integration` ✓ (117, 19 files; new
   `reports.int.test.ts`); `pnpm build` ✓; Playwright as organizasyon@, acente@, admin@ at 1440/390 px — no console errors,

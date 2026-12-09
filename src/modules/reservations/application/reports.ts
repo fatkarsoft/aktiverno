@@ -397,25 +397,27 @@ async function poolOccupancy(
   start: Date,
   end: Date,
 ): Promise<PoolOccupancy[]> {
-  const [pools, allocations] = await Promise.all([
-    db().resourcePool.findMany({
-      where: { organizationId, archivedAt: null },
-      orderBy: [{ name: 'asc' }, { id: 'asc' }],
-      select: { id: true, name: true, kind: true, quantity: true },
-    }),
-    // The booking's own, unreleased allocations (not those held for pending change requests).
-    db().resourceAllocation.findMany({
-      where: {
-        organizationId,
-        releasedAt: null,
-        changeId: null,
-        startsAt: { lt: end },
-        endsAt: { gt: start },
-        booking: { status: { in: [...OCCUPYING] } },
-      },
-      select: { poolId: true, quantity: true, startsAt: true, endsAt: true },
-    }),
-  ]);
+  // The booking's own, unreleased allocations (not those held for pending change requests).
+  const allocations = await db().resourceAllocation.findMany({
+    where: {
+      organizationId,
+      releasedAt: null,
+      changeId: null,
+      startsAt: { lt: end },
+      endsAt: { gt: start },
+      booking: { status: { in: [...OCCUPYING] } },
+    },
+    select: { poolId: true, quantity: true, startsAt: true, endsAt: true },
+  });
+  // Current pools, plus archived ones that were in use in the period: archiving must not erase past usage.
+  const pools = await db().resourcePool.findMany({
+    where: {
+      organizationId,
+      OR: [{ archivedAt: null }, { id: { in: [...new Set(allocations.map((a) => a.poolId))] } }],
+    },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    select: { id: true, name: true, kind: true, quantity: true },
+  });
   const byPool = new Map<string, { at: number; delta: number }[]>();
   const hours = new Map<string, number>();
   for (const a of allocations) {
