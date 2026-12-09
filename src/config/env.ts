@@ -20,6 +20,18 @@ const envSchema = z.object({
   /** SMTP connection URL for transactional email (Mailpit locally: smtp://127.0.0.1:1025). */
   SMTP_URL: z.url({ protocol: /^smtps?$/ }),
   EMAIL_FROM: z.string().min(3),
+  /**
+   * Pubb realtime (ADR-0010). Without PUBB_APP_SECRET realtime is off: nothing is published, channel auth answers 503
+   * and the UI falls back to polling. The secret is server-only — never expose it in NEXT_PUBLIC_* variables.
+   */
+  PUBB_APP_ID: optional(z.string().min(1)),
+  PUBB_APP_SECRET: optional(z.string().min(1)),
+  PUBB_API_HOST: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.url({ protocol: /^https?$/ }).default('https://api.pubb.io'),
+  ),
+  /** Public app key; also the prefix of channel signatures. */
+  NEXT_PUBLIC_PUBB_APP_KEY: optional(z.string().min(1)),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;

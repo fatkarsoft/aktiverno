@@ -38,6 +38,7 @@ export default async function NewBookingPage() {
         today={utcToWallTime(new Date(), TIME_ZONE).slice(0, 10)}
         canOverride={active.permissions.includes('booking:update')}
         canCreate={active.permissions.includes('booking:create')}
+        availabilityChannel={`private-org-${active.organization.organizationId}`}
       />
     </div>
   );

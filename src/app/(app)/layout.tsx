@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { requireWorkspace } from '@/features/organizations/workspace';
+import { RealtimeRefresher } from '@/features/realtime/realtime-refresher';
 import { AppHeader } from '@/features/shell/app-header';
 
 /**
@@ -20,6 +21,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         }}
         isPlatformAdmin={user.isPlatformAdmin}
       />
+      <RealtimeRefresher organizationId={active.organization.organizationId} />
       <main className="mx-auto w-full max-w-container flex-1 px-4 py-8 md:px-8">{children}</main>
     </div>
   );
