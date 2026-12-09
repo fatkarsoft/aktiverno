@@ -27,6 +27,7 @@ import {
   unitsNeeded,
 } from '../domain/booking';
 import { addDays, isoWeekday, SESSION_HORIZON_DAYS } from '../domain/schedule';
+import { enqueueBookingEvents } from './booking-events';
 import { busyWindows, lockPools } from './busy';
 
 /**
@@ -918,6 +919,7 @@ export async function audit(
     booking.organizationId,
     ...(booking.agencyOrganizationId ? [booking.agencyOrganizationId] : []),
   ];
+  await enqueueBookingEvents(tx, by, booking, action, id, changes);
   for (const organizationId of organizations) {
     await recordAudit(tx, {
       actor: by === 'SYSTEM' ? { type: 'SYSTEM' } : { type: 'USER', userId: by.user.id },

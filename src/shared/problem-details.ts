@@ -36,6 +36,7 @@ const titles: Record<ErrorCode, string> = {
   PRECONDITION_FAILED: 'Precondition failed',
   CAPACITY_CONFLICT: 'Capacity change conflicts with existing bookings',
   RATE_LIMITED: 'Too many requests',
+  SERVICE_UNAVAILABLE: 'Service unavailable',
   INTERNAL: 'Internal server error',
 };
 

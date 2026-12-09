@@ -57,6 +57,7 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `GET /members`, `PATCH/DELETE /members/{id}` | Members (GET: any member; PATCH `{role}`; DELETE also = leave). Owner role only granted/changed by owners; last owner protected (409 `LAST_OWNER`) | O/P | `member:update` / `member:remove` |
 | `GET /members`, `POST /members` | Members (with `passwordSet`); add `{name, email, role}` → `{member, setPasswordLink}` (new addresses only: 409 `ALREADY_MEMBER` / `EMAIL_IN_USE`) | O/P | GET: any member; POST: `member:invite` |
 | `POST /members/{id}/set-password-link` | New set-password link while the member has no password (409 `PASSWORD_ALREADY_SET`) | O/P | `member:invite` |
+| `POST /api/realtime/auth` `{ socket_id, channel_name }` | Sign a private Pubb channel subscription (S9, ADR-0010): own organization channel, or a provider's availability channel (its staff / any agency); 403 otherwise; 503 when realtime is off | O/P | session |
 | `GET /providers`, `GET /providers/{providerId}/activities[/{id}]` | Agency: all active providers; a provider's activities on sale with today's prices (S7; replaces partnerships, ADR-0012) | P | `availability:read` |
 | `GET /providers/{providerId}/activities/{id}/availability/sessions?from&to`, `…/availability/rental?start&end` | Agency availability: open times only; same counts as the provider sees, no booking details (S7) | P | `availability:read` |
 | `POST /providers/{providerId}/bookings`, `POST /providers/{providerId}/bookings/quote` | Agency booking request: `PENDING`, capacity held 24 h or until the cut-off; no manual total; optional `Idempotency-Key` (namespaced per agency); 404 if the provider is not active (S7) | P | `booking:create` |
@@ -125,3 +126,5 @@ Event names are past tense, versioned (`BookingCreated.v1`). Payloads contain ID
 | `ActivityCreated`, `ActivityUpdated` | catalog | (realtime) |
 | `ResourceUnavailable`, `CapacityChanged` | reservations | realtime (availability refresh) |
 | `BookingCreated`, `BookingUpdated`, `BookingConfirmed`, `BookingCancelled`, `BookingCompleted`, `BookingMarkedNoShow`, `BookingHoldExpired` | reservations | notifications, realtime |
+| `booking.realtime` `{ bookingId, action }` (implemented S9) | reservations (every booking action) | worker → Pubb `booking.changed` / `availability.changed` |
+| `booking.notify` `{ bookingId, action, audience, actorUserId, changeId }` (implemented S9) | reservations (agency bookings: agency actions → provider, provider/system actions → agency) | worker → Turkish emails |

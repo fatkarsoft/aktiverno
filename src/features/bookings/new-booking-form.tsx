@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { eventData, useRealtime } from '@/features/realtime/realtime-client';
 import { FormAlert } from '@/features/auth/auth-card';
 import { apiRequest, type Problem } from '@/features/organizations/api-client';
 import { formatLira, parseLira } from '@/features/shared/money';
@@ -67,6 +68,7 @@ export function NewBookingForm({
   backHref = '/bookings',
   initialActivityId,
   edit,
+  availabilityChannel,
 }: {
   organizationId: string;
   activities: ActivityOption[];
@@ -79,6 +81,8 @@ export function NewBookingForm({
   initialActivityId?: string;
   /** Modify an existing booking (S8): its values prefill the form; only what changed is sent. */
   edit?: EditTarget;
+  /** Realtime channel announcing availability changes of these activities (S9). */
+  availabilityChannel?: string;
 }) {
   const t = useTranslations('bookings.form');
   const router = useRouter();
@@ -103,6 +107,12 @@ export function NewBookingForm({
   // One key per form: a double click or a retry after a network error never books twice.
   const idempotencyKey = useRef(crypto.randomUUID());
 
+  // Live availability (S9): another booking changed places of this activity → refetch times and price check.
+  const [availabilityTick, setAvailabilityTick] = useState(0);
+  useRealtime(availabilityChannel ?? null, ['availability.changed'], (_event, data) => {
+    if (eventData(data).activityId === activityId) setAvailabilityTick((n) => n + 1);
+  });
+
   const messageFor = (problem: Problem) => {
     const reason = (problem as { reason?: string }).reason ?? (problem as { code?: string }).code;
     if (reason && (REASONS as readonly string[]).includes(reason))
@@ -122,7 +132,7 @@ export function NewBookingForm({
       `${apiBase}/activities/${id}/availability/sessions?from=${date}&to=${date}`,
       { method: 'GET' },
     ).then((result) => setSessionsFor({ key: sessionsKey, data: result.ok ? result.data.data : [] }));
-  }, [sessionsKey, date, apiBase]);
+  }, [sessionsKey, date, apiBase, availabilityTick]);
 
   const slot = useMemo(() => {
     if (!activity) return null;
@@ -168,7 +178,7 @@ export function NewBookingForm({
     }, 250);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- headers and messages are derived from stable props
-  }, [quoteKey]);
+  }, [quoteKey, availabilityTick]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

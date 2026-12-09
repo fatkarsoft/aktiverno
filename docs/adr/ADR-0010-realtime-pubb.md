@@ -1,7 +1,8 @@
 # ADR-0010: Realtime Notifications with Pubb
 
 ## Status
-Proposed (2026-12-07). Provider choice approved by the owner; integration design awaits approval.
+Proposed (2026-12-07). Provider choice approved by the owner. Implemented in S9 (2026-12-09) as described below; the channel
+model was adapted to ADR-0012 (no partnerships).
 
 ## Context
 The brief named "Pub.io" for messaging/realtime. The owner clarified it is **Pubb** (https://pubb.io, https://github.com/pubbio).
@@ -17,11 +18,23 @@ HTTP 202 is acceptance, not delivery. Data location and SLA are not published.
 - Public channel `notifications` (owner decision 2026-12-07): permanent platform-wide announcement channel, event `message.sent`
   with `{ message }`. Published only from the server by platform admins (authenticated + audited); no sensitive or tenant data.
   Clients subscribe with the public app key; the UI shows announcements and connection status.
-- Tenant channel naming: `private-org-{organizationId}`. Events: `availability.changed` `{ activityId, sessionIds }`, `booking.changed` `{ bookingId, status }`,
-  `partnership.changed` `{ partnershipId }`. IDs only — no guest data, prices or capacity numbers.
-- Fan-out: booking/availability events go to the operator channel and, for availability, to channels of partners with an ACTIVE partnership that may sell the activity.
-- Channel auth endpoint `POST /api/realtime/auth` (Route Handler): verify session, check the requested channel matches an organization the user is an active member of, then `authenticatePrivateChannel`.
-- Client: one connection per browser tab created in a client component effect (never during SSR); on event or reconnect → invalidate queries (TanStack Query, TD-022); slow polling fallback.
+- Channels (S9, after ADR-0012 removed partnerships):
+  - `private-org-{organizationId}` — members of that organization: `booking.changed` `{ bookingId }` (provider and, for agency
+    bookings, the agency) and `availability.changed` `{ activityId }` (provider).
+  - `private-availability-{providerId}` — the provider's staff and every agency (all agencies see all active providers):
+    `availability.changed` `{ activityId }`.
+  IDs only — no guest data, prices or capacity numbers.
+- Events come from the outbox: booking actions write `booking.realtime` (every action) in their transaction; the worker publishes
+  `booking.changed`, and `availability.changed` for actions that change held capacity, with idempotency keys
+  `{outboxId}:booking` / `{outboxId}:availability`. The SDK's `trigger` has no idempotency key, so the adapter calls the HTTP API.
+- Channel auth endpoint `POST /api/realtime/auth` (Route Handler): verify session (and same-origin), check the channel is one of the
+  above for the user's active organization (the provider must be active), then `authenticatePrivateChannel` (SDK). 503 when
+  realtime is not configured.
+- Client: one connection per browser tab created in a client component effect (never during SSR). A channel is live only after
+  `pubb:subscription_succeeded`. On an event → `router.refresh()` (server-rendered screens) and refetch of client-fetched
+  availability (booking form); on reconnect → refresh once; while not live → polling every 60 s when the tab is visible.
+  (TanStack Query is not needed for this.)
+- Not yet implemented: the public `notifications` announcement channel (platform admins).
 - Config: `PUBB_APP_ID`, `PUBB_APP_SECRET` (server only), `NEXT_PUBLIC_PUBB_APP_KEY`, `NEXT_PUBLIC_PUBB_WS_HOST`, `PUBB_API_HOST` (see `.env.example`).
   Separate Pubb app per environment. Dev app `aktiverno-dev`: App ID `de76d281-9cb4-4996-b6fe-fa15bbad8218`, public key in `.env.example`.
 - Wire protocol (for reference; prefer the SDK): connect `wss://ws.pubb.io/socket?appKey=<key>&protocol=2`, send `{"action":"subscribe","channel":"…"}`,

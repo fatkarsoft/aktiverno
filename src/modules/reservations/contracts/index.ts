@@ -85,3 +85,4 @@ export {
 export type { BookingHistoryEntry } from '../application/booking-lifecycle';
 export { getProviderOffer, listProviderOffers } from '../application/agency-catalog';
 export type { OfferView } from '../application/agency-catalog';
+export { bookingOutboxHandlers } from '../application/booking-notifications';

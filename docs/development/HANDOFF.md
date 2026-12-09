@@ -1,10 +1,10 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 8 (booking lifecycle)
+Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 9 (notifications & realtime)
 
 ## Current Branch
-`feature/booking-lifecycle` (based on `main` `6874111`).
+`feature/notifications` (based on `main` `1552ada`).
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -15,13 +15,63 @@ Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 8 (booking lifecycle)
   never committed.
 
 ## Last Completed Task
-Sprint 7 (PR #21): agency booking.
+Sprint 8 (PR #22 + follow-up #23): booking lifecycle.
 
 ## Current Task
+SPR-009 → IN_REVIEW: booking emails and realtime refresh.
+
+## Summary of Changes (SPR-009)
+- `booking-events.ts`: `audit()` in `bookings.ts` also enqueues `booking.realtime` (every action) and, for agency bookings,
+  `booking.notify` (agency actions → provider; provider/system actions → agency) in the same transaction.
+- `booking-notifications.ts` (worker handlers, registered in `src/worker/handlers.ts`): Pubb publish of `booking.changed` to the
+  provider's and agency's org channels and `availability.changed` (capacity actions) to the provider org + availability channels;
+  emails rendered by `booking-emails.ts` (Turkish, escaped, no guest data) to `membersWithPermission(org, 'booking:update')`
+  minus the actor.
+- `src/infrastructure/realtime/realtime.ts`: publisher port, Pubb HTTP adapter (Bearer secret, Idempotency-Key, status-only
+  errors), no-op without config, channel signer (`@pubb/sdk/server`), test hooks. Env: `PUBB_APP_ID`, `PUBB_APP_SECRET`,
+  `PUBB_API_HOST`, `NEXT_PUBLIC_PUBB_APP_KEY` (optional; realtime off without the secret).
+- `POST /api/realtime/auth` with `mayListenTo` (organizations directory); `SERVICE_UNAVAILABLE` (503) error code.
+- Client: `features/realtime/realtime-client.ts` (one connection per tab, live only after `pubb:subscription_succeeded`),
+  `RealtimeRefresher` in the app layout (refresh on events / reconnect, 60 s polling while not live), booking form refetches
+  times and price on `availability.changed` of its activity (`availabilityChannel` prop).
+- Dependency: `@pubb/sdk` 0.3.0 (exact).
+- Commands: `pnpm check` ✓ (158 unit); `pnpm test:integration` ✓ (107, 16 files; new `notifications.int.test.ts` 3 tests);
+  `pnpm build` ✓; browser smoke as agency: pages load without console errors; the sandbox cannot reach `ws.pubb.io`, so the live
+  path was not exercised here (fallback polling active).
+
+## Next Action
+1. This PR: CI green and no P1/security finding → merge; sync the owner's clone.
+2. Owner check: with `PUBB_APP_SECRET` in the local `.env`, two browsers (agency + provider) should update without reload; emails
+   appear in Mailpit (http://localhost:8025) while `pnpm worker` runs.
+3. Sprint 10: dashboards & calendar.
+
+---
+
+## History (previous handoffs)
+
+### 2026-12-09 — Sprint 8
+#### Last Agent
+Claude Code (Claude Opus 5.5) — 2026-12-09, Sprint 8 (booking lifecycle)
+
+#### Current Branch
+`feature/booking-lifecycle` (based on `main` `6874111`).
+
+#### Working Agreement (owner, 2026-12-08)
+- "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
+- Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.
+- Owner runs locally: `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:deploy` (or `pnpm db:migrate`),
+  `pnpm db:seed`, `pnpm dev`, `pnpm worker`. After pulling new migrations: `pnpm db:migrate` + `pnpm db:generate`, then restart dev.
+- The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it is preserved (stash/pop) when updating and
+  never committed.
+
+#### Last Completed Task
+Sprint 7 (PR #21): agency booking.
+
+#### Current Task
 SPR-008 → IN_REVIEW: booking lifecycle. Owner decisions 2026-12-09: agency changes of confirmed bookings need provider approval
 (rejected → unchanged); price recalculated; only staff mark completed/no-show; no unit assignment for now.
 
-## Summary of Changes (SPR-008)
+#### Summary of Changes (SPR-008)
 - Migration `…_booking_changes`: `booking_change` (one pending per booking, CHECKs, hold index), `resource_allocation.change_id`.
 - `bookings.ts`: `plan` takes an optional `Credit` (the booking's own seats and same-range units) and returns `heldSeats` /
   `extraAllocations`; `release` only touches the booking's own allocations; change helpers (`releaseChange`,
@@ -45,13 +95,10 @@ SPR-008 → IN_REVIEW: booking lifecycle. Owner decisions 2026-12-09: agency cha
   browser run: agency books 2 adults → provider confirms → agency edits to 3 → change request (held, deadline shown) → provider
   list "Onay bekleyen" with badge → approve → 3 adults 13.500 TL, history of 4 entries.
 
-## Next Action
+#### Next Action
 1. This PR: CI green and no P1/security finding → merge; sync the owner's clone.
 2. Sprint 9: notifications (Turkish e-mails for requests/decisions) and realtime refresh (Pubb).
 
----
-
-## History (previous handoffs)
 
 ### 2026-12-09 — Sprint 7
 #### Last Agent

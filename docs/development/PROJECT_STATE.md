@@ -1,19 +1,19 @@
 # Project State
 
-_Last updated: 2026-12-09 (Sprint 8) by Claude Code (Opus 5.5)_
+_Last updated: 2026-12-09 (Sprint 9) by Claude Code (Opus 5.5)_
 
 | Item | Value |
 |---|---|
-| Current phase | Sprint 8 — Booking lifecycle |
-| Current sprint | S8 |
-| Current task | SPR-008 (booking lifecycle) in review |
-| Branch | `feature/booking-lifecycle` |
+| Current phase | Sprint 9 — Notifications & realtime |
+| Current sprint | S9 |
+| Current task | SPR-009 (notifications & realtime) in review |
+| Branch | `feature/notifications` |
 
 ## Implemented features
-Identity: Better Auth email/password, verification, reset, `/api/v1/me`, auth rate limits (Redis optional). Web UI: Untitled UI shell, Turkish only (next-intl catalogue), light/dark, auth screens. Organizations: provider/agency kinds (ADR-0012), created by the platform admin panel (`/admin`, set-password links, suspend), switch/settings, code-defined roles and permissions, tenant isolation tests, audit log. Team members added by owners with set-password links, transactional outbox + background worker. Resource pools, units, unavailability. Activities (sessions/rentals, booked by people or vehicles), participant types, resource requirements, booking rules. Session plans and sessions (90-day horizon, worker roll-forward), availability per session and rental range, base prices with seasons. Bookings by provider staff with allocation under locks (no overbooking), price snapshot, idempotency, cancellation. Agency booking: browse every active provider, PENDING requests holding capacity 24 h, provider confirm/reject, automatic expiry, agency cancel until the cut-off, paginated booking lists. Dev seed (`pnpm db:seed`). Booking lifecycle: staff and agency modifications (agency changes of confirmed bookings as change requests), completed/no-show, booking history. Engineering foundation: Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
+Identity: Better Auth email/password, verification, reset, `/api/v1/me`, auth rate limits (Redis optional). Web UI: Untitled UI shell, Turkish only (next-intl catalogue), light/dark, auth screens. Organizations: provider/agency kinds (ADR-0012), created by the platform admin panel (`/admin`, set-password links, suspend), switch/settings, code-defined roles and permissions, tenant isolation tests, audit log. Team members added by owners with set-password links, transactional outbox + background worker. Resource pools, units, unavailability. Activities (sessions/rentals, booked by people or vehicles), participant types, resource requirements, booking rules. Session plans and sessions (90-day horizon, worker roll-forward), availability per session and rental range, base prices with seasons. Bookings by provider staff with allocation under locks (no overbooking), price snapshot, idempotency, cancellation. Agency booking: browse every active provider, PENDING requests holding capacity 24 h, provider confirm/reject, automatic expiry, agency cancel until the cut-off, paginated booking lists. Dev seed (`pnpm db:seed`). Booking lifecycle: staff and agency modifications (agency changes of confirmed bookings as change requests), completed/no-show, booking history. Booking emails to the other party and realtime screen refresh (Pubb, polling fallback). Engineering foundation: Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
 
 ## Incomplete / next
-- Sprint 8 in review. Next: Sprint 9 (notifications and realtime refresh).
+- Sprint 9 in review. Next: Sprint 10 (dashboards & calendar).
 - Owner approval of ADR-0001…0010 (still `Proposed`); answers to business questions Q-01…Q-18 (`docs/BUSINESS_RULES.md` §9).
 
 ## Current architecture (proposed)

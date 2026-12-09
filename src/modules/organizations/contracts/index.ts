@@ -9,7 +9,15 @@ export {
   type Membership,
   type OrganizationContext,
 } from '../application/organization-context';
-export { activeProvider, listProviders, organizationNames, type ProviderSummary } from '../application/directory';
+export {
+  activeProvider,
+  listProviders,
+  mayListenTo,
+  membersWithPermission,
+  organizationNames,
+  type ProviderSummary,
+  type Recipient,
+} from '../application/directory';
 export {
   getActiveOrganization,
   setActiveOrganization,

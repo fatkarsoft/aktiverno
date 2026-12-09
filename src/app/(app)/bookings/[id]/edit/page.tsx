@@ -97,6 +97,9 @@ export default async function EditBookingPage({ params }: { params: Promise<{ id
         forAgency={isAgency}
         backHref={`/bookings/${id}`}
         edit={edit}
+        availabilityChannel={
+          isAgency ? `private-availability-${booking.providerId}` : `private-org-${active.organization.organizationId}`
+        }
       />
     </div>
   );

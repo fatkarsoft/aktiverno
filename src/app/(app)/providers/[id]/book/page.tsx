@@ -64,6 +64,7 @@ export default async function AgencyBookPage({
         canCreate={active.permissions.includes('booking:create')}
         apiBase={`/api/v1/providers/${result.provider.id}`}
         forAgency
+        availabilityChannel={`private-availability-${result.provider.id}`}
         backHref={`/providers/${result.provider.id}`}
         initialActivityId={typeof activity === 'string' ? activity : undefined}
       />

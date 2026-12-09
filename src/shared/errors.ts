@@ -19,6 +19,7 @@ export const errorCodes = {
   PRECONDITION_FAILED: 412,
   CAPACITY_CONFLICT: 409,
   RATE_LIMITED: 429,
+  SERVICE_UNAVAILABLE: 503,
   INTERNAL: 500,
 } as const;
 
