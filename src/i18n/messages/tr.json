@@ -89,7 +89,6 @@
       "home": "Ana sayfa",
       "settings": "Ayarlar"
     },
-    "userMenu": "Hesap menüsü",
     "home": {
       "title": "Hoş geldiniz, {name}",
       "subtitle": "{organization} çalışma alanınız.",
@@ -123,7 +122,10 @@
       "openCalendar": "Takvimi aç",
       "allBookings": "Tüm randevular",
       "direct": "Direkt"
-    }
+    },
+    "menu": "Ana menü",
+    "openMenu": "Menüyü aç",
+    "closeMenu": "Menüyü kapat"
   },
   "org": {
     "switcher": "Organizasyon değiştir",

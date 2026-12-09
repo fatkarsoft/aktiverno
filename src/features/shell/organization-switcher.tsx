@@ -10,6 +10,9 @@ import { Dropdown } from '@/ui/components/base/dropdown/dropdown';
 
 export type SwitcherOrganization = { organizationId: string; name: string };
 
+/** One switch at a time per tab, across all switcher instances (desktop sidebar and mobile drawer). */
+let switchInFlight = false;
+
 /** Shows the active organization and switches the session's active organization (server-validated membership). */
 export function OrganizationSwitcher({
   organizations,
@@ -26,7 +29,8 @@ export function OrganizationSwitcher({
 
   // One switch at a time: overlapping requests could finish out of order and leave a different organization active.
   const choose = async (key: string) => {
-    if (key === activeId || switching) return;
+    if (key === activeId || switching || switchInFlight) return;
+    switchInFlight = true;
     setSwitching(true);
     try {
       const result = await apiRequest('/api/v1/me/active-organization', {
@@ -36,6 +40,7 @@ export function OrganizationSwitcher({
       if (!result.ok) router.replace('/');
       router.refresh();
     } finally {
+      switchInFlight = false;
       setSwitching(false);
     }
   };
