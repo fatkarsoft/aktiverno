@@ -127,7 +127,7 @@ describe('booking lifecycle', () => {
 
   it('lets staff move and resize a booking in one step; a price per person follows the count', async () => {
     const op = await org('PROVIDER');
-    const a = await balloon(op.jar);
+    const a = await balloon(op.jar, { cap: 20 });
     const b = await staffBook(op.jar, {
       activityId: a.activityId,
       sessionId: a.nine,
@@ -169,6 +169,11 @@ describe('booking lifecycle', () => {
       await patch(op.jar, b.id, { sessionId: a.ten, lines: adults(3), unitPriceMinor: 120_000 }),
     );
     expect(repriced).toMatchObject({ seats: 3, unitPriceMinor: 120_000, totalMinor: 360_000 });
+    // Totals computed from a price per person must fit: 422 instead of a database error, nothing changes.
+    const huge = await patch(op.jar, b.id, { sessionId: a.ten, lines: adults(11), unitPriceMinor: 100_000_000 });
+    expect(huge.status).toBe(422);
+    expect(await reasonOf(huge)).toBe('TOTAL_TOO_LARGE');
+    expect(await ok(await call(getBooking, op.jar, { id: b.id }))).toMatchObject({ seats: 3, totalMinor: 360_000 });
     // A total typed next to a price per person stays as typed through later changes.
     const typed = await ok(await patch(op.jar, b.id, { unitPriceMinor: 120_000, totalMinor: 300_000 }));
     expect(typed).toMatchObject({ unitPriceMinor: null, totalMinor: 300_000 });

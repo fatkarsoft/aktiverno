@@ -872,7 +872,8 @@
         "priceRequired": "Fiyatı girin (birim fiyat veya toplam).",
         "PARTICIPANTS_REQUIRED": "Kişi sayısını girin.",
         "peopleRequired": "Kişi sayısını girin.",
-        "PRICE_ON_CONFIRM": "Acente talebinin fiyatı onaylanırken girilir."
+        "PRICE_ON_CONFIRM": "Acente talebinin fiyatı onaylanırken girilir.",
+        "TOTAL_TOO_LARGE": "Toplam tutar çok büyük (en fazla 10.000.000 TL)."
       },
       "agencyReference": "Acente referans no (isteğe bağlı)",
       "submitRequest": "Randevu talebi gönder",

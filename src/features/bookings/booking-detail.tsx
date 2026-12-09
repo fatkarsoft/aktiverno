@@ -78,6 +78,7 @@ export function BookingDetail({
         if (code && (KNOWN as readonly string[]).includes(code))
           setError(t(`detail.errors.${code}` as 'detail.errors.HOLD_EXPIRED'));
         else if (code === 'PRICE_REQUIRED') setError(t('form.errors.priceRequired'));
+        else if (code === 'TOTAL_TOO_LARGE') setError(t('form.errors.TOTAL_TOO_LARGE'));
         else if (result.problem.status === 422)
           setError(action === 'cancel' ? t('detail.reasonRequired') : t('detail.reasonRequiredReject'));
         else setError(t('form.errors.generic'));

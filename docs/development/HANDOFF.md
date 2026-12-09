@@ -39,7 +39,10 @@ Pricing change PRC-T001…T004 → IN_REVIEW (TASKS.md "Pricing change").
 - Seed without price lists.
 - PR #38 review P2s fixed in the same PR: a new price sent with new counts uses the planned counts; a typed total is
   stored without a price per unit (stays fixed through changes; edit form prefills it); open change requests with
-  legacy unit prices are cleaned by the migration and approval reads only today's line fields. Tests added.
+  legacy unit prices are cleaned by the migration and approval reads only today's line fields; totals computed from a
+  price per unit are capped (422 `TOTAL_TOO_LARGE`, max 10.000.000 TL) instead of failing in the database. Tests added.
+- The branch was based on a stale local `main` (missing #37): merged `origin/main` in (HANDOFF conflict resolved);
+  GitHub had marked the PR as conflicting, so CI had not started.
 - Commands: `pnpm check` ✓ (159 unit); `pnpm test:integration` ✓ (113, 18 files); `pnpm db:seed` ✓; Playwright:
   provider ATV booking 2 × 1.500 = 3.000 TL; agency request (3 ATV, 5 kişi) without price; provider confirms at
   1.200/ATV → agency sees 3.600 TL (1440/390 px), no console errors.
@@ -104,6 +107,12 @@ time-slot capacity and resources; breakdowns by day/month, activity, party and s
 `pnpm dev` / `pnpm start` listen on **3030** (another app uses 3000 on the owner's machine); `.env.example`
 `BETTER_AUTH_URL=http://localhost:3030`. The owner's local `.env` was updated to match. Docker/production still use 3000
 inside the container.
+
+#### Dev tunnel (2026-12-09, owner request, PR #37)
+`next.config.ts` allows the host of `BETTER_AUTH_URL` (`allowedDevOrigins`, Server Actions `allowedOrigins`, development
+only) when it is not localhost, so the dev server works through ngrok/Cloudflare tunnels (README). Owner uses a
+Cloudflare quick tunnel to 3030 (ngrok stays on 3000 for Inkspect); the owner's local `.env` `BETTER_AUTH_URL` points at
+the tunnel (changes on every `cloudflared` restart).
 
 #### Next Action
 1. Follow-up PR: CI green and no P1/security finding → merge; sync the owner's clone. New migration → owner runs

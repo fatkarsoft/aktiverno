@@ -68,9 +68,11 @@ export const quoteSchema = z.object(slotFields).strict();
  * The price the provider enters (ADR-0014): per resource / per person and/or a total, in kuruş. Agencies never send
  * one; the provider sets it on its own bookings and when confirming an agency request.
  */
+/** Largest total a booking can carry (10 million TL; `total_minor` is a PostgreSQL INTEGER). */
+export const MAX_TOTAL_MINOR = 1_000_000_000;
 export const priceFields = {
   unitPriceMinor: z.number().int().min(0).max(100_000_000).nullish(),
-  totalMinor: z.number().int().min(0).max(1_000_000_000).nullish(),
+  totalMinor: z.number().int().min(0).max(MAX_TOTAL_MINOR).nullish(),
 };
 export const priceSchema = z.object(priceFields).strict();
 
@@ -452,6 +454,14 @@ export async function createAgencyBooking(
 
 export const priceRequired = () => invalid('/unitPriceMinor', 'PRICE_REQUIRED', 'Enter the price.');
 
+/** A total computed from a price per unit must still fit (422 TOTAL_TOO_LARGE instead of a database error). */
+export function checkedTotal<T extends { totalMinor: number | null }>(price: T): T {
+  if (price.totalMinor !== null && price.totalMinor > MAX_TOTAL_MINOR) {
+    throw invalid('/unitPriceMinor', 'TOTAL_TOO_LARGE', 'The total is too large.');
+  }
+  return price;
+}
+
 /** Count a price per unit multiplies: resources for bookings by resource count, people otherwise. */
 export const priceBasis = (b: { units: number; participants: number }) => (b.units > 0 ? b.units : b.participants);
 
@@ -495,7 +505,8 @@ async function createAs(
     const participants = p.participants || input.participants!;
     const bookingId = uuidv7();
     // Agencies send no price (schema); the provider's own bookings always carry one (checked above).
-    const price = agencyId ? null : enteredPrice(input, priceBasis({ units: p.units, participants }));
+    const entered = agencyId ? null : enteredPrice(input, priceBasis({ units: p.units, participants }));
+    const price = entered && checkedTotal(entered);
     const holdExpiresAt = agencyId
       ? new Date(holdExpiry(Date.now(), p.startsAt.getTime(), p.activity.effectiveBookingCutoffMinutes))
       : null;
@@ -678,8 +689,9 @@ export async function confirmBooking(
     if (!booking.holdExpiresAt || booking.holdExpiresAt <= new Date()) {
       throw bookingError('INVALID_STATE_TRANSITION', 'The hold has expired.', 'HOLD_EXPIRED');
     }
-    const price = enteredPrice(input, priceBasis(booking));
-    if (!price) throw priceRequired();
+    const entered = enteredPrice(input, priceBasis(booking));
+    if (!entered) throw priceRequired();
+    const price = checkedTotal(entered);
     await tx.booking.update({
       where: { id: bookingId },
       data: { status: 'CONFIRMED', holdExpiresAt: null, ...price, version: { increment: 1 } },

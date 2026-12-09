@@ -22,6 +22,7 @@ import {
   lockSessions,
   notInState,
   plan,
+  checkedTotal,
   priceBasis,
   priceRequired,
   type priceSchema,
@@ -114,7 +115,7 @@ async function applySlot(
       capacityWeight: l.capacityWeight,
     }));
   const participants = p.participants || (opts.participants ?? booking.participants);
-  const price = opts.price ?? priceAfter(booking, { units: p.units, participants });
+  const price = checkedTotal(opts.price ?? priceAfter(booking, { units: p.units, participants }));
   await tx.bookingLine.deleteMany({ where: { bookingId: booking.id } });
   await tx.bookingLine.createMany({ data: lines.map((l) => ({ id: uuidv7(), bookingId: booking.id, ...l })) });
   if (p.allocations.length > 0) {
@@ -288,7 +289,7 @@ export async function modifyBooking(
       if (!priceTouched(input)) return null;
       const entered = enteredPrice(input, priceBasis(counts));
       if (!entered) throw priceRequired();
-      return entered;
+      return checkedTotal(entered);
     };
     if (!changesSlot(input)) {
       const price = priceFor({ units: booking.units, participants: input.participants ?? booking.participants });
