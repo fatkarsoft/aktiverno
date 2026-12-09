@@ -418,9 +418,10 @@ describe('bookings', () => {
       }),
       201,
     );
-    expect(manual).toMatchObject({ unitPriceMinor: 250_000, totalMinor: 400_000 });
+    // the typed total wins and stays fixed (no price per person kept to recompute it)
+    expect(manual).toMatchObject({ unitPriceMinor: null, totalMinor: 400_000 });
     const audit = await db().auditLog.findFirstOrThrow({ where: { targetId: manual.id, action: 'booking.created' } });
-    expect(audit.changes).toMatchObject({ unitPriceMinor: 250_000, totalMinor: 400_000 });
+    expect(audit.changes).toMatchObject({ unitPriceMinor: null, totalMinor: 400_000 });
 
     const agency = await provider('AGENCY');
     const denied = await book(agency.jar, { activityId: a.activityId, sessionId: a.sessionId, lines: adults(1) });

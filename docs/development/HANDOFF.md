@@ -37,6 +37,9 @@ Pricing change PRC-T001…T004 → IN_REVIEW (TASKS.md "Pricing change").
   organizasyon onaylarken belirler"); booking detail price section + `PricePanel` on confirm/approve; edit form prefill;
   provider catalogue without prices; list shows "Onayda belirlenecek".
 - Seed without price lists.
+- PR #38 review P2s fixed in the same PR: a new price sent with new counts uses the planned counts; a typed total is
+  stored without a price per unit (stays fixed through changes; edit form prefills it); open change requests with
+  legacy unit prices are cleaned by the migration and approval reads only today's line fields. Tests added.
 - Commands: `pnpm check` ✓ (159 unit); `pnpm test:integration` ✓ (113, 18 files); `pnpm db:seed` ✓; Playwright:
   provider ATV booking 2 × 1.500 = 3.000 TL; agency request (3 ATV, 5 kişi) without price; provider confirms at
   1.200/ATV → agency sees 3.600 TL (1440/390 px), no console errors.

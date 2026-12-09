@@ -61,8 +61,9 @@ describe('agency holds and cancellation (S7)', () => {
 describe('enteredPrice (ADR-0014)', () => {
   it('multiplies a unit price by the count, or keeps an entered total', () => {
     expect(enteredPrice({ unitPriceMinor: 150_000 }, 3)).toEqual({ unitPriceMinor: 150_000, totalMinor: 450_000 });
+    // a typed total wins and stays fixed: no price per unit is kept to recompute it later
     expect(enteredPrice({ unitPriceMinor: 150_000, totalMinor: 400_000 }, 3)).toEqual({
-      unitPriceMinor: 150_000,
+      unitPriceMinor: null,
       totalMinor: 400_000,
     });
     expect(enteredPrice({ totalMinor: 0 }, 3)).toEqual({ unitPriceMinor: null, totalMinor: 0 });

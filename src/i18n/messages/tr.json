@@ -1012,15 +1012,7 @@
     "range": "{from} – {to}",
     "empty": "Randevu yok",
     "more": "Bu hafta {count} randevudan ilk {shown} tanesi gösteriliyor. Filtreleri daraltın.",
-    "weekdays": [
-      "Pzt",
-      "Sal",
-      "Çar",
-      "Per",
-      "Cum",
-      "Cmt",
-      "Paz"
-    ]
+    "weekdays": ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
   },
   "filters": {
     "activity": "Aktivite",

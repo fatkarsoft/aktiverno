@@ -164,6 +164,18 @@ describe('booking lifecycle', () => {
     });
     const resized = await ok(await patch(op.jar, b.id, { sessionId: a.ten, lines: adults(2) }));
     expect(resized).toMatchObject({ seats: 2, totalMinor: 250_000 });
+    // A new price per person sent with new lines is multiplied by the new count, not the old one.
+    const repriced = await ok(
+      await patch(op.jar, b.id, { sessionId: a.ten, lines: adults(3), unitPriceMinor: 120_000 }),
+    );
+    expect(repriced).toMatchObject({ seats: 3, unitPriceMinor: 120_000, totalMinor: 360_000 });
+    // A total typed next to a price per person stays as typed through later changes.
+    const typed = await ok(await patch(op.jar, b.id, { unitPriceMinor: 120_000, totalMinor: 300_000 }));
+    expect(typed).toMatchObject({ unitPriceMinor: null, totalMinor: 300_000 });
+    expect(await ok(await patch(op.jar, b.id, { sessionId: a.nine, lines: adults(2) }))).toMatchObject({
+      seats: 2,
+      totalMinor: 300_000,
+    });
     const priceAudit = await db().auditLog.findFirstOrThrow({
       where: { targetId: b.id, action: 'booking.price_changed', organizationId: op.organizationId },
     });
@@ -252,12 +264,27 @@ describe('booking lifecycle', () => {
     expect([await seats(a.nine), await seats(a.ten)]).toEqual([3, 0]);
     expect(await heldUnits(a.poolId)).toBe(3);
 
+    // A change request filed before ADR-0014 (lines with a unit price) can still be approved.
+    await ok(await patch(agency.jar, b.id, { sessionId: a.nine, lines: adults(2) }));
+    const legacy = await db().bookingChange.findFirstOrThrow({ where: { bookingId: b.id, status: 'PENDING' } });
+    await db().bookingChange.update({
+      where: { id: legacy.id },
+      data: {
+        lines: [{ categoryCode: 'ADULT', categoryName: 'Yetişkin', quantity: 2, capacityWeight: 1, unitPriceMinor: 1 }],
+      },
+    });
+    expect(await ok(await call(postApproveChange, op.jar, { id: b.id, body: {} }))).toMatchObject({
+      seats: 2,
+      totalMinor: 200_000,
+      pendingChange: null,
+    });
+
     // A booking priced by total needs a new price to approve a change; the entered price applies.
     await ok(await patch(op.jar, b.id, { totalMinor: 270_000 }));
-    await ok(await patch(agency.jar, b.id, { sessionId: a.nine, lines: adults(2) }));
+    await ok(await patch(agency.jar, b.id, { sessionId: a.nine, lines: adults(3) }));
     expect(await reasonOf(await call(postApproveChange, op.jar, { id: b.id, body: {} }))).toBe('PRICE_REQUIRED');
     const priced = await ok(await call(postApproveChange, op.jar, { id: b.id, body: { totalMinor: 190_000 } }));
-    expect(priced).toMatchObject({ seats: 2, unitPriceMinor: null, totalMinor: 190_000, pendingChange: null });
+    expect(priced).toMatchObject({ seats: 3, unitPriceMinor: null, totalMinor: 190_000, pendingChange: null });
   });
 
   it('releases change holds on withdraw, expiry and cancellation', async () => {

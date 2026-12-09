@@ -67,8 +67,9 @@ export function agencyMayCancel(
 
 /**
  * The price a provider enters for a booking (ADR-0014, owner decision 2026-12-09): a price per resource (bookings by
- * resource count, e.g. per ATV) or per person, and/or a total. Without a total, total = unit price × count. Returns
- * null when neither was entered.
+ * resource count, e.g. per ATV) or per person, or a total. A typed total wins and is kept as it is (no price per unit
+ * is stored then, so later count changes never recompute it); otherwise total = unit price × count. Null when neither
+ * was entered.
  */
 export function enteredPrice(
   input: { unitPriceMinor?: number | null; totalMinor?: number | null },
@@ -76,7 +77,7 @@ export function enteredPrice(
 ): { unitPriceMinor: number | null; totalMinor: number } | null {
   const unit = input.unitPriceMinor ?? null;
   const total = input.totalMinor ?? null;
-  if (total !== null) return { unitPriceMinor: unit, totalMinor: total };
+  if (total !== null) return { unitPriceMinor: null, totalMinor: total };
   if (unit !== null) return { unitPriceMinor: unit, totalMinor: unit * count };
   return null;
 }

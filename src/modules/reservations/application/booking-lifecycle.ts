@@ -279,20 +279,19 @@ export async function modifyBooking(
     }
     const guest = guestData(input, byAgency, booking);
     const fields = Object.keys(guest);
-    // A new price (staff only): an agency request is priced when it is confirmed, not before.
-    let price: Price | null = null;
-    if (priceTouched(input)) {
-      if (booking.status === 'PENDING') {
-        throw bookingError('INVALID_STATE_TRANSITION', 'The price is set when confirming.', 'PRICE_ON_CONFIRM');
-      }
-      const counts = {
-        units: input.units ?? booking.units,
-        participants: input.participants ?? booking.participants,
-      };
-      price = enteredPrice(input, priceBasis(counts));
-      if (!price) throw priceRequired();
+    // A new price (staff only): an agency request is priced when it is confirmed, not before. It is multiplied by the
+    // counts the booking ends up with: the current ones here, the planned ones for a new slot (below).
+    if (priceTouched(input) && booking.status === 'PENDING') {
+      throw bookingError('INVALID_STATE_TRANSITION', 'The price is set when confirming.', 'PRICE_ON_CONFIRM');
     }
+    const priceFor = (counts: { units: number; participants: number }): Price | null => {
+      if (!priceTouched(input)) return null;
+      const entered = enteredPrice(input, priceBasis(counts));
+      if (!entered) throw priceRequired();
+      return entered;
+    };
     if (!changesSlot(input)) {
+      const price = priceFor({ units: booking.units, participants: input.participants ?? booking.participants });
       if (fields.length === 0 && !price) return;
       await tx.booking.update({
         where: { id: bookingId },
@@ -306,6 +305,10 @@ export async function modifyBooking(
       return;
     }
     const { path, activity, p } = await planChange(tx, orgCtx, booking, input, now);
+    const price = priceFor({
+      units: p.units,
+      participants: p.participants || (input.participants ?? booking.participants),
+    });
     if (path === 'APPLY') {
       const holdExpiresAt =
         booking.status === 'PENDING'
@@ -441,7 +444,13 @@ export async function approveBookingChange(
     await lockSessions(tx, [booking.sessionId, change.sessionId]);
     await release(tx, booking, now);
     await releaseChange(tx, change, now);
-    const lines = changeLines(change);
+    // Only the line fields of today's model (requests filed before ADR-0014 also carried a unit price).
+    const lines = changeLines(change).map(({ categoryCode, categoryName, quantity, capacityWeight }) => ({
+      categoryCode,
+      categoryName,
+      quantity,
+      capacityWeight,
+    }));
     const slot: SlotInput = {
       activityId: booking.activityId,
       ...(activity.bookingMode === 'SESSION'

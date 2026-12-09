@@ -15,3 +15,8 @@ UPDATE "booking" SET "total_minor" = NULL WHERE "status" = 'PENDING' AND "agency
 -- Lines and change requests carry no prices any more.
 ALTER TABLE "booking_line" DROP COLUMN "unit_price_minor";
 ALTER TABLE "booking_change" DROP COLUMN "list_total_minor";
+
+-- Open change requests filed before this change carry a unit price inside their lines: drop it.
+UPDATE "booking_change"
+SET "lines" = (SELECT coalesce(jsonb_agg(elem - 'unitPriceMinor'), '[]'::jsonb) FROM jsonb_array_elements("lines") AS elem)
+WHERE jsonb_typeof("lines") = 'array';
