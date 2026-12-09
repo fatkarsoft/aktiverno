@@ -43,6 +43,13 @@ SPR-009 → IN_REVIEW: booking emails and realtime refresh.
   `pnpm build` ✓; browser smoke as agency: pages load without console errors; the sandbox cannot reach `ws.pubb.io`, so the live
   path was not exercised here (fallback polling active).
 
+## Note (2026-12-09): migration drift fixed
+`booking_change_session_id_idx` was created only in SQL (`…_booking_changes`), so `prisma migrate dev` on the owner's machine
+generated an unnamed migration `20261209061432` dropping it. The index is now declared in the schema
+(`@@index([sessionId], map: …)`); verified: `prisma migrate diff --from-config-datasource --to-schema` on a database built from
+all migrations is empty (before the fix it produced the DROP INDEX). Rule: every index created in migration SQL that Prisma can
+express must also be declared in the schema (partial indexes are fine — Prisma ignores them).
+
 ## Next Action
 1. This PR: CI green and no P1/security finding → merge; sync the owner's clone.
 2. Owner check: with `PUBB_APP_SECRET` in the local `.env`, two browsers (agency + provider) should update without reload; emails

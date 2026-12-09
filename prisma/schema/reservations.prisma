@@ -303,5 +303,7 @@ model BookingChange {
 
   @@index([bookingId])
   @@index([organizationId, status])
+  /// Created in the migration's SQL; declared here so `prisma migrate dev` does not see drift.
+  @@index([sessionId], map: "booking_change_session_id_idx")
   @@map("booking_change")
 }
