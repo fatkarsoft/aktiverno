@@ -94,6 +94,13 @@ export const bookingListSchema = z.object({
   /** `true`: only bookings waiting for the provider — pending requests and confirmed bookings with a change request. */
   needsDecision: z.enum(['true', 'false']).optional(),
   activityId: z.uuid().optional(),
+  /** Providers: bookings of one agency (`direct` = their own bookings). Agencies: bookings at one provider (S10). */
+  partyId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,64}$/)
+    .optional(),
+  /** Reference or lead guest name (case-insensitive, contains; S10). */
+  q: z.string().trim().min(2).max(60).optional(),
   /** Opaque `nextCursor` of the previous page. */
   cursor: z.string().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -767,18 +774,18 @@ export async function expireHeldBookings(limit = 100): Promise<{ expired: number
 
 /* ---------- reads ---------- */
 
-const bookingInclude = {
+export const bookingInclude = {
   lines: { orderBy: { id: 'asc' } },
   changes: { where: { status: 'PENDING' } },
 } as const;
 type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
 
-const scopeOf = (orgCtx: OrganizationContext) =>
+export const scopeOf = (orgCtx: OrganizationContext) =>
   orgCtx.organization.kind === 'AGENCY'
     ? { agencyOrganizationId: orgCtx.organization.organizationId }
     : { organizationId: orgCtx.organization.organizationId };
 
-async function toViews(rows: BookingRow[]): Promise<BookingView[]> {
+export async function toViews(rows: BookingRow[]): Promise<BookingView[]> {
   const [activities, organizations] = await Promise.all([
     activityNames(rows.map((r) => r.activityId)),
     organizationNames(
@@ -869,13 +876,26 @@ export async function listBookings(
       ...scopeOf(orgCtx),
       startsAt: { gte: from, lt: to },
       ...(q.status ? { status: q.status } : {}),
-      ...(q.needsDecision === 'true'
-        ? { OR: [{ status: 'PENDING' as const }, { changes: { some: { status: 'PENDING' as const } } }] }
-        : {}),
       ...(q.activityId ? { activityId: q.activityId } : {}),
-      AND: after
-        ? [{ OR: [{ startsAt: { gt: after.startsAt } }, { startsAt: after.startsAt, id: { gt: after.id } }] }]
-        : [],
+      ...(q.partyId ? partyFilter(orgCtx, q.partyId) : {}),
+      AND: [
+        ...(q.needsDecision === 'true'
+          ? [{ OR: [{ status: 'PENDING' as const }, { changes: { some: { status: 'PENDING' as const } } }] }]
+          : []),
+        ...(q.q
+          ? [
+              {
+                OR: [
+                  { reference: { contains: q.q.toUpperCase() } },
+                  { leadGuestName: { contains: q.q, mode: 'insensitive' as const } },
+                ],
+              },
+            ]
+          : []),
+        ...(after
+          ? [{ OR: [{ startsAt: { gt: after.startsAt } }, { startsAt: after.startsAt, id: { gt: after.id } }] }]
+          : []),
+      ],
     },
     include: bookingInclude,
     orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
@@ -887,6 +907,12 @@ export async function listBookings(
     nextCursor: rows.length > q.limit ? encodeCursor(page[page.length - 1]!) : null,
   };
 }
+
+/** `partyId` filter: providers narrow to one agency (or `direct`), agencies to one provider. */
+const partyFilter = (orgCtx: OrganizationContext, partyId: string) =>
+  orgCtx.organization.kind === 'AGENCY'
+    ? { organizationId: partyId }
+    : { agencyOrganizationId: partyId === 'direct' ? null : partyId };
 
 /** Pending agency requests waiting for this provider, oldest deadline first (for the provider's start page). */
 export async function countPendingBookings(ctx: AuthenticatedContext): Promise<number> {

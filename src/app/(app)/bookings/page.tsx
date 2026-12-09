@@ -2,10 +2,13 @@ import { CalendarCheck01, Plus } from '@untitledui/icons';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
+import { BookingFilters } from '@/features/bookings/booking-filters';
 import { BookingStatusBadge } from '@/features/bookings/status-badge';
 import { requireWorkspace } from '@/features/organizations/workspace';
 import { formatLira } from '@/features/shared/money';
-import { addDays, isDate, listBookings } from '@/modules/reservations';
+import { listActivities } from '@/modules/catalog';
+import { addDays, isDate, listBookingParties, listBookings } from '@/modules/reservations';
+import { isUuid } from '@/shared/ids';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime } from '@/shared/zoned-time';
 import { Badge } from '@/ui/components/base/badges/badges';
@@ -24,7 +27,15 @@ const PAGE = 50;
 const FILTERS = ['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] as const;
 type Filter = (typeof FILTERS)[number];
 
-type Search = { from?: string | string[]; status?: string | string[]; cursor?: string | string[] };
+type Search = {
+  from?: string | string[];
+  status?: string | string[];
+  cursor?: string | string[];
+  activityId?: string | string[];
+  partyId?: string | string[];
+  q?: string | string[];
+};
+const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);
 
 /**
  * Bookings (UI: randevular) starting in a week window, 50 per page (SPR-006/007). Providers see all their bookings and
@@ -43,7 +54,21 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   const from = !pendingView && typeof query.from === 'string' && isDate(query.from) ? query.from : today;
   const cursor = typeof query.cursor === 'string' && query.cursor.length <= 200 ? query.cursor : undefined;
   const to = addDays(from, (pendingView ? PENDING_DAYS : DAYS) - 1);
-  const filter = pendingView ? { needsDecision: 'true' as const } : status ? { status } : {};
+  const activityId = one(query.activityId);
+  const partyId = one(query.partyId);
+  const q = one(query.q)?.trim();
+  const narrow = {
+    ...(activityId && isUuid(activityId) ? { activityId } : {}),
+    ...(partyId && /^[A-Za-z0-9_-]{1,64}$/.test(partyId) ? { partyId } : {}),
+    ...(q && q.length >= 2 && q.length <= 60 ? { q } : {}),
+  };
+  const filter = { ...narrow, ...(pendingView ? { needsDecision: 'true' as const } : status ? { status } : {}) };
+  const [parties, activities] = await Promise.all([
+    listBookingParties(active),
+    !isAgency && active.permissions.includes('activity:read')
+      ? listActivities(active).then((list) => list.map((a) => ({ id: a.id, name: a.name })))
+      : Promise.resolve(null),
+  ]);
   const page = await listBookings(active, { from, to, limit: PAGE, ...filter, ...(cursor ? { cursor } : {}) }).catch(
     // A stale or edited cursor: show the first page instead of an error page.
     () => listBookings(active, { from, to, limit: PAGE, ...filter }),
@@ -51,7 +76,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   const bookings = page.data;
   const canCreate = active.permissions.includes('booking:create');
   const href = (params: { from?: string; status?: Filter; cursor?: string }) => {
-    const search = new URLSearchParams();
+    const search = new URLSearchParams(narrow as Record<string, string>);
     if (params.from && params.from !== today) search.set('from', params.from);
     if (params.status) search.set('status', params.status);
     if (params.cursor) search.set('cursor', params.cursor);
@@ -71,6 +96,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
           </Button>
         )}
       </div>
+      <BookingFilters activities={activities} parties={parties} isAgency={isAgency} showSearch />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1 rounded-lg border border-secondary bg-primary p-1">
           {[undefined, ...FILTERS].map((f) => (

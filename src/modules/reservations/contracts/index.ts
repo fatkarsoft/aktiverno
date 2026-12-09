@@ -42,7 +42,7 @@ export {
   updateSessionSchema,
 } from '../application/sessions';
 export type { ScheduleView, SessionView } from '../application/sessions';
-export { addDays, isDate, SESSION_HORIZON_DAYS } from '../domain/schedule';
+export { addDays, isDate, isoWeekday, SESSION_HORIZON_DAYS } from '../domain/schedule';
 export {
   agencyRentalAvailability,
   agencySessionAvailability,
@@ -86,3 +86,12 @@ export type { BookingHistoryEntry } from '../application/booking-lifecycle';
 export { getProviderOffer, listProviderOffers } from '../application/agency-catalog';
 export type { OfferView } from '../application/agency-catalog';
 export { bookingOutboxHandlers } from '../application/booking-notifications';
+export { getDashboard, listBookingParties } from '../application/dashboard';
+export type {
+  AgencyDashboard,
+  BookingParty,
+  Dashboard,
+  DayCount,
+  ProviderDashboard,
+  SessionToday,
+} from '../application/dashboard';

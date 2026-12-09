@@ -6,3 +6,11 @@ export type { RentalAvailability, SessionAvailability } from '../application/ava
 export type { BookingPage, BookingView, PendingChangeView, Quote, QuoteLine } from '../application/bookings';
 export type { BookingHistoryEntry } from '../application/booking-lifecycle';
 export type { OfferView } from '../application/agency-catalog';
+export type {
+  AgencyDashboard,
+  BookingParty,
+  Dashboard,
+  DayCount,
+  ProviderDashboard,
+  SessionToday,
+} from '../application/dashboard';

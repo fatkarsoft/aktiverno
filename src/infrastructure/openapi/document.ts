@@ -570,6 +570,8 @@ export function buildOpenApiDocument(serverUrl = '/') {
               schema: { type: 'string', enum: ['true', 'false'] },
             },
             { name: 'activityId', in: 'query', required: false, schema: { type: 'string', format: 'uuid' } },
+            { name: 'partyId', in: 'query', required: false, schema: { type: 'string' } },
+            { name: 'q', in: 'query', required: false, schema: { type: 'string', minLength: 2, maxLength: 60 } },
             { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 200 } },
             { name: 'cursor', in: 'query', required: false, schema: { type: 'string' } },
           ],
@@ -603,6 +605,24 @@ export function buildOpenApiDocument(serverUrl = '/') {
           summary: 'Price and feasibility of a booking now, without booking',
           requestBody: jsonBody(quoteSchema),
           responses: { '200': { description: 'Quote.' }, '409': problemResponse('Not bookable (see createBooking).') },
+        },
+      },
+      '/api/v1/bookings/parties': {
+        get: {
+          operationId: 'listBookingParties',
+          tags: ['bookings'],
+          summary:
+            'Filter options: agencies a provider has bookings from / providers an agency booked with (booking:read)',
+          responses: { '200': { description: '`{ data: { id, name }[] }`.' } },
+        },
+      },
+      '/api/v1/dashboard': {
+        get: {
+          operationId: 'getDashboard',
+          tags: ['bookings'],
+          summary:
+            'Start page summary of the active organization (booking:read); shape depends on the organization kind',
+          responses: { '200': { description: 'ProviderDashboard | AgencyDashboard.' } },
         },
       },
       '/api/v1/bookings/{id}': {

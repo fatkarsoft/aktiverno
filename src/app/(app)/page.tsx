@@ -1,19 +1,20 @@
-import { Building07, CalendarCheck01 } from '@untitledui/icons';
 import { getTranslations } from 'next-intl/server';
+import { BookingRows, Kpi, Panel, SessionsToday, WeekStrip } from '@/features/dashboard/dashboard-parts';
 import { requireWorkspace } from '@/features/organizations/workspace';
-import { countPendingBookings } from '@/modules/reservations';
+import { formatLira } from '@/features/shared/money';
+import { getDashboard } from '@/modules/reservations';
 import { Badge } from '@/ui/components/base/badges/badges';
 import { Button } from '@/ui/components/base/buttons/button';
-import { FeaturedIcon } from '@/ui/components/foundations/featured-icon/featured-icon';
 
+/** Start page (S10, PRD §12): today's operation for providers, the coming week for agencies. */
 export default async function HomePage() {
   const t = await getTranslations();
+  const th = await getTranslations('app.home');
   const tOrg = await getTranslations('org');
   const { user, active } = await requireWorkspace();
-  const isProvider = active.organization.kind === 'PROVIDER';
-  const pending = isProvider && active.permissions.includes('booking:read') ? await countPendingBookings(active) : null;
+  const board = active.permissions.includes('booking:read') ? await getDashboard(active) : null;
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <h1 className="text-display-xs font-semibold text-primary">{t('app.home.title', { name: user.name })}</h1>
         <div className="flex flex-wrap items-center gap-2">
@@ -23,29 +24,109 @@ export default async function HomePage() {
           </Badge>
         </div>
       </div>
-      {pending !== null ? (
-        <section className="flex flex-col items-center gap-4 rounded-xl border border-secondary bg-primary px-6 py-12 text-center shadow-xs">
-          <FeaturedIcon icon={CalendarCheck01} color={pending > 0 ? 'warning' : 'gray'} theme="modern" size="lg" />
-          <div className="flex max-w-md flex-col gap-1">
-            <h2 className="text-md font-semibold text-primary">{t('app.home.pendingTitle', { count: pending })}</h2>
-            <p className="text-sm text-tertiary">{t('app.home.pendingBody')}</p>
+      {board?.kind === 'PROVIDER' && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Kpi label={th('todayBookings')} value={board.todayBookings} />
+            <Kpi
+              label={th('todayPeople')}
+              value={board.todayPeople}
+              hint={
+                board.todayUnits > 0
+                  ? th('peopleUnits', { people: board.todayPeople, units: board.todayUnits })
+                  : undefined
+              }
+            />
+            <Kpi label={th('todayRevenue')} value={`${formatLira(board.todayRevenueMinor)} TL`} />
+            <Kpi
+              label={th('pending')}
+              value={board.pendingDecisions}
+              action={
+                <Button
+                  size="sm"
+                  color={board.pendingDecisions > 0 ? 'primary' : 'secondary'}
+                  href="/bookings?status=PENDING"
+                  className="self-start"
+                >
+                  {th('seePending')}
+                </Button>
+              }
+            />
           </div>
-          <Button size="md" color={pending > 0 ? 'primary' : 'secondary'} href="/bookings?status=PENDING">
-            {t('app.home.pendingLink')}
-          </Button>
-        </section>
-      ) : !isProvider ? (
-        <section className="flex flex-col items-center gap-4 rounded-xl border border-secondary bg-primary px-6 py-12 text-center shadow-xs">
-          <FeaturedIcon icon={Building07} color="gray" theme="modern" size="lg" />
-          <div className="flex max-w-md flex-col gap-1">
-            <h2 className="text-md font-semibold text-primary">{t('app.home.agencyTitle')}</h2>
-            <p className="text-sm text-tertiary">{t('app.home.agencyBody')}</p>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Panel title={th('sessionsTitle')}>
+              <SessionsToday sessions={board.sessions} />
+            </Panel>
+            <Panel
+              title={th('nextTitle')}
+              action={
+                <Button size="sm" color="link-color" href="/bookings">
+                  {th('allBookings')}
+                </Button>
+              }
+            >
+              <BookingRows bookings={board.next} isAgency={false} empty={th('nextEmpty')} />
+            </Panel>
           </div>
-          <Button size="md" href="/providers">
-            {t('app.home.agencyLink')}
-          </Button>
-        </section>
-      ) : null}
+          <Panel
+            title={th('weekTitle')}
+            action={
+              <Button size="sm" color="link-color" href="/calendar">
+                {th('openCalendar')}
+              </Button>
+            }
+          >
+            <WeekStrip week={board.week} today={board.today} />
+          </Panel>
+        </>
+      )}
+      {board?.kind === 'AGENCY' && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <Kpi label={th('upcoming')} value={board.upcomingBookings} />
+            <Kpi
+              label={th('waiting')}
+              value={board.waiting}
+              action={
+                <Button size="sm" color="secondary" href="/bookings?status=PENDING" className="self-start">
+                  {th('seePending')}
+                </Button>
+              }
+            />
+            <Kpi
+              label={th('agencyTitle')}
+              value={<span className="text-md font-normal text-tertiary">{th('agencyBody')}</span>}
+              action={
+                <Button size="sm" href="/providers" className="self-start">
+                  {th('agencyLink')}
+                </Button>
+              }
+            />
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Panel
+              title={th('agencyNextTitle')}
+              action={
+                <Button size="sm" color="link-color" href="/bookings">
+                  {th('allBookings')}
+                </Button>
+              }
+            >
+              <BookingRows bookings={board.next} isAgency empty={th('agencyNextEmpty')} />
+            </Panel>
+            <Panel
+              title={th('weekTitle')}
+              action={
+                <Button size="sm" color="link-color" href="/calendar">
+                  {th('openCalendar')}
+                </Button>
+              }
+            >
+              <WeekStrip week={board.week} today={board.today} />
+            </Panel>
+          </div>
+        </>
+      )}
     </div>
   );
 }
