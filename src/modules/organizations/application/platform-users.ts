@@ -207,14 +207,29 @@ export async function adminSetUserBlocked(
   requirePlatformAdmin(ctx);
   await inTransaction(async (tx) => {
     const { wasDisabled, sessionsRevoked } = await setUserDisabled(tx, userId, blocked);
-    if (wasDisabled === blocked) return;
+    if (wasDisabled === blocked) {
+      // A repeated block still ends sessions that slipped in; every revocation is audited.
+      if (sessionsRevoked > 0) {
+        await audit(
+          tx,
+          ctx,
+          await organizationOf(tx, userId),
+          'user.sessions_revoked',
+          { type: 'user', id: userId },
+          {
+            sessionsRevoked,
+          },
+        );
+      }
+      return;
+    }
     await audit(
       tx,
       ctx,
       await organizationOf(tx, userId),
       blocked ? 'user.blocked' : 'user.unblocked',
       { type: 'user', id: userId },
-      blocked ? { sessionsRevoked } : undefined,
+      { sessionsRevoked },
     );
   });
   return adminGetUser(ctx, userId);

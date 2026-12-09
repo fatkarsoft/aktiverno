@@ -131,7 +131,8 @@ export async function setUserDisabled(
   }
   // Also on unblock: a sign-in racing the block (hook read before the block committed) may have inserted a session
   // afterwards. It is refused while blocked (`getCurrentSession`) and must not come back to life when unblocked.
-  const sessionsRevoked = (await tx.session.deleteMany({ where: { userId } })).count;
+  // An unblock of an account that was never blocked leaves its sessions alone.
+  const sessionsRevoked = disabled || wasDisabled ? (await tx.session.deleteMany({ where: { userId } })).count : 0;
   return { wasDisabled, sessionsRevoked };
 }
 

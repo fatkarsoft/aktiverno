@@ -95,6 +95,9 @@ describe('platform administration', () => {
     expect(await db().session.findUnique({ where: { id: raced.id } })).toBeNull();
     const jar = new CookieJar();
     expect((await signInStatus(op.email, jar)).status).toBe(200);
+    // unblocking an active account changes nothing: its session stays
+    await ok(await call(patchUser, admin.jar, { id: op.id, method: 'PATCH', body: { blocked: false } }));
+    expect((await call(getMe, jar)).status).toBe(200);
     expect(await ok(await call(revokeSessions, admin.jar, { id: op.id, method: 'DELETE' }))).toEqual({
       sessionsRevoked: 1,
     });
