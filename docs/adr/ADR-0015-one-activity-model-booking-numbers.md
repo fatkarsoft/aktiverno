@@ -25,7 +25,9 @@ Owner decisions (2026-12-10):
 - **Availability**: `GET /activities/{id}/availability/slots?date=` (agencies: `…/providers/{providerId}/activities/{id}/
   availability/slots`) lists the day's start times with the resources free for the whole booking. Bookings of every
   activity using the same pool and maintenance windows count: with 5 ATVs and 3 booked at 13:00, 13:00 shows 2.
-  Times past the booking cut-off are not offered; the booking itself re-checks everything under locks.
+  Times past the booking cut-off are not offered; the booking itself re-checks everything under locks. When editing a
+  booking, `bookingId` (one the caller can see, else 404) counts that booking's own vehicles as free. Invalid calendar
+  dates are refused (422).
 - **Booking** = date, start time from that list, vehicle count and people count (both required), guest data. Price per
   vehicle, entered by the provider (ADR-0014).
 - **Booking number**: `booking.number`, an integer from the platform-wide sequence `booking_number_seq` (starting at
@@ -38,7 +40,8 @@ Owner decisions (2026-12-10):
 - **Migration** (`20261210090000_simple_activities`): numbers existing bookings in creation order; converts every activity
   (duration kept or taken from the old minimum rental, default 60; missing opening hours → daily 09:00–18:00; hidden
   fields cleared); keeps one pool per activity (the sold pool, else the first per-person/group pool) as `PER_UNIT` × 1;
-  active activities left without a pool become drafts; deletes participant categories, schedules and sessions no booking
+  active activities left without a pool become drafts; closes open change requests made under the per-person model as
+  expired (releasing what they hold — they could not be approved under the new model); deletes participant categories, schedules and sessions no booking
   points at. Existing bookings keep their own data (old per-person bookings still show their per-person price).
 
 ## Consequences

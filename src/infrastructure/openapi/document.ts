@@ -713,9 +713,20 @@ export function buildOpenApiDocument(serverUrl = '/') {
           tags: ['availability'],
           summary:
             "A day's start times (every duration within the opening hours) with the resources still free (ADR-0015)",
-          parameters: [{ name: 'date', in: 'query', required: true, schema: { type: 'string', format: 'date' } }],
+          parameters: [
+            { name: 'date', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+            {
+              name: 'bookingId',
+              in: 'query',
+              required: false,
+              description: "Editing this booking: its own resources count as free (404 unless it is the caller's).",
+              schema: { type: 'string', format: 'uuid' },
+            },
+          ],
           responses: {
             '200': { description: '`{ data: [{ start, end, remaining, bookable, reason }] }`.' },
+            '404': problemResponse('Activity or booking not found.'),
+            '422': problemResponse('Not a calendar date.'),
             '409': problemResponse('Session activity (NOT_RENTAL_MODE).'),
           },
         },

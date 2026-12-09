@@ -33,6 +33,9 @@ SIM-T001…T004 → IN_REVIEW (TASKS.md "Simplification").
   start-time picker with free vehicles ("2 araç boş — yetersiz" disabled when fewer than requested); numbers in lists,
   detail ("Randevu no 1042"), top bar, CSV, emails ("No 1042"); `LinkRow` makes whole rows open the detail (bookings,
   admin organizations/users/support, member lists); "Araç başı fiyat".
+- PR #40 Codex P2s fixed in the same PR: the migration closes open per-person change requests as expired and releases
+  what they hold (they could not be approved after the conversion); the slot list takes `bookingId` when editing so the
+  booking's own vehicles count as free (scoped: 404 for others' bookings); invalid calendar dates → 422. Tests added.
 - Not done on purpose: session/participant code and API remain (unreachable from the UI) → SPR-013-T005.
 - Commands: `pnpm check` ✓ (162 unit); `pnpm test:integration` ✓ (116, 19 files; new `simple-activities.int.test.ts`);
   `prisma migrate diff` (DB vs schema) empty; migration applied to the sandbox dev DB (7 bookings → 1001…1007);

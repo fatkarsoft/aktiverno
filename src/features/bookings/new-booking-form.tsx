@@ -160,12 +160,15 @@ export function NewBookingForm({
   }, [sessionsKey, date, apiBase, availabilityTick]);
 
   // Start times of the chosen day with the vehicles still free (rentals). Times past the sales cut-off are not shown.
+  const editingId = edit?.bookingId;
   const slotsKey = activity?.bookingMode === 'RENTAL' && date ? `${activity.id}|${date}` : null;
   const daySlots = slotsFor && slotsFor.key === slotsKey ? slotsFor.data : null;
   useEffect(() => {
     if (!slotsKey) return;
     const [id] = slotsKey.split('|');
-    void apiRequest<{ data: SlotAvailability[] }>(`${apiBase}/activities/${id}/availability/slots?date=${date}`, {
+    // Editing: the booking's own vehicles count as free, so its current time and overlapping times stay selectable.
+    const own = editingId ? `&bookingId=${editingId}` : '';
+    void apiRequest<{ data: SlotAvailability[] }>(`${apiBase}/activities/${id}/availability/slots?date=${date}${own}`, {
       method: 'GET',
     }).then((result) =>
       setSlotsFor({
@@ -173,7 +176,7 @@ export function NewBookingForm({
         data: result.ok ? result.data.data.filter((s) => s.reason !== 'CUTOFF_PASSED') : [],
       }),
     );
-  }, [slotsKey, date, apiBase, availabilityTick]);
+  }, [slotsKey, date, apiBase, availabilityTick, editingId]);
 
   const slot = useMemo(() => {
     if (!activity) return null;

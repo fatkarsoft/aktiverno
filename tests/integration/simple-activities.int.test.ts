@@ -108,8 +108,11 @@ describe('simple activities', () => {
     ]);
 
     // 3 of the 5 ATVs taken at 10:00 (two bookings) → 2 left at 10:00 only.
-    await ok(await call(postBooking, op.jar, { body: { ...booking(id, '10:00', 2), unitPriceMinor: 90_000 } }), 201);
-    await ok(
+    const staffBooking = await ok(
+      await call(postBooking, op.jar, { body: { ...booking(id, '10:00', 2), unitPriceMinor: 90_000 } }),
+      201,
+    );
+    const agencyBooking = await ok(
       await postAgencyBooking(
         new Request(`${BASE_URL}/api/v1/providers/${op.organizationId}/bookings`, {
           method: 'POST',
@@ -128,6 +131,20 @@ describe('simple activities', () => {
     expect(tooMany.status).toBe(409);
     await ok(await call(postBooking, op.jar, { body: { ...booking(id, '10:00', 2), unitPriceMinor: 90_000 } }), 201);
     expect((await read())[1]).toMatchObject({ remaining: 0, bookable: false, reason: 'FULL' });
+
+    // Editing a booking: its own vehicles count as free; only bookings the caller can see may be named.
+    const editing = async (jar: Jar, bookingId: string, providerId?: string) =>
+      providerId
+        ? call(agencySlots, jar, { id, params: { providerId }, query: `date=${day}&bookingId=${bookingId}` })
+        : call(slots, jar, { id, query: `date=${day}&bookingId=${bookingId}` });
+    expect(((await ok(await editing(op.jar, staffBooking.id))).data as Slot[])[1]!.remaining).toBe(2);
+    expect(
+      ((await ok(await editing(agency.jar, agencyBooking.id, op.organizationId))).data as Slot[])[1]!.remaining,
+    ).toBe(1);
+    expect((await editing(agency.jar, staffBooking.id, op.organizationId)).status).toBe(404);
+    expect((await editing(rival.jar, staffBooking.id)).status).toBe(404);
+    // Not a calendar date.
+    expect((await call(slots, op.jar, { id, query: 'date=2027-02-31' })).status).toBe(422);
 
     // A start that is not on the day's grid is refused.
     const offGrid = await call(postBooking, op.jar, {

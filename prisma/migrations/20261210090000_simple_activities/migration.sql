@@ -58,6 +58,28 @@ UPDATE "activity" a SET "status" = 'DRAFT'
 WHERE a."status" = 'ACTIVE'
   AND NOT EXISTS (SELECT 1 FROM "activity_resource_requirement" r WHERE r."activity_id" = a."id");
 
+-- Open change requests made under the per-person model (no vehicle count) cannot be approved under the new one: close
+-- them as expired and give back what they hold (their extra allocations and the session seats they added).
+WITH closed AS (
+  UPDATE "booking_change"
+  SET "status" = 'EXPIRED', "decision_reason" = 'Aktivite modeli değişti (ADR-0015)', "decided_at" = now()
+  WHERE "status" = 'PENDING' AND "units" = 0
+  RETURNING "id", "session_id", "held_seats"
+), released AS (
+  UPDATE "resource_allocation" a SET "released_at" = now()
+  FROM closed c
+  WHERE a."change_id" = c."id" AND a."released_at" IS NULL
+  RETURNING a."id"
+)
+UPDATE "activity_session" s
+SET "booked_seats" = GREATEST(s."booked_seats" - x.seats, 0)
+FROM (
+  SELECT "session_id", sum("held_seats")::int AS seats FROM closed
+  WHERE "session_id" IS NOT NULL AND "held_seats" > 0
+  GROUP BY "session_id"
+) x
+WHERE s."id" = x."session_id";
+
 -- Participant categories, schedules and unused sessions belong to the retired models. Sessions that bookings or change
 -- requests point at stay as history.
 DELETE FROM "participant_category";
