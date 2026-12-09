@@ -218,3 +218,18 @@ breakdowns by day/month, activity, agency (providers) / provider (agencies) and 
 | SPR-012-T003 | CSV export (report table and booking list; Excel-friendly; export audited) | DONE | `csv.test.ts`, `reports.int.test.ts` ✓ (PR #34) |
 | SPR-012-T004 | Raporlar screen (period presets, KPI cards, bars, tables, downloads), navigation by permission | DONE | browser run ✓ (provider, agency; 1440/390) (PR #34) |
 | SPR-012-T005 | Admin overview (FR-RPT-03): active organizations/agencies, active users, bookings and amount of the last 30 days | DONE | `reports.int.test.ts` ✓; browser run ✓ (PR #34; active-user metric fixed in the follow-up) |
+
+## Pricing change (owner request 2026-12-09, ADR-0014)
+
+Owner: agencies see no price when booking; providers give different prices to agencies and individual customers (and
+per agency) and enter the price themselves per booking; ATV-style activities are priced per vehicle and need both the
+people and the vehicle count. Decisions: agency sees the price after confirmation; price lists removed; price required
+to confirm; no rule between people and vehicles.
+
+| ID | Description | Status | Verification |
+|---|---|---|---|
+| PRC-T001 | Remove price lists (table, API, editor); booking price entered by the provider (per unit and/or total) | IN_REVIEW | integration suite ✓ |
+| PRC-T002 | Agency requests without a price; confirmation and change approval take the provider's price | IN_REVIEW | `agency-bookings`, `booking-lifecycle` ✓ |
+| PRC-T003 | People count required for bookings by resource count | IN_REVIEW | `bookings.int.test.ts` ✓ |
+| PRC-T004 | Screens: new booking, booking detail (price panel), edit, provider catalogue, lists | IN_REVIEW | browser run ✓ |
+

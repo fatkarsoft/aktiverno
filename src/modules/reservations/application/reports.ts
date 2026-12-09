@@ -479,7 +479,8 @@ export type ExportRow = {
   leadGuestName: string;
   participants: number;
   units: number;
-  totalMinor: number;
+  /** Null while an agency request waits for the provider's price (ADR-0014). */
+  totalMinor: number | null;
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
   enteredBy: string | null;
   createdAt: string;

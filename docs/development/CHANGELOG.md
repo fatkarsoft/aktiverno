@@ -5,6 +5,7 @@ Format based on Keep a Changelog. Versions follow SemVer once the application is
 ## [Unreleased]
 
 ### Changed
+- 2026-12-09: Pricing (ADR-0014) — price lists removed; the provider enters each booking's price (per vehicle / per person, or a total). Agencies book without seeing a price; the provider enters it when confirming and the agency sees it from then on. ATV-style bookings record both the vehicle and the people count.
 - 2026-12-08: Wording — time slots are "randevu saati" and bookings "randevu" across the UI (no more "seans"/"rezervasyon").
 - 2026-12-08: Follow-ups — several opening ranges per weekday; participant minimum checked against the maximum; requirements on archived pools refused with a clear message; agencies see an explanation instead of 404 on provider pages; platform-admin reads audited; consistent `KIND_REQUIRED` errors; no more theme script warning in development. (SPR-004B-T003)
 - 2026-12-08: Platform-managed accounts (ADR-0012) — public sign-up and self-service organization creation removed; Aktiverno admin panel (`/admin`) creates organizations and agencies with their first user, suspends/reactivates them; users choose their password through a one-time set-password link; owners add staff the same way (email invitations removed); `pnpm admin:create` bootstraps a platform admin; organization switcher shown only with several organizations. (SPR-004B-T002)

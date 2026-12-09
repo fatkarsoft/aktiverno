@@ -564,25 +564,6 @@
         "OUTSIDE_OPENING_HOURS": "Çalışma saatleri dışında.",
         "START_NOT_ON_STEP": "Başlangıç saati, başlangıç adımına uymuyor."
       }
-    },
-    "prices": {
-      "title": "Fiyatlar (TL)",
-      "hint": "Varsayılan fiyat her zaman geçerlidir. Belirli tarihler için (örn. yaz sezonu) dönem fiyatı ekleyebilirsiniz; dönemde boş bırakılan alanlarda varsayılan fiyat kullanılır. Şimdilik tüm acenteler aynı fiyatı görür.",
-      "perResource": "Araç/kaynak başına",
-      "defaults": "Varsayılan fiyatlar",
-      "seasons": "Dönem fiyatları",
-      "noSeasons": "Dönem fiyatı yok.",
-      "from": "Başlangıç",
-      "to": "Bitiş",
-      "sameAsDefault": "Varsayılan",
-      "addSeason": "Dönem ekle",
-      "removeSeason": "Dönemi kaldır",
-      "save": "Fiyatları kaydet",
-      "saved": "Fiyatlar kaydedildi.",
-      "missing": "Bazı fiyatlar eksik: acenteler fiyatı olmayan katılımcı türü veya araç için randevu alamayacak.",
-      "invalidAmount": "Tutarları 1250 veya 1.250,50 biçiminde girin.",
-      "noCategories": "Önce katılımcı türlerini ekleyin; fiyatlar türlere göre girilir.",
-      "seasonDatesMissing": "Fiyat girilen her dönem için başlangıç ve bitiş tarihini seçin."
     }
   },
   "admin": {
@@ -857,12 +838,10 @@
         "CUTOFF_PASSED": "Satış kapandı",
         "FULL": "Dolu"
       },
-      "what": "Kişi / adet ve fiyat",
+      "what": "Kişi / adet",
       "units": "Adet",
       "perUnit": "adet",
       "total": "Toplam",
-      "manualTotal": "Elle tutar (TL, isteğe bağlı)",
-      "manualTotalHint": "Boş bırakılırsa liste fiyatı geçerli. Değişiklik kayıt altına alınır.",
       "guest": "Sorumlu kişi",
       "guestName": "Ad soyad",
       "guestPhone": "Telefon",
@@ -876,7 +855,6 @@
         "CAPACITY_EXCEEDED": "Bu saat için yeterli yer veya kaynak kalmadı.",
         "CUTOFF_PASSED": "Bu saat için satış kapandı.",
         "SESSION_NOT_OPEN": "Bu randevu saati satışa kapalı.",
-        "PRICE_MISSING": "Seçilenlerden birinin fiyatı girilmemiş. Aktivite sayfasından fiyatları girin.",
         "ACTIVITY_NOT_ACTIVE": "Aktivite satışta değil.",
         "RENTAL_RULES": "Bu saat aralığı kiralama kurallarına uymuyor (çalışma saatleri, süre veya başlangıç adımı).",
         "PARTICIPANTS_OUT_OF_RANGE": "Kişi sayısı aktivitenin randevu başına sınırlarının dışında.",
@@ -889,7 +867,12 @@
         "MODIFICATION_CUTOFF_PASSED": "Değişiklik süresi geçti. Değişiklik için organizasyonla iletişime geçin.",
         "VERSION_MISMATCH": "Randevu bu arada değişti. Sayfayı yenileyip tekrar deneyin.",
         "HOLD_EXPIRED": "Onay süresi doldu; talep düştü.",
-        "BOOKING_STARTED": "Randevu başladı; artık değiştirilemez."
+        "BOOKING_STARTED": "Randevu başladı; artık değiştirilemez.",
+        "PRICE_REQUIRED": "Fiyatı girin (birim fiyat veya toplam).",
+        "priceRequired": "Fiyatı girin (birim fiyat veya toplam).",
+        "PARTICIPANTS_REQUIRED": "Kişi sayısını girin.",
+        "peopleRequired": "Kişi sayısını girin.",
+        "PRICE_ON_CONFIRM": "Acente talebinin fiyatı onaylanırken girilir."
       },
       "agencyReference": "Acente referans no (isteğe bağlı)",
       "submitRequest": "Randevu talebi gönder",
@@ -899,7 +882,14 @@
       "submitChangeRequest": "Değişiklik talebi gönder",
       "save": "Değişiklikleri kaydet",
       "summary": "Özet",
-      "summaryEmpty": "Fiyatı görmek için saat ve kişi sayısını seçin."
+      "summaryEmpty": "Uygunluğu görmek için saat ve miktarı seçin.",
+      "people": "Kişi sayısı",
+      "peopleCount": "{count} kişi",
+      "unitPriceResource": "Araç / kaynak başı fiyat (TL)",
+      "unitPricePerson": "Kişi başı fiyat (TL)",
+      "totalHint": "Birim fiyat × adet. İsterseniz toplamı kendiniz yazabilirsiniz.",
+      "totalTypedHint": "Toplamı elle girdiniz; birim fiyatı değiştirirseniz yeniden hesaplanır.",
+      "priceOnConfirm": "Fiyatı organizasyon talebi onaylarken belirler; onaydan sonra randevuda görürsünüz."
     },
     "detail": {
       "when": "Tarih ve saat",
@@ -909,8 +899,6 @@
       "pickup": "Otel / alış yeri",
       "notes": "Not",
       "price": "Fiyat",
-      "listTotal": "Liste fiyatı",
-      "manualTotal": "Elle belirlenen tutar",
       "cancel": "Randevuyu iptal et",
       "reason": "İptal nedeni",
       "reasonRequired": "İptal nedenini yazın.",
@@ -946,7 +934,6 @@
       "changeAgency": "Değişiklik talebiniz organizasyonun onayını bekliyor ({until} saatine kadar). Onaylanana kadar mevcut randevu geçerli.",
       "changeProvider": "Acente bu randevuyu değiştirmek istiyor. {until} saatine kadar karar verilmezse talep düşer; randevu olduğu gibi kalır.",
       "changeNew": "İstenen: {when}",
-      "changeTotal": "Yeni tutar: {total} TL",
       "approveChange": "Değişikliği onayla",
       "rejectChange": "Değişikliği reddet",
       "withdrawChange": "Talebi geri çek",
@@ -969,7 +956,14 @@
         "no_show": "Gelmedi olarak işaretlendi",
         "other": "İşlem",
         "price_changed": "Tutar değiştirildi"
-      }
+      },
+      "priceAgencyPending": "Fiyatı organizasyon talebi onaylarken belirleyecek.",
+      "priceProviderPending": "Fiyat henüz girilmedi. Talebi onaylarken fiyatı girin.",
+      "unitPriceResource": "Araç / kaynak başı",
+      "unitPricePerson": "Kişi başı",
+      "confirmPriceTitle": "Fiyatı girip onaylayın",
+      "approvePriceTitle": "Değişikliğin fiyatını girip onaylayın",
+      "priceHint": "Bu acenteye verdiğiniz fiyatı girin. Acente fiyatı onaydan sonra görür."
     },
     "agencySubtitle": "Acentenizin aldığı randevular, başlangıç saatine göre.",
     "agencyNew": "Randevu al",
@@ -985,7 +979,8 @@
     "direct": "Direkt",
     "changeRequested": "Değişiklik talebi",
     "editTitle": "Randevuyu düzenle",
-    "editSubtitle": "Saat veya kişi sayısı değişirse fiyat yeniden hesaplanır."
+    "editSubtitle": "Saat veya kişi sayısı değişirse fiyat yeniden hesaplanır.",
+    "noPriceYet": "Onayda belirlenecek"
   },
   "providers": {
     "nav": "Organizasyonlar",
@@ -995,9 +990,6 @@
     "activities": "Aktiviteler",
     "noActivities": "Bu organizasyonun satışta aktivitesi yok.",
     "book": "Randevu al",
-    "today": "Bugünkü fiyat",
-    "perUnit": "adet başı",
-    "noPrice": "Fiyat girilmemiş",
     "session": "Randevu saatleriyle",
     "rental": "Saatlik kiralama",
     "duration": "{minutes} dk",
@@ -1007,7 +999,8 @@
     "bookSubtitle": "{provider} — talebiniz organizasyonun onayına gider.",
     "back": "Organizasyonlar",
     "contact": "İletişim",
-    "cancellationUntilStart": "İptal: başlangıca kadar"
+    "cancellationUntilStart": "İptal: başlangıca kadar",
+    "priceOnConfirm": "Fiyatı organizasyon talebinizi onaylarken belirler."
   },
   "calendar": {
     "nav": "Takvim",
@@ -1019,7 +1012,15 @@
     "range": "{from} – {to}",
     "empty": "Randevu yok",
     "more": "Bu hafta {count} randevudan ilk {shown} tanesi gösteriliyor. Filtreleri daraltın.",
-    "weekdays": ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
+    "weekdays": [
+      "Pzt",
+      "Sal",
+      "Çar",
+      "Per",
+      "Cum",
+      "Cmt",
+      "Paz"
+    ]
   },
   "filters": {
     "activity": "Aktivite",

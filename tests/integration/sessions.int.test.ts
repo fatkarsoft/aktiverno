@@ -74,7 +74,6 @@ describe('schedules and sessions', () => {
         participants: seats,
         leadGuestName: 'Test',
         leadGuestPhone: '+90 555 000 00 00',
-        listTotalMinor: 0,
         totalMinor: 0,
         createdByUserId: 'test',
       },

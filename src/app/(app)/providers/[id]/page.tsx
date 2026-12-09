@@ -3,7 +3,6 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound, redirect } from 'next/navigation';
 import { requireWorkspace } from '@/features/organizations/workspace';
-import { formatLira } from '@/features/shared/money';
 import { listProviderOffers } from '@/modules/reservations';
 import { isAppError } from '@/shared/errors';
 import { Badge } from '@/ui/components/base/badges/badges';
@@ -68,23 +67,11 @@ export default async function ProviderPage({ params }: { params: Promise<{ id: s
                 )}
               </div>
               {a.description && <p className="line-clamp-3 text-sm text-tertiary">{a.description}</p>}
-              <dl className="flex flex-col gap-1 text-sm">
-                <dt className="text-tertiary">{t('today')}</dt>
-                {a.todayPrices.map((p) => {
-                  const label =
-                    p.categoryCode === null
-                      ? t('perUnit')
-                      : (a.categories.find((c) => c.code === p.categoryCode)?.name ?? p.categoryCode);
-                  return (
-                    <dd key={p.categoryCode ?? 'unit'} className="flex justify-between gap-4 text-secondary">
-                      <span>{label}</span>
-                      <span className="tabular-nums">
-                        {p.amountMinor === null ? t('noPrice') : `${formatLira(p.amountMinor)} TL`}
-                      </span>
-                    </dd>
-                  );
-                })}
-              </dl>
+              {a.bookingUnit === 'PARTICIPANT' && a.categories.length > 0 && (
+                <p className="text-sm text-secondary">{a.categories.map((c) => c.name).join(' · ')}</p>
+              )}
+              {/* Agencies see no prices (ADR-0014): the provider sets the price when confirming the request. */}
+              <p className="text-sm text-tertiary">{t('priceOnConfirm')}</p>
               {a.meetingPoint && (
                 <p className="text-sm text-tertiary">
                   {t('meetingPoint')}: {a.meetingPoint}

@@ -13,10 +13,11 @@ export type BookingEmailData = {
   agencyName: string;
   when: string;
   amount: string;
-  totalMinor: number;
+  /** Null while the provider has not priced an agency request yet (ADR-0014): the email then shows no price. */
+  totalMinor: number | null;
   holdUntil: string | null;
   reason: string | null;
-  change: { when: string; amount: string; totalMinor: number; holdUntil: string } | null;
+  change: { when: string; amount: string; holdUntil: string } | null;
 };
 
 const escapeHtml = (value: string) =>
@@ -36,9 +37,10 @@ export const formatWallTime = (wall: string) =>
 
 type Copy = { subject: string; lines: string[] };
 
-const summary = (d: BookingEmailData) => `${d.activityName} · ${d.when} · ${d.amount} · ${lira(d.totalMinor)}`;
+const summary = (d: BookingEmailData) =>
+  [d.activityName, d.when, d.amount, ...(d.totalMinor !== null ? [lira(d.totalMinor)] : [])].join(' · ');
 const changeSummary = (d: BookingEmailData) =>
-  d.change ? `${d.activityName} · ${d.change.when} · ${d.change.amount} · ${lira(d.change.totalMinor)}` : '';
+  d.change ? `${d.activityName} · ${d.change.when} · ${d.change.amount}` : '';
 const reasonLine = (d: BookingEmailData) => (d.reason ? [`Gerekçe: ${d.reason}`] : []);
 
 /** Copy per action; null = no email for this action. */

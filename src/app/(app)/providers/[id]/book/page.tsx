@@ -60,7 +60,6 @@ export default async function AgencyBookPage({
         organizationId={active.organization.organizationId}
         activities={activities}
         today={utcToWallTime(new Date(), TIME_ZONE).slice(0, 10)}
-        canOverride={false}
         canCreate={active.permissions.includes('booking:create')}
         apiBase={`/api/v1/providers/${result.provider.id}`}
         forAgency

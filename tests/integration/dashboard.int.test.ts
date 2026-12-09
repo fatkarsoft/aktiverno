@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { PUT as putPrices } from '@/app/api/v1/activities/[id]/prices/route';
 import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
 import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/route';
 import { POST as postStatus } from '@/app/api/v1/activities/[id]/status/route';
@@ -54,13 +53,6 @@ describe('dashboards and booking filters', () => {
         body: { durationMinutes: 60, sessionCapacity: 10, maxParticipantsPerBooking: 10 },
       }),
     );
-    await ok(
-      await call(putPrices, jar, {
-        id,
-        method: 'PUT',
-        body: { prices: [{ categoryCode: 'ADULT', validFrom: null, validTo: null, amountMinor: 100_000 }] },
-      }),
-    );
     await ok(await call(postStatus, jar, { id, body: { status: 'ACTIVE' } }));
     await ok(
       await call(postSchedule, jar, {
@@ -96,7 +88,10 @@ describe('dashboards and booking filters', () => {
       ),
       201,
     );
-    const direct = await ok(await call(postBooking, op.jar, { body: slot(a, 3, 'Mehmet Demir') }), 201);
+    const direct = await ok(
+      await call(postBooking, op.jar, { body: { ...slot(a, 3, 'Mehmet Demir'), unitPriceMinor: 100_000 } }),
+      201,
+    );
     // Move the session and its bookings to later today (shortly after now).
     const start = new Date(Date.now() + 60_000);
     const end = new Date(start.getTime() + 3_600_000);

@@ -64,3 +64,19 @@ export function agencyMayCancel(
   if (status === 'PENDING') return now < startsAt;
   return now <= startsAt - cancellationCutoffMinutes * 60_000;
 }
+
+/**
+ * The price a provider enters for a booking (ADR-0014, owner decision 2026-12-09): a price per resource (bookings by
+ * resource count, e.g. per ATV) or per person, and/or a total. Without a total, total = unit price × count. Returns
+ * null when neither was entered.
+ */
+export function enteredPrice(
+  input: { unitPriceMinor?: number | null; totalMinor?: number | null },
+  count: number,
+): { unitPriceMinor: number | null; totalMinor: number } | null {
+  const unit = input.unitPriceMinor ?? null;
+  const total = input.totalMinor ?? null;
+  if (total !== null) return { unitPriceMinor: unit, totalMinor: total };
+  if (unit !== null) return { unitPriceMinor: unit, totalMinor: unit * count };
+  return null;
+}

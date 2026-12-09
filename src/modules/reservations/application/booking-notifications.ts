@@ -107,7 +107,6 @@ const notifyOtherParty: OutboxHandler = async (event) => {
             amount: amountOf(
               legacyChange ?? { units: num('changeUnits') ?? 0, participants: num('changeParticipants') ?? 0 },
             ),
-            totalMinor: legacyChange?.listTotalMinor ?? num('changeTotalMinor') ?? 0,
             holdUntil: formatWallTime(utcToWallTime(changeHold, TIME_ZONE)),
           }
         : null,

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Prisma } from '@/generated/prisma/client';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
 import { recordAudit } from '@/modules/audit';
-import { activityNames, priceTableInTx, readActivityForBooking, resolvePrice } from '@/modules/catalog';
+import { activityNames, readActivityForBooking } from '@/modules/catalog';
 import type { AuthenticatedContext } from '@/modules/identity';
 import {
   activeProvider,
@@ -20,6 +20,7 @@ import { freeUnits, occupancy, rentalIssues } from '../domain/availability';
 import {
   agencyMayCancel,
   bookingReference,
+  enteredPrice,
   holdExpiry,
   participantsOf,
   participantsWithinLimits,
@@ -63,6 +64,16 @@ const slotFields = {
 
 export const quoteSchema = z.object(slotFields).strict();
 
+/**
+ * The price the provider enters (ADR-0014): per resource / per person and/or a total, in kuruş. Agencies never send
+ * one; the provider sets it on its own bookings and when confirming an agency request.
+ */
+export const priceFields = {
+  unitPriceMinor: z.number().int().min(0).max(100_000_000).nullish(),
+  totalMinor: z.number().int().min(0).max(1_000_000_000).nullish(),
+};
+export const priceSchema = z.object(priceFields).strict();
+
 export const createBookingSchema = z
   .object({
     ...slotFields,
@@ -73,17 +84,17 @@ export const createBookingSchema = z
       .min(5)
       .max(40)
       .regex(/^[+0-9 ()-]+$/),
+    /** People: required for activities booked by resource count (e.g. 3 ATVs for 5 people); from the lines otherwise. */
     participants: z.number().int().min(1).max(10_000).optional(),
     pickupInfo: z.string().trim().max(500).nullish(),
     notes: z.string().trim().max(2000).nullish(),
     agencyReference: z.string().trim().max(60).nullish(),
-    /** Manual total in kuruş; replaces the list price (`booking:update`, audited). */
-    totalMinor: z.number().int().min(0).max(1_000_000_000).nullish(),
+    ...priceFields,
   })
   .strict();
 
-/** Agency booking request: as above, without a manual total (agencies book at the list price, BR-BKG-13). */
-export const agencyBookingSchema = createBookingSchema.omit({ totalMinor: true });
+/** Agency booking request: as above, without a price — the provider prices it when confirming (ADR-0014). */
+export const agencyBookingSchema = createBookingSchema.omit({ unitPriceMinor: true, totalMinor: true });
 
 export const cancelBookingSchema = z.object({ reason: z.string().trim().min(2).max(500) }).strict();
 
@@ -112,8 +123,8 @@ export type QuoteLine = {
   categoryCode: string | null;
   categoryName: string | null;
   quantity: number;
-  unitPriceMinor: number;
 };
+/** Feasibility of a slot (times, seats, resources); no price (ADR-0014). */
 export type Quote = {
   start: string;
   end: string;
@@ -121,8 +132,6 @@ export type Quote = {
   units: number;
   participants: number;
   lines: QuoteLine[];
-  currency: string;
-  listTotalMinor: number;
 };
 
 export type BookingView = {
@@ -143,9 +152,10 @@ export type BookingView = {
   notes: string | null;
   agencyReference: string | null;
   currency: string;
-  listTotalMinor: number;
-  totalMinor: number;
-  priceOverridden: boolean;
+  /** Price per resource / per person as entered by the provider; null when only a total was entered. */
+  unitPriceMinor: number | null;
+  /** Null while an agency request waits for the provider (agencies see prices only once confirmed). */
+  totalMinor: number | null;
   lines: QuoteLine[];
   createdAt: string;
   cancelReason: string | null;
@@ -173,7 +183,6 @@ export type PendingChangeView = {
   units: number;
   participants: number;
   lines: QuoteLine[];
-  listTotalMinor: number;
   holdExpiresAt: string;
   createdAt: string;
 };
@@ -345,19 +354,6 @@ export async function plan(tx: TransactionClient, organizationId: string, input:
   const heldSeats =
     session && seats > 0 ? Math.max(0, seats - (credit?.sessionId === session.id ? credit.seats : 0)) : 0;
 
-  // Prices of the booked day (seasons apply by the start's calendar day in the organization's time zone).
-  const table = await priceTableInTx(tx, organizationId, activity.id);
-  const day = utcToWallTime(startsAt, TIME_ZONE).slice(0, 10);
-  const priced = lines.map((line) => {
-    const unitPriceMinor = resolvePrice(table, line.categoryCode, day);
-    if (unitPriceMinor === null) {
-      throw bookingError('CONFLICT', 'No price has been set for this booking.', 'PRICE_MISSING', {
-        categoryCode: line.categoryCode,
-      });
-    }
-    return { ...line, unitPriceMinor };
-  });
-  const listTotalMinor = priced.reduce((sum, l) => sum + l.quantity * l.unitPriceMinor, 0);
   return {
     activity,
     session,
@@ -367,11 +363,10 @@ export async function plan(tx: TransactionClient, organizationId: string, input:
     seats,
     units,
     participants,
-    lines: priced,
+    lines,
     allocations,
     extraAllocations,
     heldSeats,
-    listTotalMinor,
   };
 }
 export type Plan = Awaited<ReturnType<typeof plan>>;
@@ -382,14 +377,7 @@ export const quoteOf = (p: Plan): Quote => ({
   seats: p.seats,
   units: p.units,
   participants: p.participants,
-  lines: p.lines.map(({ categoryCode, categoryName, quantity, unitPriceMinor }) => ({
-    categoryCode,
-    categoryName,
-    quantity,
-    unitPriceMinor,
-  })),
-  currency: CURRENCY,
-  listTotalMinor: p.listTotalMinor,
+  lines: p.lines.map(({ categoryCode, categoryName, quantity }) => ({ categoryCode, categoryName, quantity })),
 });
 
 export class RollbackWith<T> extends Error {
@@ -398,7 +386,7 @@ export class RollbackWith<T> extends Error {
   }
 }
 
-/** Price and feasibility of a booking right now, without booking (locks are taken and released at once). */
+/** Feasibility of a booking right now, without booking (locks are taken and released at once). */
 async function quoteAt(providerId: string, forAgency: boolean, input: SlotInput): Promise<Quote> {
   try {
     await inTransaction(async (tx) => {
@@ -434,9 +422,9 @@ type Party = { orgCtx: OrganizationContext; providerId: string; agencyId: string
 type CreateInput = z.infer<typeof createBookingSchema>;
 
 /**
- * Create a confirmed booking entered by the provider's staff (`booking:create`; a manual total needs `booking:update`).
- * With an `Idempotency-Key`, a retry of the same request returns the same booking; a different request with that key
- * is refused (422 IDEMPOTENCY_KEY_REUSED).
+ * Create a confirmed booking entered by the provider's staff (`booking:create`) at the price they enter: per resource /
+ * per person or a total (required, ADR-0014). With an `Idempotency-Key`, a retry of the same request returns the same
+ * booking; a different request with that key is refused (422 IDEMPOTENCY_KEY_REUSED).
  */
 export async function createDirectBooking(
   ctx: AuthenticatedContext,
@@ -444,9 +432,7 @@ export async function createDirectBooking(
   idempotencyKey?: string,
 ): Promise<{ booking: BookingView; replayed: boolean }> {
   const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:create');
-  if (input.totalMinor != null && !orgCtx.permissions.includes('booking:update')) {
-    throw new AppError('FORBIDDEN', 'You may not change the price.', { extensions: { permission: 'booking:update' } });
-  }
+  if (input.unitPriceMinor == null && input.totalMinor == null) throw priceRequired();
   return createAs({ orgCtx, providerId: orgCtx.organization.organizationId, agencyId: null }, input, idempotencyKey);
 }
 
@@ -463,6 +449,11 @@ export async function createAgencyBooking(
   const orgCtx = await authorizeForKind(ctx, 'AGENCY', 'booking:create');
   return createAs({ orgCtx, providerId, agencyId: orgCtx.organization.organizationId }, input, idempotencyKey);
 }
+
+export const priceRequired = () => invalid('/unitPriceMinor', 'PRICE_REQUIRED', 'Enter the price.');
+
+/** Count a price per unit multiplies: resources for bookings by resource count, people otherwise. */
+export const priceBasis = (b: { units: number; participants: number }) => (b.units > 0 ? b.units : b.participants);
 
 async function createAs(
   { orgCtx, providerId, agencyId }: Party,
@@ -497,8 +488,14 @@ async function createAs(
     // Agencies: the provider must be active, and stay so until commit (a suspension waits for this transaction).
     if (agencyId) await activeProvider(providerId, tx);
     const p = await plan(tx, providerId, input);
+    // Bookings by resource count also record how many people come (e.g. 3 ATVs for 5 people); no rule between them.
+    if (p.units > 0 && !input.participants) {
+      throw invalid('/participants', 'PARTICIPANTS_REQUIRED', 'Enter the number of people.');
+    }
+    const participants = p.participants || input.participants!;
     const bookingId = uuidv7();
-    const totalMinor = input.totalMinor ?? p.listTotalMinor;
+    // Agencies send no price (schema); the provider's own bookings always carry one (checked above).
+    const price = agencyId ? null : enteredPrice(input, priceBasis({ units: p.units, participants }));
     const holdExpiresAt = agencyId
       ? new Date(holdExpiry(Date.now(), p.startsAt.getTime(), p.activity.effectiveBookingCutoffMinutes))
       : null;
@@ -516,15 +513,15 @@ async function createAs(
         holdExpiresAt,
         seats: p.seats,
         units: p.units,
-        participants: p.participants || (input.participants ?? 0),
+        participants,
         leadGuestName: input.leadGuestName,
         leadGuestPhone: input.leadGuestPhone,
         pickupInfo: input.pickupInfo ?? null,
         notes: input.notes ?? null,
         agencyReference: input.agencyReference ?? null,
         currency: CURRENCY,
-        listTotalMinor: p.listTotalMinor,
-        totalMinor,
+        unitPriceMinor: price?.unitPriceMinor ?? null,
+        totalMinor: price?.totalMinor ?? null,
         createdByUserId: orgCtx.user.id,
         idempotencyKey: storedKey,
         requestHash: storedKey ? requestHash : null,
@@ -535,7 +532,6 @@ async function createAs(
             categoryName: l.categoryName,
             quantity: l.quantity,
             capacityWeight: l.capacityWeight,
-            unitPriceMinor: l.unitPriceMinor,
           })),
         },
         allocations: {
@@ -565,10 +561,9 @@ async function createAs(
         status: agencyId ? 'PENDING' : 'CONFIRMED',
         seats: p.seats,
         units: p.units,
-        listTotalMinor: p.listTotalMinor,
-        totalMinor,
+        participants,
+        ...(price ? { unitPriceMinor: price.unitPriceMinor, totalMinor: price.totalMinor } : {}),
         ...(agencyId ? { agencyOrganizationId: agencyId, holdExpiresAt: holdExpiresAt!.toISOString() } : {}),
-        ...(input.totalMinor != null ? { priceOverridden: true } : {}),
       },
     );
     return { id: bookingId, replayed: false };
@@ -667,8 +662,15 @@ export async function cancelBooking(
   return readOne(orgCtx, bookingId);
 }
 
-/** The provider accepts an agency's pending booking (`booking:update`) while its hold is still running. */
-export async function confirmBooking(ctx: AuthenticatedContext, bookingId: string): Promise<BookingView> {
+/**
+ * The provider accepts an agency's pending booking (`booking:update`) while its hold is still running, at the price it
+ * enters now (required, ADR-0014): the agency sees the price from here on.
+ */
+export async function confirmBooking(
+  ctx: AuthenticatedContext,
+  bookingId: string,
+  input: z.infer<typeof priceSchema>,
+): Promise<BookingView> {
   const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:update');
   await inTransaction(async (tx) => {
     const booking = await lockBooking(tx, orgCtx, bookingId);
@@ -676,11 +678,13 @@ export async function confirmBooking(ctx: AuthenticatedContext, bookingId: strin
     if (!booking.holdExpiresAt || booking.holdExpiresAt <= new Date()) {
       throw bookingError('INVALID_STATE_TRANSITION', 'The hold has expired.', 'HOLD_EXPIRED');
     }
+    const price = enteredPrice(input, priceBasis(booking));
+    if (!price) throw priceRequired();
     await tx.booking.update({
       where: { id: bookingId },
-      data: { status: 'CONFIRMED', holdExpiresAt: null, version: { increment: 1 } },
+      data: { status: 'CONFIRMED', holdExpiresAt: null, ...price, version: { increment: 1 } },
     });
-    await audit(tx, orgCtx, booking, 'booking.confirmed', bookingId, { from: 'PENDING' });
+    await audit(tx, orgCtx, booking, 'booking.confirmed', bookingId, { from: 'PENDING', ...price });
   });
   return readOne(orgCtx, bookingId);
 }
@@ -812,15 +816,9 @@ export async function toViews(rows: BookingRow[]): Promise<BookingView[]> {
     notes: row.notes,
     agencyReference: row.agencyReference,
     currency: row.currency,
-    listTotalMinor: row.listTotalMinor,
+    unitPriceMinor: row.unitPriceMinor,
     totalMinor: row.totalMinor,
-    priceOverridden: row.totalMinor !== row.listTotalMinor,
-    lines: row.lines.map((l) => ({
-      categoryCode: l.categoryCode,
-      categoryName: l.categoryName,
-      quantity: l.quantity,
-      unitPriceMinor: l.unitPriceMinor,
-    })),
+    lines: row.lines.map((l) => ({ categoryCode: l.categoryCode, categoryName: l.categoryName, quantity: l.quantity })),
     createdAt: row.createdAt.toISOString(),
     cancelReason: row.cancelReason,
     cancelledAt: row.cancelledAt?.toISOString() ?? null,
@@ -1006,13 +1004,7 @@ const changeView = (row: ChangeRow): PendingChangeView => ({
   seats: row.seats,
   units: row.units,
   participants: row.participants,
-  lines: changeLines(row).map(({ categoryCode, categoryName, quantity, unitPriceMinor }) => ({
-    categoryCode,
-    categoryName,
-    quantity,
-    unitPriceMinor,
-  })),
-  listTotalMinor: row.listTotalMinor,
+  lines: changeLines(row).map(({ categoryCode, categoryName, quantity }) => ({ categoryCode, categoryName, quantity })),
   holdExpiresAt: utcToWallTime(row.holdExpiresAt, TIME_ZONE),
   createdAt: row.createdAt.toISOString(),
 });

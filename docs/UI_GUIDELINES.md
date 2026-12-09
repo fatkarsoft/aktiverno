@@ -55,7 +55,6 @@ Tokens are centralized in the Tailwind theme (`src/ui/styles/theme.css`); compon
 | Activities (list, editor incl. participant categories, requirements, policies) | Operator | |
 | Resources (pools, units, unavailability) | Operator | |
 | Schedules & sessions | Operator | recurring rules, exceptions, close/cancel sessions |
-| Pricing (price lists) | Operator | |
 | Partners / Operators (partnerships) | Both | invite, accept, allowed activities, price list |
 | Team (members, invitations, roles) | Both | |
 | Reports | Both | tables + simple charts, CSV export |

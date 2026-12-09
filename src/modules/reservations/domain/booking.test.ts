@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   agencyMayCancel,
   bookingReference,
+  enteredPrice,
   holdExpiry,
   participantsOf,
   participantsWithinLimits,
@@ -54,5 +55,18 @@ describe('agency holds and cancellation (S7)', () => {
     expect(agencyMayCancel('PENDING', 10 * H, 10 * H, 0)).toBe(false);
     expect(agencyMayCancel('CONFIRMED', 0, 48 * H, 24 * 60)).toBe(true);
     expect(agencyMayCancel('CONFIRMED', 25 * H, 48 * H, 24 * 60)).toBe(false);
+  });
+});
+
+describe('enteredPrice (ADR-0014)', () => {
+  it('multiplies a unit price by the count, or keeps an entered total', () => {
+    expect(enteredPrice({ unitPriceMinor: 150_000 }, 3)).toEqual({ unitPriceMinor: 150_000, totalMinor: 450_000 });
+    expect(enteredPrice({ unitPriceMinor: 150_000, totalMinor: 400_000 }, 3)).toEqual({
+      unitPriceMinor: 150_000,
+      totalMinor: 400_000,
+    });
+    expect(enteredPrice({ totalMinor: 0 }, 3)).toEqual({ unitPriceMinor: null, totalMinor: 0 });
+    expect(enteredPrice({}, 3)).toBeNull();
+    expect(enteredPrice({ unitPriceMinor: null, totalMinor: null }, 3)).toBeNull();
   });
 });

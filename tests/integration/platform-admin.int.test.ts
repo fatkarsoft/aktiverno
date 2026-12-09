@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { PUT as putPrices } from '@/app/api/v1/activities/[id]/prices/route';
 import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
 import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/route';
 import { POST as postStatus } from '@/app/api/v1/activities/[id]/status/route';
@@ -185,6 +184,7 @@ describe('platform administration', () => {
           lines: [{ categoryCode: 'ADULT', quantity: 2 }],
           leadGuestName: 'Destek Misafir',
           leadGuestPhone: '+90 555 000 00 00',
+          unitPriceMinor: 100_000,
         },
       }),
       201,
@@ -291,13 +291,6 @@ describe('platform administration', () => {
         id,
         method: 'PATCH',
         body: { durationMinutes: 60, sessionCapacity: 10, maxParticipantsPerBooking: 10 },
-      }),
-    );
-    await ok(
-      await call(putPrices, jar, {
-        id,
-        method: 'PUT',
-        body: { prices: [{ categoryCode: 'ADULT', validFrom: null, validTo: null, amountMinor: 100_000 }] },
       }),
     );
     await ok(await call(postStatus, jar, { id, body: { status: 'ACTIVE' } }));

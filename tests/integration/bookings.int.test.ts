@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { GET as sessionsAvailability } from '@/app/api/v1/activities/[id]/availability/sessions/route';
-import { PUT as putPrices } from '@/app/api/v1/activities/[id]/prices/route';
 import { PUT as putRequirements } from '@/app/api/v1/activities/[id]/resource-requirements/route';
 import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
 import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/route';
@@ -74,13 +73,6 @@ describe('bookings', () => {
         }),
       );
     }
-    await ok(
-      await call(putPrices, jar, {
-        id,
-        method: 'PUT',
-        body: { prices: [{ categoryCode: 'ADULT', validFrom: null, validTo: null, amountMinor: 250_000 }] },
-      }),
-    );
     await ok(await call(postStatus, jar, { id, body: { status: 'ACTIVE' } }));
     await ok(
       await call(postSchedule, jar, {
@@ -122,25 +114,28 @@ describe('bookings', () => {
         body: { requirements: [{ poolId: atvPool, mode: 'PER_UNIT', quantity: 1 }] },
       }),
     );
-    await ok(
-      await call(putPrices, jar, {
-        id,
-        method: 'PUT',
-        body: { prices: [{ categoryCode: null, validFrom: null, validTo: null, amountMinor: 90_000 }] },
-      }),
-    );
     await ok(await call(postStatus, jar, { id, body: { status: 'ACTIVE' } }));
     return { activityId: id as string, poolId: atvPool };
   }
 
+  /**
+   * The provider's own booking. Prices are the provider's (ADR-0014): 2.500 TL per person, 900 TL per ATV unless the
+   * test sends its own; bookings by resource count also need the people count (one per resource unless given).
+   */
   const book = (jar: Jar, body: Record<string, unknown>, key?: string) => {
     const headers = new Headers({ cookie: jar.header(), origin: BASE_URL, 'content-type': 'application/json' });
     if (key) headers.set('idempotency-key', key);
+    const price =
+      'unitPriceMinor' in body || 'totalMinor' in body || body.noPrice
+        ? {}
+        : { unitPriceMinor: body.units !== undefined ? 90_000 : 250_000 };
+    const people = body.units !== undefined && !('participants' in body) ? { participants: body.units } : {};
+    const { noPrice: _noPrice, ...rest } = body;
     return postBooking(
       new Request(`${BASE_URL}/api/v1/bookings`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ ...guest, ...body }),
+        body: JSON.stringify({ ...guest, ...price, ...people, ...rest }),
       }),
     );
   };
@@ -152,7 +147,8 @@ describe('bookings', () => {
     const quote = await ok(
       await call(postQuote, op.jar, { body: { activityId: a.activityId, sessionId: a.sessionId, lines: adults(3) } }),
     );
-    expect(quote).toMatchObject({ start: `${day}T09:00`, seats: 3, listTotalMinor: 750_000 });
+    expect(quote).toMatchObject({ start: `${day}T09:00`, seats: 3 });
+    expect(quote).not.toHaveProperty('listTotalMinor'); // no price in a quote (ADR-0014)
 
     const created = await ok(
       await book(op.jar, { activityId: a.activityId, sessionId: a.sessionId, lines: adults(3) }),
@@ -163,10 +159,9 @@ describe('bookings', () => {
       reference: expect.stringMatching(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/),
       seats: 3,
       participants: 3,
-      listTotalMinor: 750_000,
-      totalMinor: 750_000,
-      priceOverridden: false,
-      lines: [{ categoryCode: 'ADULT', categoryName: 'Yetişkin', quantity: 3, unitPriceMinor: 250_000 }],
+      unitPriceMinor: 250_000,
+      totalMinor: 750_000, // 3 people × the entered price per person
+      lines: [{ categoryCode: 'ADULT', categoryName: 'Yetişkin', quantity: 3 }],
     });
     expect((await db().activitySession.findUniqueOrThrow({ where: { id: a.sessionId } })).bookedSeats).toBe(3);
     expect(await db().resourceAllocation.findMany({ where: { bookingId: created.id } })).toEqual([
@@ -177,14 +172,7 @@ describe('bookings', () => {
     );
     expect(availability.data[0]).toMatchObject({ remaining: 9 }); // 12 harnesses − 3 (cap 20 − 3 = 17)
 
-    // list, detail, prices are a snapshot
-    await ok(
-      await call(putPrices, op.jar, {
-        id: a.activityId,
-        method: 'PUT',
-        body: { prices: [{ categoryCode: 'ADULT', validFrom: null, validTo: null, amountMinor: 1 }] },
-      }),
-    );
+    // list and detail
     expect((await ok(await call(getBooking, op.jar, { id: created.id }))).totalMinor).toBe(750_000);
     const list = await ok(await call(listBookings, op.jar, { query: `from=${day}&to=${day}` }));
     expect(list.data.map((b: { id: string; activityName: string }) => [b.id, b.activityName])).toEqual([
@@ -192,7 +180,7 @@ describe('bookings', () => {
     ]);
   });
 
-  it('refuses what does not fit: cap, resources, closed, unknown types, limits, missing price', async () => {
+  it('refuses what does not fit: cap, resources, closed, unknown types, limits, missing price or people', async () => {
     const op = await provider();
     const a = await sessionActivity(op.jar, { harnesses: 4, cap: 6 });
     const base = { activityId: a.activityId, sessionId: a.sessionId };
@@ -212,24 +200,20 @@ describe('bookings', () => {
       reason: 'SESSION_NOT_OPEN',
     });
 
-    // a category without a price cannot be booked
-    const b = await sessionActivity(op.jar, { harnesses: 10 });
-    await db().participantCategory.create({
-      data: {
-        id: crypto.randomUUID(),
-        organizationId: op.organizationId,
-        activityId: b.activityId,
-        code: 'CHILD',
-        name: 'Çocuk',
-        capacityWeight: 1,
-      },
+    // the provider's own booking needs a price (ADR-0014)
+    const unpriced = await book(op.jar, { ...base, lines: adults(1), noPrice: true });
+    expect(unpriced.status).toBe(422);
+    expect(await unpriced.json()).toMatchObject({ reason: 'PRICE_REQUIRED' });
+    // bookings by resource count need the people count
+    const r = await rentalActivity(op.jar, 3);
+    const noPeople = await book(op.jar, {
+      activityId: r.activityId,
+      start: `${day}T10:00`,
+      end: `${day}T11:00`,
+      units: 1,
+      participants: undefined,
     });
-    const unpriced = await book(op.jar, {
-      activityId: b.activityId,
-      sessionId: b.sessionId,
-      lines: [{ categoryCode: 'CHILD', quantity: 1 }],
-    });
-    expect(await unpriced.json()).toMatchObject({ reason: 'PRICE_MISSING', categoryCode: 'CHILD' });
+    expect(await noPeople.json()).toMatchObject({ reason: 'PARTICIPANTS_REQUIRED' });
   });
 
   it('never oversells a pool under concurrent bookings (sessions)', async () => {
@@ -393,13 +377,6 @@ describe('bookings', () => {
         body: { requirements: [{ poolId: boats, mode: 'PER_UNIT', quantity: 1 }] },
       }),
     );
-    await ok(
-      await call(putPrices, op.jar, {
-        id,
-        method: 'PUT',
-        body: { prices: [{ categoryCode: null, validFrom: null, validTo: null, amountMinor: 500_000 }] },
-      }),
-    );
     await ok(await call(postStatus, op.jar, { id, body: { status: 'ACTIVE' } }));
     const plan = await ok(
       await call(postSchedule, op.jar, {
@@ -428,16 +405,22 @@ describe('bookings', () => {
     expect(await db().activitySession.count({ where: { id: session.id } })).toBe(1);
   });
 
-  it('lets staff set a manual total (audited) and isolates tenants', async () => {
+  it('takes a typed total over the price per unit (audited) and isolates tenants', async () => {
     const op = await provider();
     const a = await sessionActivity(op.jar, { harnesses: 10 });
     const manual = await ok(
-      await book(op.jar, { activityId: a.activityId, sessionId: a.sessionId, lines: adults(2), totalMinor: 400_000 }),
+      await book(op.jar, {
+        activityId: a.activityId,
+        sessionId: a.sessionId,
+        lines: adults(2),
+        unitPriceMinor: 250_000,
+        totalMinor: 400_000,
+      }),
       201,
     );
-    expect(manual).toMatchObject({ listTotalMinor: 500_000, totalMinor: 400_000, priceOverridden: true });
+    expect(manual).toMatchObject({ unitPriceMinor: 250_000, totalMinor: 400_000 });
     const audit = await db().auditLog.findFirstOrThrow({ where: { targetId: manual.id, action: 'booking.created' } });
-    expect(audit.changes).toMatchObject({ priceOverridden: true, totalMinor: 400_000 });
+    expect(audit.changes).toMatchObject({ unitPriceMinor: 250_000, totalMinor: 400_000 });
 
     const agency = await provider('AGENCY');
     const denied = await book(agency.jar, { activityId: a.activityId, sessionId: a.sessionId, lines: adults(1) });

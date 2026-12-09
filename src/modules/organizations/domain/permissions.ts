@@ -57,7 +57,7 @@ export type OrganizationKind = (typeof ORGANIZATION_KINDS)[number];
 
 /**
  * Kind an organization must be for a permission to apply (BR-ROL-02); undefined = any organization.
- * Provider-only: managing the catalogue, resources, schedules, prices and operations.
+ * Provider-only: managing the catalogue, resources, schedules and operations.
  */
 export function requiredKind(permission: Permission): OrganizationKind | undefined {
   const [resource, action] = permission.split(':') as [Resource, string];

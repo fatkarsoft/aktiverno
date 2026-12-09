@@ -19,3 +19,4 @@ Never edit the decision of an accepted ADR silently.
 | [0011](ADR-0011-booking-modes.md) | Booking modes (sessions, rentals) and booking unit | Accepted (decision) |
 | [0012](ADR-0012-tenant-kinds-platform-onboarding.md) | Tenant kinds (Organization/Agency), platform-managed onboarding, Turkish-only | Accepted |
 | [0013](ADR-0013-support-access.md) | Support access (no impersonation) and account blocking | Accepted |
+| [0014](ADR-0014-provider-entered-prices.md) | Providers price each booking; agencies book without a price | Accepted |

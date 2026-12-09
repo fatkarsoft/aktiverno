@@ -42,12 +42,18 @@ describe('booking emails (S9)', () => {
     const change = {
       when: '13.12.2026 07:00–08:00',
       amount: '4 kişi',
-      totalMinor: 1_800_000,
       holdUntil: '11.12.2026 09:00',
     };
     const request = bookingEmail('booking.change_requested', 'PROVIDER', { ...data, change })!;
-    expect(request.text).toContain('İstenen: Balon <b> · 13.12.2026 07:00–08:00 · 4 kişi · 18.000 TL');
+    // No price for the change: the provider prices it on approval (ADR-0014).
+    expect(request.text).toContain('İstenen: Balon <b> · 13.12.2026 07:00–08:00 · 4 kişi');
+    expect(request.text).not.toContain('18.000 TL');
     expect(bookingEmail('booking.change_rejected', 'AGENCY', data)!.text).toContain('önceki haliyle geçerli');
+  });
+
+  it('leaves the price out while a request is unpriced', () => {
+    const created = bookingEmail('booking.created', 'PROVIDER', { ...data, totalMinor: null })!;
+    expect(created.text).not.toContain(' TL');
   });
 
   it('sends nothing for actions without a notification', () => {

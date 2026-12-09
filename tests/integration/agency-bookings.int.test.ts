@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { PUT as putPrices } from '@/app/api/v1/activities/[id]/prices/route';
 import { PUT as putRequirements } from '@/app/api/v1/activities/[id]/resource-requirements/route';
 import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
 import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/route';
@@ -76,13 +75,6 @@ describe('agency bookings', () => {
         body: { requirements: [{ poolId, mode: 'PER_PARTICIPANT', quantity: 1 }] },
       }),
     );
-    await ok(
-      await call(putPrices, jar, {
-        id,
-        method: 'PUT',
-        body: { prices: [{ categoryCode: 'ADULT', validFrom: null, validTo: null, amountMinor: 250_000 }] },
-      }),
-    );
     await ok(await call(postStatus, jar, { id, body: { status: 'ACTIVE' } }));
     await ok(
       await call(postSchedule, jar, {
@@ -137,9 +129,9 @@ describe('agency bookings', () => {
     expect(offers.activities.map((x: { id: string }) => x.id)).toEqual([a.activityId]);
     expect(offers.activities[0]).toMatchObject({
       name: 'Balon',
-      todayPrices: [{ categoryCode: 'ADULT', amountMinor: 250_000 }],
     });
     expect(offers.activities[0]).not.toHaveProperty('bufferMinutes');
+    expect(offers.activities[0]).not.toHaveProperty('todayPrices'); // agencies see no prices (ADR-0014)
     const params = (id: string, providerId = op.organizationId) => ({ id, params: { providerId } });
     expect((await call(getOffer, agency.jar, params(draftId))).status).toBe(404);
     expect((await call(getOffer, agency.jar, params(a.activityId, suspended.organizationId))).status).toBe(404);
@@ -157,11 +149,14 @@ describe('agency bookings', () => {
     const quote = await ok(
       await call(postAgencyQuote, agency.jar, { body: slot, params: { providerId: op.organizationId } }),
     );
-    expect(quote).toMatchObject({ seats: 4, listTotalMinor: 1_000_000 });
-    expect(
-      (await request(agency.jar, op.organizationId, { ...slot, totalMinor: 1 })).status,
-      'agencies cannot set a manual total',
-    ).toBe(422);
+    expect(quote).toMatchObject({ seats: 4 });
+    expect(quote).not.toHaveProperty('listTotalMinor');
+    for (const price of [{ totalMinor: 1 }, { unitPriceMinor: 1 }]) {
+      expect(
+        (await request(agency.jar, op.organizationId, { ...slot, ...price })).status,
+        'agencies send no price',
+      ).toBe(422);
+    }
 
     const before = Date.now();
     const created = await ok(
@@ -173,7 +168,8 @@ describe('agency bookings', () => {
       providerId: op.organizationId,
       agencyId: agency.organizationId,
       agencyReference: 'GT-1',
-      totalMinor: 1_000_000,
+      unitPriceMinor: null,
+      totalMinor: null, // priced by the provider when confirming (ADR-0014)
     });
     const hold = (await db().booking.findUniqueOrThrow({ where: { id: created.id } })).holdExpiresAt!.getTime();
     expect(hold - before).toBeGreaterThan(23.9 * 3_600_000);
@@ -205,12 +201,25 @@ describe('agency bookings', () => {
       agencyName: expect.stringContaining('AGENCY'),
     });
 
-    // Agencies cannot decide; the provider confirms once.
-    expect((await call(postConfirm, agency.jar, { id: created.id, body: {} })).status).toBe(403);
-    const confirmed = await ok(await call(postConfirm, op.jar, { id: created.id, body: {} }));
-    expect(confirmed).toMatchObject({ status: 'CONFIRMED', holdExpiresAt: null });
-    expect((await call(postConfirm, op.jar, { id: created.id, body: {} })).status).toBe(409);
-    expect((await ok(await call(getBooking, agency.jar, { id: created.id }))).status).toBe('CONFIRMED');
+    // Agencies cannot decide; the provider confirms once, at the price it enters for this agency.
+    expect((await call(postConfirm, agency.jar, { id: created.id, body: { unitPriceMinor: 1 } })).status).toBe(403);
+    const noPrice = await call(postConfirm, op.jar, { id: created.id, body: {} });
+    expect(noPrice.status).toBe(422);
+    expect(await noPrice.json()).toMatchObject({ reason: 'PRICE_REQUIRED' });
+    expect((await ok(await call(getBooking, op.jar, { id: created.id }))).status).toBe('PENDING');
+    const confirmed = await ok(await call(postConfirm, op.jar, { id: created.id, body: { unitPriceMinor: 180_000 } }));
+    expect(confirmed).toMatchObject({
+      status: 'CONFIRMED',
+      holdExpiresAt: null,
+      unitPriceMinor: 180_000,
+      totalMinor: 720_000, // 4 people × 1.800 TL
+    });
+    expect((await call(postConfirm, op.jar, { id: created.id, body: { unitPriceMinor: 1 } })).status).toBe(409);
+    // the agency sees the price once confirmed
+    expect(await ok(await call(getBooking, agency.jar, { id: created.id }))).toMatchObject({
+      status: 'CONFIRMED',
+      totalMinor: 720_000,
+    });
     const audit = await db().auditLog.findMany({ where: { targetId: created.id }, orderBy: { id: 'asc' } });
     expect(audit.map((e) => [e.organizationId, e.action])).toEqual(
       expect.arrayContaining([
@@ -240,7 +249,7 @@ describe('agency bookings', () => {
     // A lapsed hold cannot be confirmed; the worker job cancels it and releases everything.
     const lapsed = await ok(await request(agency.jar, op.organizationId, slot), 201);
     await db().booking.update({ where: { id: lapsed.id }, data: { holdExpiresAt: new Date(Date.now() - 1000) } });
-    const late = await call(postConfirm, op.jar, { id: lapsed.id, body: {} });
+    const late = await call(postConfirm, op.jar, { id: lapsed.id, body: { unitPriceMinor: 200_000 } });
     expect(late.status).toBe(409);
     expect((await late.json()).reason).toBe('HOLD_EXPIRED');
     expect((await expireHeldBookings()).expired).toBeGreaterThanOrEqual(1);
@@ -263,7 +272,7 @@ describe('agency bookings', () => {
       }),
     );
     const confirmed = await ok(await request(agency.jar, op.organizationId, slot), 201);
-    await ok(await call(postConfirm, op.jar, { id: confirmed.id, body: {} }));
+    await ok(await call(postConfirm, op.jar, { id: confirmed.id, body: { unitPriceMinor: 200_000 } }));
     const tooLate = await call(postCancel, agency.jar, { id: confirmed.id, body: { reason: 'Geç iptal' } });
     expect(tooLate.status).toBe(409);
     expect((await tooLate.json()).reason).toBe('CANCELLATION_CUTOFF_PASSED');

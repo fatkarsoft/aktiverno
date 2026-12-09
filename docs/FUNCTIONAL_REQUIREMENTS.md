@@ -101,10 +101,10 @@ IDs: `FR-<AREA>-<NN>`. Status: all **[PROPOSED]** unless marked. Business rules 
 
 | ID | Requirement |
 |---|---|
-| FR-PRC-01 | Base price per activity per participant category, currency per price list. |
-| FR-PRC-02 | Validity periods (seasonal prices). |
-| FR-PRC-03 | Partner price lists (net/contract prices per partner). [PENDING Q-04] |
-| FR-PRC-04 | Booking stores a price snapshot (unit prices, totals, currency) at creation/modification. |
+| FR-PRC-01 | ~~Base price per activity per participant category~~ — replaced by ADR-0014: the provider enters the price on each booking (per resource / per person or a total). |
+| FR-PRC-02 | ~~Validity periods (seasonal prices)~~ — removed with the price lists (ADR-0014). |
+| FR-PRC-03 | Different prices per agency and per customer: entered per booking by the provider; agencies see a price only after confirmation (ADR-0014). |
+| FR-PRC-04 | The booking stores the entered price (price per unit, total, currency). |
 
 ## RPT — Reporting
 

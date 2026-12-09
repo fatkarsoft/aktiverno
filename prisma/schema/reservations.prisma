@@ -201,8 +201,11 @@ model Booking {
   notes                String?
   agencyReference      String?              @map("agency_reference")
   currency             String               @default("TRY") @db.Char(3)
-  listTotalMinor       Int                  @map("list_total_minor")
-  totalMinor           Int                  @map("total_minor")
+  /// Price entered by the provider (ADR-0014): per resource (bookings by resource count) or per person; null when only a
+  /// total was entered, and on agency requests until the provider confirms them.
+  unitPriceMinor       Int?                 @map("unit_price_minor")
+  /// Null only while an agency request waits for the provider; required to confirm (ADR-0014).
+  totalMinor           Int?                 @map("total_minor")
   holdExpiresAt        DateTime?            @map("hold_expires_at") @db.Timestamptz(3)
   cancelReason         String?              @map("cancel_reason")
   /// Who or what cancelled the booking (S7): provider cancel/reject, agency cancel, or hold expiry.
@@ -227,7 +230,7 @@ model Booking {
   @@map("booking")
 }
 
-/// What was booked and at which unit price: a participant category, or the resource itself (`categoryCode` null).
+/// What was booked: a participant category, or the resource itself (`categoryCode` null). Prices live on the booking.
 model BookingLine {
   id             String  @id @db.Uuid
   bookingId      String  @map("booking_id") @db.Uuid
@@ -236,7 +239,6 @@ model BookingLine {
   categoryName   String? @map("category_name")
   quantity       Int
   capacityWeight Int     @map("capacity_weight")
-  unitPriceMinor Int     @map("unit_price_minor")
 
   @@index([bookingId])
   @@map("booking_line")
@@ -291,9 +293,8 @@ model BookingChange {
   participants         Int                  @default(0)
   /// Seats added to the session while pending (only the increase when the session stays the same).
   heldSeats            Int                  @default(0) @map("held_seats")
-  /// Requested lines with the new day's unit prices: [{categoryCode, categoryName, quantity, capacityWeight, unitPriceMinor}].
+  /// Requested lines: [{categoryCode, categoryName, quantity, capacityWeight}] (no prices: the provider prices on approval).
   lines                Json
-  listTotalMinor       Int                  @map("list_total_minor")
   holdExpiresAt        DateTime             @map("hold_expires_at") @db.Timestamptz(3)
   decisionReason       String?              @map("decision_reason")
   decidedAt            DateTime?            @map("decided_at") @db.Timestamptz(3)

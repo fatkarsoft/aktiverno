@@ -266,7 +266,7 @@ export async function lockActivity(tx: TransactionClient, organizationId: string
 }
 
 /**
- * The activity as a booking sees it, inside the booking transaction: a share lock keeps rules, categories and prices
+ * The activity as a booking sees it, inside the booking transaction: a share lock keeps rules and categories
  * stable until commit (edits take the row FOR UPDATE), while bookings of the same activity do not block each other.
  */
 export async function readActivityForBooking(
@@ -472,12 +472,6 @@ export async function updateActivity(
     }
     if (structural && after.bookingUnit === 'RESOURCE')
       await tx.participantCategory.deleteMany({ where: { activityId } });
-    // Prices of the other booking unit no longer apply (per category ↔ per resource).
-    if (structural && after.bookingUnit !== before.bookingUnit) {
-      await tx.activityPrice.deleteMany({
-        where: { activityId, categoryCode: after.bookingUnit === 'RESOURCE' ? { not: null } : null },
-      });
-    }
     await afterUpdate?.(tx, {
       organizationId,
       activityId,
@@ -548,10 +542,6 @@ export async function replaceParticipantCategories(
         maxAge: c.maxAge ?? null,
         sortOrder: index,
       })),
-    });
-    // Prices follow categories by code; prices of removed categories go with them.
-    await tx.activityPrice.deleteMany({
-      where: { activityId, categoryCode: { notIn: input.categories.map((c) => c.code) } },
     });
     const after = await tx.activity.findUniqueOrThrow({
       where: { id: activityId },

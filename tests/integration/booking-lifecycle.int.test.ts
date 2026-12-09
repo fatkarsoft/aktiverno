@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { PUT as putPrices } from '@/app/api/v1/activities/[id]/prices/route';
 import { PUT as putRequirements } from '@/app/api/v1/activities/[id]/resource-requirements/route';
 import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
 import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/route';
@@ -78,13 +77,6 @@ describe('booking lifecycle', () => {
         body: { requirements: [{ poolId, mode: 'PER_PARTICIPANT', quantity: 1 }] },
       }),
     );
-    await ok(
-      await call(putPrices, jar, {
-        id,
-        method: 'PUT',
-        body: { prices: [{ categoryCode: 'ADULT', validFrom: null, validTo: null, amountMinor: 100_000 }] },
-      }),
-    );
     await ok(await call(postStatus, jar, { id, body: { status: 'ACTIVE' } }));
     await ok(
       await call(postSchedule, jar, {
@@ -97,8 +89,18 @@ describe('booking lifecycle', () => {
     return { activityId: id as string, nine: sessions[0]!.id, ten: sessions[1]!.id, poolId: poolId as string };
   }
 
+  /** Staff bookings carry the provider's price (ADR-0014): 1.000 TL per person unless the test sends one. */
   const staffBook = async (jar: Jar, body: Record<string, unknown>) =>
-    ok(await call(postBooking, jar, { body: { ...guest, ...body } }), 201);
+    ok(
+      await call(postBooking, jar, {
+        body: {
+          ...guest,
+          ...('unitPriceMinor' in body || 'totalMinor' in body ? {} : { unitPriceMinor: 100_000 }),
+          ...body,
+        },
+      }),
+      201,
+    );
   const agencyBook = async (jar: Jar, providerId: string, body: Record<string, unknown>) =>
     ok(
       await postAgencyBooking(
@@ -123,16 +125,16 @@ describe('booking lifecycle', () => {
       })
     )._sum.quantity ?? 0;
 
-  it('lets staff move and resize a booking in one step, recalculating the price', async () => {
+  it('lets staff move and resize a booking in one step; a price per person follows the count', async () => {
     const op = await org('PROVIDER');
     const a = await balloon(op.jar);
     const b = await staffBook(op.jar, {
       activityId: a.activityId,
       sessionId: a.nine,
       lines: adults(2),
-      totalMinor: 150_000,
+      unitPriceMinor: 75_000,
     });
-    expect(b).toMatchObject({ totalMinor: 150_000, priceOverridden: true, version: 0 });
+    expect(b).toMatchObject({ unitPriceMinor: 75_000, totalMinor: 150_000, version: 0 });
 
     const stale = await patch(op.jar, b.id, { expectedVersion: 5, leadGuestName: 'X Y' });
     expect(stale.status).toBe(412);
@@ -143,18 +145,29 @@ describe('booking lifecycle', () => {
     expect(moved).toMatchObject({
       start: `${day}T10:00`,
       seats: 3,
-      listTotalMinor: 300_000,
-      totalMinor: 300_000, // manual total reset by the change
+      unitPriceMinor: 75_000,
+      totalMinor: 225_000, // 3 people × the entered price per person
       pickupInfo: 'Otel A',
-      lines: [{ categoryCode: 'ADULT', quantity: 3, unitPriceMinor: 100_000 }],
+      lines: [{ categoryCode: 'ADULT', quantity: 3 }],
     });
     expect(moved.version).toBeGreaterThan(0);
     expect([await seats(a.nine), await seats(a.ten)]).toEqual([0, 3]);
     expect(await heldUnits(a.poolId)).toBe(3);
 
-    // Guest details and the manual total change alone; agencies never set a price.
+    // Guest details and the price change alone. A typed total drops the price per person and then stays as it is.
     const edited = await ok(await patch(op.jar, b.id, { leadGuestPhone: '+90 500 000 00 01', totalMinor: 250_000 }));
-    expect(edited).toMatchObject({ leadGuestPhone: '+90 500 000 00 01', totalMinor: 250_000, seats: 3 });
+    expect(edited).toMatchObject({
+      leadGuestPhone: '+90 500 000 00 01',
+      unitPriceMinor: null,
+      totalMinor: 250_000,
+      seats: 3,
+    });
+    const resized = await ok(await patch(op.jar, b.id, { sessionId: a.ten, lines: adults(2) }));
+    expect(resized).toMatchObject({ seats: 2, totalMinor: 250_000 });
+    const priceAudit = await db().auditLog.findFirstOrThrow({
+      where: { targetId: b.id, action: 'booking.price_changed', organizationId: op.organizationId },
+    });
+    expect(priceAudit.changes).toMatchObject({ unitPriceMinor: null, totalMinor: 250_000 });
   });
 
   it('changes nothing when the new slot does not fit, and resizes within a full session', async () => {
@@ -183,6 +196,9 @@ describe('booking lifecycle', () => {
     });
     const hold = (await db().booking.findUniqueOrThrow({ where: { id: b.id } })).holdExpiresAt;
     expect((await patch(agency.jar, b.id, { totalMinor: 1 })).status).toBe(403);
+    expect((await patch(agency.jar, b.id, { unitPriceMinor: 1 })).status).toBe(403);
+    // a pending request is priced when it is confirmed, not before
+    expect(await reasonOf(await patch(op.jar, b.id, { unitPriceMinor: 1 }))).toBe('PRICE_ON_CONFIRM');
     const changed = await ok(
       await patch(agency.jar, b.id, { sessionId: a.ten, lines: adults(1), agencyReference: 'R2' }),
     );
@@ -200,18 +216,19 @@ describe('booking lifecycle', () => {
       sessionId: a.nine,
       lines: adults(2),
     });
-    await ok(await call(postConfirm, op.jar, { id: b.id, body: {} }));
+    await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
 
     // Same session 2 → 3 with only 1 seat left: its own 2 seats count, only the difference is held.
     const quote = await ok(
       await call(postQuoteChange, agency.jar, { id: b.id, body: { sessionId: a.nine, lines: adults(3) } }),
     );
-    expect(quote).toMatchObject({ seats: 3, listTotalMinor: 300_000 });
+    expect(quote).toMatchObject({ seats: 3 });
     const requested = await ok(await patch(agency.jar, b.id, { sessionId: a.nine, lines: adults(3) }));
     expect(requested).toMatchObject({
       status: 'CONFIRMED',
       seats: 2,
-      pendingChange: { start: `${day}T09:00`, seats: 3, listTotalMinor: 300_000 },
+      totalMinor: 200_000, // the agency sees its confirmed price; the change carries none
+      pendingChange: { start: `${day}T09:00`, seats: 3 },
     });
     expect(await seats(a.nine)).toBe(3);
     expect(await heldUnits(a.poolId)).toBe(3);
@@ -220,6 +237,7 @@ describe('booking lifecycle', () => {
     const pending = await ok(await call(listBookings, op.jar, { query: `from=${day}&to=${day}&needsDecision=true` }));
     expect(pending.data.map((x: { id: string }) => x.id)).toEqual([b.id]);
 
+    // Without a new price, the price per person follows the new count.
     const approved = await ok(await call(postApproveChange, op.jar, { id: b.id, body: {} }));
     expect(approved).toMatchObject({ status: 'CONFIRMED', seats: 3, totalMinor: 300_000, pendingChange: null });
     expect(await seats(a.nine)).toBe(3);
@@ -233,6 +251,13 @@ describe('booking lifecycle', () => {
     expect(rejected).toMatchObject({ start: `${day}T09:00`, seats: 3, pendingChange: null });
     expect([await seats(a.nine), await seats(a.ten)]).toEqual([3, 0]);
     expect(await heldUnits(a.poolId)).toBe(3);
+
+    // A booking priced by total needs a new price to approve a change; the entered price applies.
+    await ok(await patch(op.jar, b.id, { totalMinor: 270_000 }));
+    await ok(await patch(agency.jar, b.id, { sessionId: a.nine, lines: adults(2) }));
+    expect(await reasonOf(await call(postApproveChange, op.jar, { id: b.id, body: {} }))).toBe('PRICE_REQUIRED');
+    const priced = await ok(await call(postApproveChange, op.jar, { id: b.id, body: { totalMinor: 190_000 } }));
+    expect(priced).toMatchObject({ seats: 2, unitPriceMinor: null, totalMinor: 190_000, pendingChange: null });
   });
 
   it('releases change holds on withdraw, expiry and cancellation', async () => {
@@ -244,7 +269,7 @@ describe('booking lifecycle', () => {
       sessionId: a.nine,
       lines: adults(2),
     });
-    await ok(await call(postConfirm, op.jar, { id: b.id, body: {} }));
+    await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
     const move = { sessionId: a.ten, lines: adults(2) };
 
     await ok(await patch(agency.jar, b.id, move));
@@ -278,7 +303,7 @@ describe('booking lifecycle', () => {
       sessionId: a.nine,
       lines: adults(1),
     });
-    await ok(await call(postConfirm, op.jar, { id: b.id, body: {} }));
+    await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
     expect(await reasonOf(await call(postComplete, op.jar, { id: b.id, body: {} }))).toBe('NOT_STARTED');
     expect((await call(postComplete, agency.jar, { id: b.id, body: {} })).status).toBe(403);
     await db().booking.update({ where: { id: b.id }, data: { startsAt: new Date(Date.now() - 60_000) } });
@@ -304,7 +329,7 @@ describe('booking lifecycle', () => {
       sessionId: a.nine,
       lines: adults(2),
     });
-    await ok(await call(postConfirm, op.jar, { id: b.id, body: {} }));
+    await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
     expect(await reasonOf(await patch(op.jar, b.id, { participants: 5 }))).toBe('PARTICIPANTS_FROM_LINES');
 
     await ok(await patch(agency.jar, b.id, { sessionId: a.ten, lines: adults(2) }));

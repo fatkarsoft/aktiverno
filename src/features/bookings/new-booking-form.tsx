@@ -25,7 +25,9 @@ const REASONS = [
   'CAPACITY_EXCEEDED',
   'CUTOFF_PASSED',
   'SESSION_NOT_OPEN',
-  'PRICE_MISSING',
+  'PRICE_REQUIRED',
+  'PARTICIPANTS_REQUIRED',
+  'PRICE_ON_CONFIRM',
   'ACTIVITY_NOT_ACTIVE',
   'RENTAL_RULES',
   'PARTICIPANTS_OUT_OF_RANGE',
@@ -46,22 +48,27 @@ export type EditTarget = {
   end?: string;
   counts?: Record<string, string>;
   units?: string;
-  manualTotal?: string;
+  /** People of a booking by resource count (e.g. 5 people on 3 ATVs). */
+  people?: string;
+  /** The provider's price (ADR-0014), in lira as typed; absent on agency edits and unpriced requests. */
+  unitPrice?: string;
+  total?: string;
+  /** The provider may price this booking now (not a pending agency request: that is priced on confirmation). */
+  priceable: boolean;
   guest: { name: string; phone: string; pickup: string; notes: string; reference: string };
   /** Agency editing a confirmed booking: a change of time/amounts goes to the provider for approval. */
   needsApproval: boolean;
 };
 
 /**
- * New booking: activity → time → amounts → live price → guest → confirm. Provider staff book their own activities
- * (`apiBase` = /api/v1, confirmed at once, SPR-006); agencies send a request to a provider (`apiBase` =
- * /api/v1/providers/{id}, pending until the provider confirms, SPR-007).
+ * New booking: activity → time → amounts → availability → guest → price → confirm. Provider staff book their own
+ * activities at the price they enter (`apiBase` = /api/v1, confirmed at once); agencies send a request without a price
+ * (`apiBase` = /api/v1/providers/{id}): the provider prices it when confirming (ADR-0014).
  */
 export function NewBookingForm({
   organizationId,
   activities,
   today,
-  canOverride,
   canCreate,
   apiBase = '/api/v1',
   forAgency = false,
@@ -73,7 +80,6 @@ export function NewBookingForm({
   organizationId: string;
   activities: ActivityOption[];
   today: string;
-  canOverride: boolean;
   canCreate: boolean;
   apiBase?: string;
   forAgency?: boolean;
@@ -100,7 +106,12 @@ export function NewBookingForm({
   const [counts, setCounts] = useState<Record<string, string>>(edit?.counts ?? {});
   const [units, setUnits] = useState(edit?.units ?? '1');
   const [quoteFor, setQuoteFor] = useState<{ key: string; quote: Quote | null; error: string | null } | null>(null);
-  const [manualTotal, setManualTotal] = useState(edit?.manualTotal ?? '');
+  const [people, setPeople] = useState(edit?.people ?? '');
+  // The provider's price (ADR-0014): per resource / per person; the total follows unless typed over.
+  const canPrice = !forAgency && (edit ? edit.priceable : true);
+  const [unitPrice, setUnitPrice] = useState(edit?.unitPrice ?? '');
+  const [total, setTotal] = useState(edit?.total ?? '');
+  const [totalTyped, setTotalTyped] = useState(Boolean(edit?.total && !edit?.unitPrice));
   const [guest, setGuest] = useState(edit?.guest ?? { name: '', phone: '', pickup: '', notes: '', reference: '' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -165,6 +176,15 @@ export function NewBookingForm({
     return { activityId: activity.id, start: `${date}T${start}`, end: `${endDate}T${end}`, ...amounts };
   }, [activity, counts, units, sessionId, date, start, end]);
 
+  // Total shown while only the unit price is typed: unit × resources (by resource count) or × people.
+  const priceCount =
+    activity?.bookingUnit === 'RESOURCE'
+      ? Number(units) || 0
+      : Object.values(counts).reduce((sum, v) => sum + (Number(v) || 0), 0);
+  const unitMinorShown = parseLira(unitPrice);
+  const computedTotal =
+    unitMinorShown !== null && !Number.isNaN(unitMinorShown) ? formatLira(unitMinorShown * priceCount) : '';
+
   // Live price and feasibility.
   const quoteKey = slot ? JSON.stringify(slot) : null;
   // Editing: the slot is sent (and re-planned) only when it differs from the booking's current one.
@@ -194,8 +214,16 @@ export function NewBookingForm({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!slot) return;
-    const total = manualTotal.trim() ? parseLira(manualTotal) : null;
-    if (total !== null && Number.isNaN(total)) return setError(t('errors.amount'));
+    const unitMinor = unitPrice.trim() ? parseLira(unitPrice) : null;
+    const totalMinor = totalTyped && total.trim() ? parseLira(total) : null;
+    if ((unitMinor !== null && Number.isNaN(unitMinor)) || (totalMinor !== null && Number.isNaN(totalMinor))) {
+      return setError(t('errors.amount'));
+    }
+    const priceFields = { unitPriceMinor: unitMinor, totalMinor };
+    if (canPrice && unitMinor === null && totalMinor === null) return setError(t('errors.priceRequired'));
+    const byResource = activity?.bookingUnit === 'RESOURCE';
+    const peopleCount = Number(people);
+    if (byResource && !(peopleCount > 0)) return setError(t('errors.peopleRequired'));
     setBusy(true);
     setError(null);
     const guestFields = {
@@ -204,7 +232,9 @@ export function NewBookingForm({
       pickupInfo: guest.pickup.trim() || null,
       notes: guest.notes.trim() || null,
       ...(forAgency ? { agencyReference: guest.reference.trim() || null } : {}),
+      ...(byResource ? { participants: peopleCount } : {}),
     };
+    const priceChanged = unitPrice !== (edit?.unitPrice ?? '') || (totalTyped ? total : '') !== (edit?.total ?? '');
     try {
       if (edit) {
         const { activityId: _activity, ...slotFields } = slot;
@@ -215,8 +245,8 @@ export function NewBookingForm({
             expectedVersion: edit.version,
             ...guestFields,
             ...(slotChanged ? slotFields : {}),
-            // A manual total is sent only when edited: after a change of time/amounts the price is recalculated.
-            ...(canOverride && manualTotal !== (edit.manualTotal ?? '') ? { totalMinor: total } : {}),
+            // The price is sent only when edited: otherwise a price per resource / per person follows the new count.
+            ...(canPrice && priceChanged ? priceFields : {}),
           },
         });
         if (!result.ok) return setError(messageFor(result.problem));
@@ -227,7 +257,7 @@ export function NewBookingForm({
       const response = await fetch(`${apiBase}/bookings`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'idempotency-key': idempotencyKey.current, ...headers },
-        body: JSON.stringify({ ...slot, ...guestFields, ...(total !== null ? { totalMinor: total } : {}) }),
+        body: JSON.stringify({ ...slot, ...guestFields, ...(canPrice ? priceFields : {}) }),
       });
       const body: unknown = await response.json();
       if (!response.ok) {
@@ -350,6 +380,7 @@ export function NewBookingForm({
           ) : (
             <div className="grid gap-4 sm:grid-cols-3">
               <Input label={t('units')} type="number" value={units} onChange={setUnits} />
+              <Input label={t('people')} type="number" value={people} placeholder="0" onChange={setPeople} />
             </div>
           )}
         </section>
@@ -405,32 +436,42 @@ export function NewBookingForm({
           {!quote && !quoteError && <p className="text-sm text-tertiary">{t('summaryEmpty')}</p>}
           {quoteError && <FormAlert>{quoteError}</FormAlert>}
           {quote && (
-            <div className="flex flex-col gap-1 rounded-lg bg-secondary_subtle px-4 py-3 text-sm">
+            <div className="flex flex-col gap-1 rounded-lg bg-secondary_subtle px-4 py-3 text-sm text-secondary">
               {quote.lines.map((l) => (
-                <div key={l.categoryCode ?? 'unit'} className="flex justify-between gap-4 text-secondary">
-                  <span>
-                    {l.quantity} × {l.categoryName ?? t('perUnit')}
-                  </span>
-                  <span className="tabular-nums">{formatLira(l.quantity * l.unitPriceMinor)} TL</span>
-                </div>
+                <span key={l.categoryCode ?? 'unit'}>
+                  {l.quantity} × {l.categoryName ?? t('perUnit')}
+                </span>
               ))}
-              <div className="flex justify-between gap-4 border-t border-secondary pt-1 font-semibold text-primary">
-                <span>{t('total')}</span>
-                <span className="tabular-nums">{formatLira(quote.listTotalMinor)} TL</span>
-              </div>
+              {activity?.bookingUnit === 'RESOURCE' && Number(people) > 0 && (
+                <span>{t('peopleCount', { count: Number(people) })}</span>
+              )}
             </div>
           )}
-          {canOverride && (quote || !slotChanged) && (
+          {canPrice && (quote || !slotChanged) && (
             <div className="flex flex-col gap-4">
               <Input
-                label={t('manualTotal')}
-                hint={t('manualTotalHint')}
+                label={activity?.bookingUnit === 'RESOURCE' ? t('unitPriceResource') : t('unitPricePerson')}
                 inputMode="decimal"
-                value={manualTotal}
-                onChange={setManualTotal}
+                placeholder="0"
+                value={unitPrice}
+                onChange={(value) => {
+                  setUnitPrice(value);
+                  setTotalTyped(false);
+                }}
+              />
+              <Input
+                label={t('total')}
+                hint={totalTyped ? t('totalTypedHint') : t('totalHint')}
+                inputMode="decimal"
+                value={totalTyped ? total : computedTotal}
+                onChange={(value) => {
+                  setTotal(value);
+                  setTotalTyped(true);
+                }}
               />
             </div>
           )}
+          {forAgency && <p className="text-sm text-tertiary">{t('priceOnConfirm')}</p>}
         </section>
         {edit?.needsApproval && slotChanged && <FormAlert tone="info">{t('changeHint')}</FormAlert>}
         {forAgency && !edit && <FormAlert tone="info">{t('requestHint')}</FormAlert>}

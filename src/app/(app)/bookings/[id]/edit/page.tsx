@@ -60,8 +60,11 @@ export default async function EditBookingPage({ params }: { params: Promise<{ id
             booking.lines.filter((l) => l.categoryCode).map((l) => [l.categoryCode!, String(l.quantity)]),
           ),
         }
-      : { units: String(booking.units) }),
-    manualTotal: booking.priceOverridden ? formatLira(booking.totalMinor) : '',
+      : { units: String(booking.units), people: String(booking.participants) }),
+    // The provider's price (ADR-0014); an agency request is priced when it is confirmed, not while editing it.
+    priceable: !isAgency && booking.status === 'CONFIRMED',
+    unitPrice: booking.unitPriceMinor !== null ? formatLira(booking.unitPriceMinor) : '',
+    total: booking.unitPriceMinor === null && booking.totalMinor !== null ? formatLira(booking.totalMinor) : '',
     guest: {
       name: booking.leadGuestName,
       phone: booking.leadGuestPhone,
@@ -91,7 +94,6 @@ export default async function EditBookingPage({ params }: { params: Promise<{ id
         organizationId={active.organization.organizationId}
         activities={[option]}
         today={utcToWallTime(new Date(), TIME_ZONE).slice(0, 10)}
-        canOverride={!isAgency && active.permissions.includes('booking:update')}
         canCreate
         apiBase={isAgency ? `/api/v1/providers/${booking.providerId}` : '/api/v1'}
         forAgency={isAgency}

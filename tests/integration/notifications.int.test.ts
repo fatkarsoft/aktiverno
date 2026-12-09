@@ -1,6 +1,5 @@
 import { PubbServer } from '@pubb/sdk/server';
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
-import { PUT as putPrices } from '@/app/api/v1/activities/[id]/prices/route';
 import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
 import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/route';
 import { POST as postStatus } from '@/app/api/v1/activities/[id]/status/route';
@@ -89,13 +88,6 @@ describe('booking notifications and realtime', () => {
         body: { durationMinutes: 60, sessionCapacity: 10, maxParticipantsPerBooking: 10 },
       }),
     );
-    await ok(
-      await call(putPrices, jar, {
-        id,
-        method: 'PUT',
-        body: { prices: [{ categoryCode: 'ADULT', validFrom: null, validTo: null, amountMinor: 100_000 }] },
-      }),
-    );
     await ok(await call(postStatus, jar, { id, body: { status: 'ACTIVE' } }));
     await ok(
       await call(postSchedule, jar, {
@@ -160,7 +152,7 @@ describe('booking notifications and realtime', () => {
     );
 
     sent.length = 0;
-    await ok(await call(postConfirm, staff.jar, { id: b.id, body: {} }));
+    await ok(await call(postConfirm, staff.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
     await drain();
     const toAgency = sent.filter((m) => m.subject.includes(b.reference));
     expect(toAgency.map((m) => m.to)).toEqual([agency.email]);
@@ -176,7 +168,7 @@ describe('booking notifications and realtime', () => {
     capture();
     sent.length = 0;
     // Confirm, then change the total before the worker runs: the confirmation mail keeps the confirmed total.
-    await ok(await call(postConfirm, op.jar, { id: b.id, body: {} }));
+    await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
     await ok(await call(patchBooking, op.jar, { id: b.id, method: 'PATCH', body: { totalMinor: 150_000 } }));
     await drain();
     const mails = sent.filter((m) => m.subject.includes(b.reference));
@@ -198,7 +190,7 @@ describe('booking notifications and realtime', () => {
     const agency = await org('AGENCY');
     const a = await balloon(op.jar);
     const b = await agencyBook(agency.jar, op.organizationId, body(a));
-    await ok(await call(postConfirm, op.jar, { id: b.id, body: {} }));
+    await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
     await ok(
       await call(patchBooking, agency.jar, {
         id: b.id,
@@ -237,7 +229,7 @@ describe('booking notifications and realtime', () => {
     const a = await balloon(op.jar);
     await drain();
     capture();
-    const b = await ok(await call(postBooking, op.jar, { body: body(a) }), 201);
+    const b = await ok(await call(postBooking, op.jar, { body: { ...body(a), unitPriceMinor: 100_000 } }), 201);
     await drain();
     expect(sent.filter((m) => m.subject.includes(b.reference))).toEqual([]);
     expect(await db().outboxEvent.count({ where: { aggregateId: b.id, type: 'booking.notify' } })).toBe(0);

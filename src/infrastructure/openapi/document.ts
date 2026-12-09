@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { pricesSchema } from '@/modules/catalog';
 import {
   ORGANIZATION_KINDS,
   ROLES,
@@ -21,6 +20,7 @@ import {
   createSessionSchema,
   createUnavailabilitySchema,
   createUnitSchema,
+  priceSchema,
   quoteSchema,
   scheduleSchema,
   updatePoolSchema,
@@ -706,30 +706,6 @@ export function buildOpenApiDocument(serverUrl = '/') {
           },
         },
       },
-      '/api/v1/activities/{id}/prices': {
-        parameters: [idParameter],
-        get: {
-          operationId: 'getPrices',
-          tags: ['prices'],
-          summary: 'Price table (TRY minor units): defaults and seasons; categories still without a default',
-          responses: {
-            '200': { description: '`{ currency, prices[], missing[] }`.' },
-            '404': problemResponse('Not found.'),
-          },
-        },
-        put: {
-          operationId: 'replacePrices',
-          tags: ['prices'],
-          summary: 'Replace the price table (pricing:manage)',
-          requestBody: jsonBody(pricesSchema),
-          responses: {
-            '200': { description: 'Price table.' },
-            '422': problemResponse(
-              'Row problems at /prices/{i}/…: CATEGORY_REQUIRED, CATEGORY_NOT_ALLOWED, UNKNOWN_CATEGORY, PERIOD_INCOMPLETE, PERIOD_REVERSED, DUPLICATE_DEFAULT, PERIOD_OVERLAP, DEFAULT_MISSING.',
-            ),
-          },
-        },
-      },
       '/api/v1/bookings': {
         get: {
           operationId: 'listBookings',
@@ -769,7 +745,7 @@ export function buildOpenApiDocument(serverUrl = '/') {
             '201': { description: 'Booking.' },
             '200': { description: 'Same booking (retry with the same Idempotency-Key and body).' },
             '409': problemResponse(
-              'CAPACITY_EXCEEDED, CUTOFF_PASSED, SESSION_NOT_BOOKABLE, or CONFLICT (ACTIVITY_NOT_ACTIVE, PRICE_MISSING).',
+              'CAPACITY_EXCEEDED, CUTOFF_PASSED, SESSION_NOT_BOOKABLE, or CONFLICT (ACTIVITY_NOT_ACTIVE).',
             ),
             '422': problemResponse('Invalid body, rental rules (RENTAL_RULES) or IDEMPOTENCY_KEY_REUSED.'),
           },
@@ -779,7 +755,7 @@ export function buildOpenApiDocument(serverUrl = '/') {
         post: {
           operationId: 'quoteBooking',
           tags: ['bookings'],
-          summary: 'Price and feasibility of a booking now, without booking',
+          summary: 'Feasibility of a booking now (times, seats, resources), without booking; no price (ADR-0014)',
           requestBody: jsonBody(quoteSchema),
           responses: { '200': { description: 'Quote.' }, '409': problemResponse('Not bookable (see createBooking).') },
         },
@@ -922,10 +898,13 @@ export function buildOpenApiDocument(serverUrl = '/') {
         post: {
           operationId: 'approveBookingChange',
           tags: ['bookings'],
-          summary: "Provider approves an agency's change request (booking:update)",
+          summary:
+            "Provider approves an agency's change request (booking:update); optional price — a per-unit price follows the new count",
+          requestBody: { ...jsonBody(priceSchema), required: false },
           responses: {
             '200': { description: 'Booking.' },
             '409': problemResponse('NO_PENDING_CHANGE, HOLD_EXPIRED, CAPACITY_EXCEEDED.'),
+            '422': problemResponse('PRICE_REQUIRED (booking priced by total).'),
           },
         },
       },
@@ -995,10 +974,13 @@ export function buildOpenApiDocument(serverUrl = '/') {
         post: {
           operationId: 'confirmBooking',
           tags: ['bookings'],
-          summary: "Provider accepts an agency's pending booking while its hold runs (booking:update)",
+          summary:
+            "Provider accepts an agency's pending booking while its hold runs, at the price it enters (booking:update, ADR-0014)",
+          requestBody: jsonBody(priceSchema),
           responses: {
             '200': { description: 'Booking.' },
             '409': problemResponse('INVALID_STATE_TRANSITION (NOT_PENDING, HOLD_EXPIRED).'),
+            '422': problemResponse('PRICE_REQUIRED.'),
           },
         },
       },
@@ -1028,7 +1010,7 @@ export function buildOpenApiDocument(serverUrl = '/') {
         get: {
           operationId: 'listProviderActivities',
           tags: ['agency'],
-          summary: "A provider and its activities on sale, with today's prices (agencies)",
+          summary: 'A provider and its activities on sale, without prices (agencies, ADR-0014)',
           responses: { '200': { description: '`{ provider, activities }`.' }, '404': problemResponse('Not found.') },
         },
       },
@@ -1093,7 +1075,9 @@ export function buildOpenApiDocument(serverUrl = '/') {
             '200': { description: 'Same booking (retry with the same Idempotency-Key and body).' },
             '404': problemResponse('Provider not found or not active.'),
             '409': problemResponse('See createBooking.'),
-            '422': problemResponse('Invalid body (no manual total for agencies) or IDEMPOTENCY_KEY_REUSED.'),
+            '422': problemResponse(
+              'Invalid body (agencies send no price; PARTICIPANTS_REQUIRED for bookings by resource count) or IDEMPOTENCY_KEY_REUSED.',
+            ),
           },
         },
       },
