@@ -72,6 +72,7 @@ export {
   authorizeSupport,
   listOwnSupportAccesses,
   startSupportAccessSchema,
+  supportAccessListSchema,
   SUPPORT_ACCESS_MINUTES,
   type SupportAccessView,
   type SupportContext,

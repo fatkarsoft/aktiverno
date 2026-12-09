@@ -200,7 +200,7 @@ specific unit assignment is not needed for now.
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| SPR-011-T001 | Admin user management: list/search users, detail (memberships, sessions), block/unblock (sessions revoked, sign-in refused), revoke sessions, set-password link; audited | IN_REVIEW | `platform-admin.int.test.ts` ✓; browser run ✓ |
-| SPR-011-T002 | Platform audit viewer `/admin/audit` (filters, cursor pagination; organization detail links to it); reads audited; admin page views hidden by default | IN_REVIEW | `platform-admin.int.test.ts` ✓; browser run ✓ |
-| SPR-011-T003 | Support access (Q-13, ADR-0013): reason + time limit, read-only booking list/detail of one organization, every read audited; owners see support accesses | IN_REVIEW | `platform-admin.int.test.ts` ✓; browser run ✓ |
+| SPR-011-T001 | Admin user management: list/search users, detail (memberships, sessions), block/unblock (sessions revoked, sign-in refused), revoke sessions, set-password link; audited | DONE | `platform-admin.int.test.ts` ✓; browser run ✓ (PR #32) |
+| SPR-011-T002 | Platform audit viewer `/admin/audit` (filters, cursor pagination; organization detail links to it); reads audited; admin page views hidden by default | DONE | `platform-admin.int.test.ts` ✓; browser run ✓ (PR #32) |
+| SPR-011-T003 | Support access (Q-13, ADR-0013): reason + time limit, read-only booking list/detail of one organization, every read audited; owners see support accesses | DONE | `platform-admin.int.test.ts` ✓; browser run ✓ (PR #32) |
 | SPR-011-T004 | Subscriptions/plans (FR-ADM-02) | DEFERRED | owner 2026-12-09: later |

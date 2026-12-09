@@ -478,8 +478,12 @@ export function buildOpenApiDocument(serverUrl = '/') {
           operationId: 'listOwnSupportAccesses',
           tags: ['organizations'],
           summary: 'Who from Aktiverno opened support access to the active organization, when and why (audit:read)',
+          parameters: [
+            { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100 } },
+            { name: 'cursor', in: 'query', required: false, schema: { type: 'string' } },
+          ],
           responses: {
-            '200': { description: '`{ data: SupportAccess[] }`.' },
+            '200': { description: '`{ data: SupportAccess[], nextCursor }`, newest first.' },
             '403': problemResponse('No permission.'),
           },
         },

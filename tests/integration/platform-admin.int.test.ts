@@ -260,9 +260,13 @@ describe('platform administration', () => {
     ]);
     expect(reads[2]!.changes).toMatchObject({ supportAccessId: access.id });
 
-    // the owner sees who looked and why
-    const seen = await ok(await call(ownSupportAccesses, op.jar));
-    expect(seen.data).toContainEqual(expect.objectContaining({ id: access.id, admin: 'Platform Admin', active: true }));
+    // the owner sees who looked and why, the whole history page by page
+    const seen = await ok(await call(ownSupportAccesses, op.jar, { query: 'limit=20' }));
+    expect(seen.data).toHaveLength(20);
+    expect(seen.data.map((a: { id: string }) => a.id)).not.toContain(access.id);
+    const older = await ok(await call(ownSupportAccesses, op.jar, { query: `limit=20&cursor=${seen.nextCursor}` }));
+    expect(older.data).toEqual([expect.objectContaining({ id: access.id, admin: 'Platform Admin', active: true })]);
+    expect(older.nextCursor).toBeNull();
 
     // ending (or expiry) closes the door
     await ok(await call(endSupport, admin.jar, { params, method: 'DELETE' }), 204);
