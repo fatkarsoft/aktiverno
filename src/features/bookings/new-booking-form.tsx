@@ -250,195 +250,206 @@ export function NewBookingForm({
 
   const section = 'flex flex-col gap-4 rounded-xl border border-secondary bg-primary p-4 shadow-xs md:p-6';
   return (
-    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-6">
-      <section className={section}>
-        <h2 className="text-md font-semibold text-primary">{t('when')}</h2>
-        <NativeSelect
-          label={t('activity')}
-          value={activityId}
-          onChange={(event) => {
-            setActivityId(event.target.value);
-            setCounts({});
-            setSessionId('');
-          }}
-          options={activities.map((a) => ({ value: a.id, label: a.name }))}
-          disabled={!!edit}
-        />
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Input
-            label={t('date')}
-            type="date"
-            value={date}
-            onChange={(value) => {
-              setDate(value);
+    <form
+      onSubmit={(e) => void submit(e)}
+      className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)] 2xl:grid-cols-[minmax(0,1fr)_440px]"
+    >
+      <div className="flex min-w-0 flex-col gap-6">
+        <section className={section}>
+          <h2 className="text-md font-semibold text-primary">{t('when')}</h2>
+          <NativeSelect
+            label={t('activity')}
+            value={activityId}
+            onChange={(event) => {
+              setActivityId(event.target.value);
+              setCounts({});
               setSessionId('');
             }}
-            isRequired
-            hideRequiredIndicator
+            options={activities.map((a) => ({ value: a.id, label: a.name }))}
+            disabled={!!edit}
           />
-          {activity?.bookingMode === 'RENTAL' && (
-            <>
-              <Input
-                label={t('start')}
-                type="time"
-                value={start}
-                onChange={setStart}
-                isRequired
-                hideRequiredIndicator
-              />
-              <Input label={t('end')} type="time" value={end} onChange={setEnd} isRequired hideRequiredIndicator />
-            </>
-          )}
-        </div>
-        {activity?.bookingMode === 'SESSION' && (
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium text-secondary">{t('time')}</span>
-            {sessions === null ? (
-              <span className="text-sm text-tertiary">{t('loading')}</span>
-            ) : sessions.length === 0 ? (
-              <span className="text-sm text-tertiary">{t('noTimes')}</span>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {sessions.map((s) => (
-                  <button
-                    key={s.sessionId}
-                    type="button"
-                    disabled={!s.bookable}
-                    onClick={() => setSessionId(s.sessionId)}
-                    className={cx(
-                      'flex flex-col items-start rounded-lg border px-3 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50',
-                      sessionId === s.sessionId
-                        ? 'border-brand bg-brand-primary text-brand-secondary'
-                        : 'border-secondary hover:bg-primary_hover',
-                    )}
-                  >
-                    <span className="font-semibold tabular-nums">{s.start.slice(11)}</span>
-                    <span className="text-xs text-tertiary">
-                      {s.bookable
-                        ? s.remaining === null
-                          ? t('open')
-                          : t('left', { count: s.remaining })
-                        : t(`unavailable.${s.reason ?? 'FULL'}`)}
-                    </span>
-                  </button>
-                ))}
-              </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input
+              label={t('date')}
+              type="date"
+              value={date}
+              onChange={(value) => {
+                setDate(value);
+                setSessionId('');
+              }}
+              isRequired
+              hideRequiredIndicator
+            />
+            {activity?.bookingMode === 'RENTAL' && (
+              <>
+                <Input
+                  label={t('start')}
+                  type="time"
+                  value={start}
+                  onChange={setStart}
+                  isRequired
+                  hideRequiredIndicator
+                />
+                <Input label={t('end')} type="time" value={end} onChange={setEnd} isRequired hideRequiredIndicator />
+              </>
             )}
           </div>
-        )}
-      </section>
-
-      <section className={section}>
-        <h2 className="text-md font-semibold text-primary">{t('what')}</h2>
-        {activity?.bookingUnit === 'PARTICIPANT' ? (
-          <div className="grid gap-4 sm:grid-cols-3">
-            {activity.categories.map((c) => (
-              <Input
-                key={c.code}
-                label={c.name}
-                type="number"
-                value={counts[c.code] ?? ''}
-                placeholder="0"
-                onChange={(v) => setCounts((current) => ({ ...current, [c.code]: v }))}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Input label={t('units')} type="number" value={units} onChange={setUnits} />
-          </div>
-        )}
-        {quoteError && <FormAlert>{quoteError}</FormAlert>}
-        {quote && (
-          <div className="flex flex-col gap-1 rounded-lg bg-secondary_subtle px-4 py-3 text-sm">
-            {quote.lines.map((l) => (
-              <div key={l.categoryCode ?? 'unit'} className="flex justify-between gap-4 text-secondary">
-                <span>
-                  {l.quantity} × {l.categoryName ?? t('perUnit')}
-                </span>
-                <span className="tabular-nums">{formatLira(l.quantity * l.unitPriceMinor)} TL</span>
-              </div>
-            ))}
-            <div className="flex justify-between gap-4 border-t border-secondary pt-1 font-semibold text-primary">
-              <span>{t('total')}</span>
-              <span className="tabular-nums">{formatLira(quote.listTotalMinor)} TL</span>
+          {activity?.bookingMode === 'SESSION' && (
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium text-secondary">{t('time')}</span>
+              {sessions === null ? (
+                <span className="text-sm text-tertiary">{t('loading')}</span>
+              ) : sessions.length === 0 ? (
+                <span className="text-sm text-tertiary">{t('noTimes')}</span>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {sessions.map((s) => (
+                    <button
+                      key={s.sessionId}
+                      type="button"
+                      disabled={!s.bookable}
+                      onClick={() => setSessionId(s.sessionId)}
+                      className={cx(
+                        'flex flex-col items-start rounded-lg border px-3 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50',
+                        sessionId === s.sessionId
+                          ? 'border-brand bg-brand-primary text-brand-secondary'
+                          : 'border-secondary hover:bg-primary_hover',
+                      )}
+                    >
+                      <span className="font-semibold tabular-nums">{s.start.slice(11)}</span>
+                      <span className="text-xs text-tertiary">
+                        {s.bookable
+                          ? s.remaining === null
+                            ? t('open')
+                            : t('left', { count: s.remaining })
+                          : t(`unavailable.${s.reason ?? 'FULL'}`)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
-        )}
-        {canOverride && (quote || !slotChanged) && (
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Input
-              label={t('manualTotal')}
-              hint={t('manualTotalHint')}
-              inputMode="decimal"
-              value={manualTotal}
-              onChange={setManualTotal}
-            />
-          </div>
-        )}
-      </section>
-
-      <section className={section}>
-        <h2 className="text-md font-semibold text-primary">{t('guest')}</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input
-            label={t('guestName')}
-            value={guest.name}
-            onChange={(name) => setGuest((g) => ({ ...g, name }))}
-            isRequired
-            hideRequiredIndicator
-            maxLength={120}
-          />
-          <Input
-            label={t('guestPhone')}
-            type="tel"
-            placeholder="+90 5xx xxx xx xx"
-            value={guest.phone}
-            onChange={(phone) => setGuest((g) => ({ ...g, phone }))}
-            isRequired
-            hideRequiredIndicator
-            maxLength={40}
-          />
-          <Input
-            label={t('pickup')}
-            value={guest.pickup}
-            onChange={(pickup) => setGuest((g) => ({ ...g, pickup }))}
-            maxLength={500}
-          />
-          <Input
-            label={t('notes')}
-            value={guest.notes}
-            onChange={(notes) => setGuest((g) => ({ ...g, notes }))}
-            maxLength={2000}
-          />
-          {forAgency && (
-            <Input
-              label={t('agencyReference')}
-              value={guest.reference}
-              onChange={(reference) => setGuest((g) => ({ ...g, reference }))}
-              maxLength={60}
-            />
           )}
-        </div>
-      </section>
+        </section>
 
-      {edit?.needsApproval && slotChanged && <FormAlert tone="info">{t('changeHint')}</FormAlert>}
-      {forAgency && !edit && <FormAlert tone="info">{t('requestHint')}</FormAlert>}
-      {error && <FormAlert>{error}</FormAlert>}
-      <div className="flex justify-end gap-3">
-        <Button color="secondary" size="lg" href={backHref}>
-          {t('cancel')}
-        </Button>
-        <Button type="submit" size="lg" isLoading={busy} isDisabled={slotChanged && !quote} showTextWhileLoading>
-          {edit
-            ? edit.needsApproval && slotChanged
-              ? t('submitChangeRequest')
-              : t('save')
-            : forAgency
-              ? t('submitRequest')
-              : t('submit')}
-        </Button>
+        <section className={section}>
+          <h2 className="text-md font-semibold text-primary">{t('what')}</h2>
+          {activity?.bookingUnit === 'PARTICIPANT' ? (
+            <div className="grid gap-4 sm:grid-cols-3">
+              {activity.categories.map((c) => (
+                <Input
+                  key={c.code}
+                  label={c.name}
+                  type="number"
+                  value={counts[c.code] ?? ''}
+                  placeholder="0"
+                  onChange={(v) => setCounts((current) => ({ ...current, [c.code]: v }))}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Input label={t('units')} type="number" value={units} onChange={setUnits} />
+            </div>
+          )}
+        </section>
+
+        <section className={section}>
+          <h2 className="text-md font-semibold text-primary">{t('guest')}</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label={t('guestName')}
+              value={guest.name}
+              onChange={(name) => setGuest((g) => ({ ...g, name }))}
+              isRequired
+              hideRequiredIndicator
+              maxLength={120}
+            />
+            <Input
+              label={t('guestPhone')}
+              type="tel"
+              placeholder="+90 5xx xxx xx xx"
+              value={guest.phone}
+              onChange={(phone) => setGuest((g) => ({ ...g, phone }))}
+              isRequired
+              hideRequiredIndicator
+              maxLength={40}
+            />
+            <Input
+              label={t('pickup')}
+              value={guest.pickup}
+              onChange={(pickup) => setGuest((g) => ({ ...g, pickup }))}
+              maxLength={500}
+            />
+            <Input
+              label={t('notes')}
+              value={guest.notes}
+              onChange={(notes) => setGuest((g) => ({ ...g, notes }))}
+              maxLength={2000}
+            />
+            {forAgency && (
+              <Input
+                label={t('agencyReference')}
+                value={guest.reference}
+                onChange={(reference) => setGuest((g) => ({ ...g, reference }))}
+                maxLength={60}
+              />
+            )}
+          </div>
+        </section>
       </div>
+      {/* Wide screens: price summary and actions stay in view on the right (owner request 2026-12-09). */}
+      <aside className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-24">
+        <section className={section}>
+          <h2 className="text-md font-semibold text-primary">{t('summary')}</h2>
+          {!quote && !quoteError && <p className="text-sm text-tertiary">{t('summaryEmpty')}</p>}
+          {quoteError && <FormAlert>{quoteError}</FormAlert>}
+          {quote && (
+            <div className="flex flex-col gap-1 rounded-lg bg-secondary_subtle px-4 py-3 text-sm">
+              {quote.lines.map((l) => (
+                <div key={l.categoryCode ?? 'unit'} className="flex justify-between gap-4 text-secondary">
+                  <span>
+                    {l.quantity} × {l.categoryName ?? t('perUnit')}
+                  </span>
+                  <span className="tabular-nums">{formatLira(l.quantity * l.unitPriceMinor)} TL</span>
+                </div>
+              ))}
+              <div className="flex justify-between gap-4 border-t border-secondary pt-1 font-semibold text-primary">
+                <span>{t('total')}</span>
+                <span className="tabular-nums">{formatLira(quote.listTotalMinor)} TL</span>
+              </div>
+            </div>
+          )}
+          {canOverride && (quote || !slotChanged) && (
+            <div className="flex flex-col gap-4">
+              <Input
+                label={t('manualTotal')}
+                hint={t('manualTotalHint')}
+                inputMode="decimal"
+                value={manualTotal}
+                onChange={setManualTotal}
+              />
+            </div>
+          )}
+        </section>
+        {edit?.needsApproval && slotChanged && <FormAlert tone="info">{t('changeHint')}</FormAlert>}
+        {forAgency && !edit && <FormAlert tone="info">{t('requestHint')}</FormAlert>}
+        {error && <FormAlert>{error}</FormAlert>}
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end xl:flex-col-reverse xl:items-stretch">
+          <Button color="secondary" size="lg" href={backHref}>
+            {t('cancel')}
+          </Button>
+          <Button type="submit" size="lg" isLoading={busy} isDisabled={slotChanged && !quote} showTextWhileLoading>
+            {edit
+              ? edit.needsApproval && slotChanged
+                ? t('submitChangeRequest')
+                : t('save')
+              : forAgency
+                ? t('submitRequest')
+                : t('submit')}
+          </Button>
+        </div>
+      </aside>
     </form>
   );
 }

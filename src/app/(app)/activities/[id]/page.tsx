@@ -29,7 +29,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
     getPrices(active, id),
   ]);
   return (
-    <div className="max-w-5xl">
+    <div>
       <ActivityEditor
         // remount per organization and activity (form state never carries over)
         key={`${active.organization.organizationId}:${id}`}

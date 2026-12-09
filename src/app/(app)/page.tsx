@@ -1,3 +1,4 @@
+import { BankNote01, Bell01, CalendarCheck01, Hourglass03, Users01 } from '@untitledui/icons';
 import { getTranslations } from 'next-intl/server';
 import { BookingRows, Kpi, Panel, SessionsToday, WeekStrip } from '@/features/dashboard/dashboard-parts';
 import { requireWorkspace } from '@/features/organizations/workspace';
@@ -26,9 +27,10 @@ export default async function HomePage() {
       </div>
       {board?.kind === 'PROVIDER' && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Kpi label={th('todayBookings')} value={board.todayBookings} />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:gap-6">
+            <Kpi label={th('todayBookings')} value={board.todayBookings} icon={CalendarCheck01} />
             <Kpi
+              icon={Users01}
               label={th('todayPeople')}
               value={board.todayPeople}
               hint={
@@ -37,8 +39,9 @@ export default async function HomePage() {
                   : undefined
               }
             />
-            <Kpi label={th('todayRevenue')} value={`${formatLira(board.todayRevenueMinor)} TL`} />
+            <Kpi label={th('todayRevenue')} value={`${formatLira(board.todayRevenueMinor)} TL`} icon={BankNote01} />
             <Kpi
+              icon={Bell01}
               label={th('pending')}
               value={board.pendingDecisions}
               action={
@@ -53,20 +56,24 @@ export default async function HomePage() {
               }
             />
           </div>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title={th('sessionsTitle')}>
-              <SessionsToday sessions={board.sessions} />
-            </Panel>
-            <Panel
-              title={th('nextTitle')}
-              action={
-                <Button size="sm" color="link-color" href="/bookings">
-                  {th('allBookings')}
-                </Button>
-              }
-            >
-              <BookingRows bookings={board.next} isAgency={false} empty={th('nextEmpty')} />
-            </Panel>
+          <div className="grid gap-6 xl:grid-cols-5">
+            <div className="xl:col-span-3">
+              <Panel title={th('sessionsTitle')}>
+                <SessionsToday sessions={board.sessions} />
+              </Panel>
+            </div>
+            <div className="xl:col-span-2">
+              <Panel
+                title={th('nextTitle')}
+                action={
+                  <Button size="sm" color="link-color" href="/bookings">
+                    {th('allBookings')}
+                  </Button>
+                }
+              >
+                <BookingRows bookings={board.next} isAgency={false} empty={th('nextEmpty')} />
+              </Panel>
+            </div>
           </div>
           <Panel
             title={th('weekTitle')}
@@ -82,9 +89,10 @@ export default async function HomePage() {
       )}
       {board?.kind === 'AGENCY' && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <Kpi label={th('upcoming')} value={board.upcomingBookings} />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:gap-6">
+            <Kpi label={th('upcoming')} value={board.upcomingBookings} icon={CalendarCheck01} />
             <Kpi
+              icon={Hourglass03}
               label={th('waiting')}
               value={board.waiting}
               action={
@@ -103,28 +111,26 @@ export default async function HomePage() {
               }
             />
           </div>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Panel
-              title={th('agencyNextTitle')}
-              action={
-                <Button size="sm" color="link-color" href="/bookings">
-                  {th('allBookings')}
-                </Button>
-              }
-            >
-              <BookingRows bookings={board.next} isAgency empty={th('agencyNextEmpty')} />
-            </Panel>
-            <Panel
-              title={th('weekTitle')}
-              action={
-                <Button size="sm" color="link-color" href="/calendar">
-                  {th('openCalendar')}
-                </Button>
-              }
-            >
-              <WeekStrip week={board.week} today={board.today} />
-            </Panel>
-          </div>
+          <Panel
+            title={th('agencyNextTitle')}
+            action={
+              <Button size="sm" color="link-color" href="/bookings">
+                {th('allBookings')}
+              </Button>
+            }
+          >
+            <BookingRows bookings={board.next} isAgency empty={th('agencyNextEmpty')} />
+          </Panel>
+          <Panel
+            title={th('weekTitle')}
+            action={
+              <Button size="sm" color="link-color" href="/calendar">
+                {th('openCalendar')}
+              </Button>
+            }
+          >
+            <WeekStrip week={board.week} today={board.today} />
+          </Panel>
         </>
       )}
     </div>

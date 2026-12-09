@@ -24,7 +24,7 @@ export default async function PoolPage({ params }: { params: Promise<{ id: strin
   });
   if (!detail) notFound();
   return (
-    <div className="max-w-5xl">
+    <div>
       <PoolDetail
         key={`${active.organization.organizationId}:${id}`}
         organizationId={active.organization.organizationId}

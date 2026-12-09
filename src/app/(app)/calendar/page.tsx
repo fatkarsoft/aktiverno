@@ -110,18 +110,18 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       </div>
       <BookingFilters activities={activities} parties={parties} isAgency={isAgency} showStatus />
       {more && <p className="text-sm text-warning-primary">{t('more', { count: `${MAX}+`, shown: MAX })}</p>}
-      <div className="grid gap-3 md:grid-cols-7">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 2xl:gap-4">
         {days.map((day, i) => {
           const items = shown.filter((b) => b.start.slice(0, 10) === day);
           return (
             <section
               key={day}
               className={cx(
-                'flex min-h-40 flex-col gap-2 rounded-xl border bg-primary p-2 shadow-xs',
+                'flex min-h-40 flex-col gap-2 rounded-xl border bg-primary p-2 shadow-xs md:p-3 xl:min-h-[calc(100dvh-20rem)]',
                 day === today ? 'border-brand' : 'border-secondary',
               )}
             >
-              <h2 className="flex items-baseline justify-between px-1 text-sm">
+              <h2 className="flex items-baseline justify-between px-1 text-sm 2xl:text-md">
                 <span className={cx('font-semibold', day === today ? 'text-brand-secondary' : 'text-primary')}>
                   {weekdays[i]} {dm(day)}
                 </span>
@@ -135,7 +135,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                     <li key={b.id}>
                       <Link
                         href={`/bookings/${b.id}`}
-                        className="flex flex-col gap-1 rounded-lg border border-secondary bg-primary px-2 py-1.5 text-xs outline-focus-ring hover:bg-primary_hover focus-visible:outline-2"
+                        className="flex flex-col gap-1 rounded-lg border border-secondary bg-primary px-2.5 py-2 text-xs outline-focus-ring hover:bg-primary_hover focus-visible:outline-2 2xl:text-sm"
                       >
                         <span className="font-semibold text-primary tabular-nums">
                           {b.start.slice(11)}–{b.end.slice(11)}

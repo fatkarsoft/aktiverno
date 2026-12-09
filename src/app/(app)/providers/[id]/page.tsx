@@ -29,7 +29,7 @@ export default async function ProviderPage({ params }: { params: Promise<{ id: s
   const { provider, activities } = result;
   const canBook = active.permissions.includes('booking:create');
   return (
-    <div className="flex max-w-6xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <Button
         color="link-gray"
         size="sm"
@@ -53,7 +53,7 @@ export default async function ProviderPage({ params }: { params: Promise<{ id: s
           <p className="text-md font-semibold text-primary">{t('noActivities')}</p>
         </section>
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {activities.map((a) => (
             <li key={a.id} className="flex flex-col gap-3 rounded-xl border border-secondary bg-primary p-5 shadow-xs">
               <div className="flex flex-wrap items-center gap-2">

@@ -18,7 +18,7 @@ export default async function ProvidersPage() {
   if (active.organization.kind !== 'AGENCY') redirect('/');
   const providers = await listProviders(active);
   return (
-    <div className="flex max-w-6xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-display-xs font-semibold text-primary">{t('title')}</h1>
         <p className="text-md text-tertiary">{t('subtitle')}</p>
@@ -29,7 +29,7 @@ export default async function ProvidersPage() {
           <p className="text-md font-semibold text-primary">{t('empty')}</p>
         </section>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {providers.map((p) => (
             <li key={p.id}>
               <Link

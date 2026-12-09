@@ -119,46 +119,48 @@ export function AdminOrganizationDetail({
       {notice && <FormAlert tone="info">{notice}</FormAlert>}
       {issued && <SetPasswordLinkBox link={issued.link} name={issued.name} />}
 
-      <section className="flex flex-col gap-4 rounded-xl border border-secondary bg-primary p-4 shadow-xs md:p-6">
-        <h2 className="text-md font-semibold text-primary">{t('detail.profile')}</h2>
-        <dl className="grid gap-4 sm:grid-cols-2">
-          {rows.map(([label, value]) => (
-            <div key={label} className="flex flex-col gap-1">
-              <dt className="text-sm text-tertiary">{label}</dt>
-              <dd className="text-sm font-medium text-primary">{value || '—'}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <section className="flex flex-col gap-4">
-        <h2 className="text-md font-semibold text-primary">{t('detail.members')}</h2>
-        <ul className="divide-y divide-secondary overflow-hidden rounded-xl border border-secondary bg-primary shadow-xs">
-          {members.map((member) => (
-            <li
-              key={member.memberId}
-              className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-6"
-            >
-              <div className="flex min-w-0 flex-col">
-                <span className="truncate text-sm font-semibold text-primary">{member.name}</span>
-                <span className="truncate text-sm text-tertiary">
-                  {member.email} · {member.role ? tOrg(`roles.${member.role}`) : '—'}
-                </span>
+      {/* Wide screens: profile and members side by side (owner request 2026-12-09). */}
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+        <section className="flex flex-col gap-4 rounded-xl border border-secondary bg-primary p-4 shadow-xs md:p-6">
+          <h2 className="text-md font-semibold text-primary">{t('detail.profile')}</h2>
+          <dl className="grid gap-4 sm:grid-cols-2">
+            {rows.map(([label, value]) => (
+              <div key={label} className="flex flex-col gap-1">
+                <dt className="text-sm text-tertiary">{label}</dt>
+                <dd className="text-sm font-medium text-primary">{value || '—'}</dd>
               </div>
-              {!member.passwordSet && (
-                <div className="flex items-center gap-3">
-                  <Badge color="warning" size="sm">
-                    {t('detail.passwordPending')}
-                  </Badge>
-                  <Button size="sm" color="secondary" isDisabled={busy} onPress={() => void newLink(member)}>
-                    {t('detail.newLink')}
-                  </Button>
+            ))}
+          </dl>
+        </section>
+        <section className="flex flex-col gap-4">
+          <h2 className="text-md font-semibold text-primary">{t('detail.members')}</h2>
+          <ul className="divide-y divide-secondary overflow-hidden rounded-xl border border-secondary bg-primary shadow-xs">
+            {members.map((member) => (
+              <li
+                key={member.memberId}
+                className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-6"
+              >
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate text-sm font-semibold text-primary">{member.name}</span>
+                  <span className="truncate text-sm text-tertiary">
+                    {member.email} · {member.role ? tOrg(`roles.${member.role}`) : '—'}
+                  </span>
                 </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+                {!member.passwordSet && (
+                  <div className="flex items-center gap-3">
+                    <Badge color="warning" size="sm">
+                      {t('detail.passwordPending')}
+                    </Badge>
+                    <Button size="sm" color="secondary" isDisabled={busy} onPress={() => void newLink(member)}>
+                      {t('detail.newLink')}
+                    </Button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </div>
   );
 }

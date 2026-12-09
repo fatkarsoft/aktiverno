@@ -72,7 +72,7 @@ export default async function EditBookingPage({ params }: { params: Promise<{ id
     needsApproval: isAgency && booking.status === 'CONFIRMED',
   };
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <Button
         color="link-gray"
         size="sm"

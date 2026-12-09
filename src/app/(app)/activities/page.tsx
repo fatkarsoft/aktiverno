@@ -21,7 +21,7 @@ export default async function ActivitiesPage() {
   if (active.organization.kind !== 'PROVIDER') return <ProviderOnlyNotice />;
   const activities = await listActivities(active);
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-display-xs font-semibold text-primary">{t('title')}</h1>
         <p className="text-md text-tertiary">{t('subtitle')}</p>
