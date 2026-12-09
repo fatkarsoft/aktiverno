@@ -35,7 +35,11 @@ SPR-009 → IN_REVIEW: booking emails and realtime refresh.
   `RealtimeRefresher` in the app layout (refresh on events / reconnect, 60 s polling while not live), booking form refetches
   times and price on `availability.changed` of its activity (`availabilityChannel` prop).
 - Dependency: `@pubb/sdk` 0.3.0 (exact).
-- Commands: `pnpm check` ✓ (158 unit); `pnpm test:integration` ✓ (107, 16 files; new `notifications.int.test.ts` 3 tests);
+- PR #24 review P2s fixed in the follow-up PR: the form refetches on any provider availability change (shared pools), polls
+  while its channel is not live and catches up when it becomes live; the page refresher refreshes on every (re)subscription;
+  provider price-only changes notify the agency (`booking.price_changed`); notify events carry a snapshot of the booking (and
+  change) as of the action, so emails never describe later state.
+- Commands: `pnpm check` ✓ (158 unit); `pnpm test:integration` ✓ (108, 16 files; `notifications.int.test.ts` 4 tests);
   `pnpm build` ✓; browser smoke as agency: pages load without console errors; the sandbox cannot reach `ws.pubb.io`, so the live
   path was not exercised here (fallback polling active).
 

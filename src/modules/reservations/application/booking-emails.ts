@@ -89,6 +89,11 @@ function copyFor(action: string, d: BookingEmailData): Copy | null {
         subject: `Randevunuz değiştirildi — ${ref}`,
         lines: [`${d.providerName} randevunuzu güncelledi. Güncel hali:`, summary(d)],
       };
+    case 'booking.price_changed':
+      return {
+        subject: `Randevunuzun tutarı değişti — ${ref}`,
+        lines: [`${d.providerName} randevunuzun tutarını güncelledi.`, summary(d)],
+      };
     case 'booking.change_approved':
       return {
         subject: `Değişiklik talebiniz onaylandı — ${ref}`,

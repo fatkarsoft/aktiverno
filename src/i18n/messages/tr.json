@@ -769,7 +769,8 @@
         "change_expired": "Değişiklik talebi süresi içinde onaylanmadığı için düştü",
         "completed": "Tamamlandı olarak işaretlendi",
         "no_show": "Gelmedi olarak işaretlendi",
-        "other": "İşlem"
+        "other": "İşlem",
+        "price_changed": "Tutar değiştirildi"
       }
     },
     "agencySubtitle": "Acentenizin aldığı randevular, başlangıç saatine göre.",

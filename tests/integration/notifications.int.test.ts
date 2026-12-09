@@ -6,6 +6,7 @@ import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/rou
 import { POST as postStatus } from '@/app/api/v1/activities/[id]/status/route';
 import { POST as postActivity } from '@/app/api/v1/activities/route';
 import { POST as postConfirm } from '@/app/api/v1/bookings/[id]/confirm/route';
+import { PATCH as patchBooking } from '@/app/api/v1/bookings/[id]/route';
 import { POST as postBooking } from '@/app/api/v1/bookings/route';
 import { POST as postAgencyBooking } from '@/app/api/v1/providers/[providerId]/bookings/route';
 import { POST as postRealtimeAuth } from '@/app/api/realtime/auth/route';
@@ -164,6 +165,32 @@ describe('booking notifications and realtime', () => {
     const toAgency = sent.filter((m) => m.subject.includes(b.reference));
     expect(toAgency.map((m) => m.to)).toEqual([agency.email]);
     expect(toAgency[0]!.subject).toBe(`Aktiverno — Randevunuz onaylandı — ${b.reference}`);
+  });
+
+  it('describes each action as it was, and tells the agency about a new price', async () => {
+    const op = await org('PROVIDER');
+    const agency = await org('AGENCY');
+    const a = await balloon(op.jar);
+    const b = await agencyBook(agency.jar, op.organizationId, body(a));
+    await drain();
+    capture();
+    sent.length = 0;
+    // Confirm, then change the total before the worker runs: the confirmation mail keeps the confirmed total.
+    await ok(await call(postConfirm, op.jar, { id: b.id, body: {} }));
+    await ok(await call(patchBooking, op.jar, { id: b.id, method: 'PATCH', body: { totalMinor: 150_000 } }));
+    await drain();
+    const mails = sent.filter((m) => m.subject.includes(b.reference));
+    expect(mails.map((m) => m.subject)).toEqual([
+      `Aktiverno — Randevunuz onaylandı — ${b.reference}`,
+      `Aktiverno — Randevunuzun tutarı değişti — ${b.reference}`,
+    ]);
+    expect(mails[0]!.text).toContain('2.000 TL');
+    expect(mails[1]!.text).toContain('1.500 TL');
+    // Guest details alone are no news for the agency.
+    sent.length = 0;
+    await ok(await call(patchBooking, op.jar, { id: b.id, method: 'PATCH', body: { notes: 'Kapıda bekleyin' } }));
+    await drain();
+    expect(sent.filter((m) => m.subject.includes(b.reference))).toEqual([]);
   });
 
   it('sends no email for the provider’s own direct bookings', async () => {
