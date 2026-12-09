@@ -213,8 +213,8 @@ breakdowns by day/month, activity, agency (providers) / provider (agencies) and 
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| SPR-012-T001 | Booking/revenue report `GET /reports/bookings` (groupBy day, month, activity, party, staff; `report:read` all, `report:read-own` own entries) | IN_REVIEW | `reports.int.test.ts` ✓ |
-| SPR-012-T002 | Occupancy report `GET /reports/occupancy` (providers): time-slot capacity by day/activity, resource pools (daily peak, used days, resource-hours) | IN_REVIEW | `reports.int.test.ts` ✓ |
-| SPR-012-T003 | CSV export (report table and booking list; Excel-friendly; export audited) | IN_REVIEW | `csv.test.ts`, `reports.int.test.ts` ✓ |
-| SPR-012-T004 | Raporlar screen (period presets, KPI cards, bars, tables, downloads), navigation by permission | IN_REVIEW | browser run ✓ (provider, agency; 1440/390) |
-| SPR-012-T005 | Admin overview (FR-RPT-03): active organizations/agencies, active users, bookings and amount of the last 30 days | IN_REVIEW | `reports.int.test.ts` ✓; browser run ✓ |
+| SPR-012-T001 | Booking/revenue report `GET /reports/bookings` (groupBy day, month, activity, party, staff; `report:read` all, `report:read-own` own entries) | DONE | `reports.int.test.ts` ✓ (PR #34) |
+| SPR-012-T002 | Occupancy report `GET /reports/occupancy` (providers): time-slot capacity by day/activity, resource pools (daily peak, used days, resource-hours) | DONE | `reports.int.test.ts` ✓ (PR #34) |
+| SPR-012-T003 | CSV export (report table and booking list; Excel-friendly; export audited) | DONE | `csv.test.ts`, `reports.int.test.ts` ✓ (PR #34) |
+| SPR-012-T004 | Raporlar screen (period presets, KPI cards, bars, tables, downloads), navigation by permission | DONE | browser run ✓ (provider, agency; 1440/390) (PR #34) |
+| SPR-012-T005 | Admin overview (FR-RPT-03): active organizations/agencies, active users, bookings and amount of the last 30 days | DONE | `reports.int.test.ts` ✓; browser run ✓ (PR #34; active-user metric fixed in the follow-up) |

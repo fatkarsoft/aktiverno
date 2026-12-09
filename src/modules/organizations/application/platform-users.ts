@@ -323,8 +323,14 @@ export async function adminPlatformCounts(ctx: AuthenticatedContext): Promise<Pl
     db().organizationProfile.groupBy({ by: ['kind', 'status'], _count: { _all: true } }),
     db().user.count({ where: { isPlatformAdmin: false } }),
     db().user.count({ where: { isPlatformAdmin: false, disabledAt: { not: null } } }),
-    // A session is refreshed daily while used (Better Auth `updateAge`): recent `updated_at` = recently active.
-    db().user.count({ where: { isPlatformAdmin: false, sessions: { some: { updatedAt: { gte: since } } } } }),
+    // Active = signed in within 30 days, or used a session that was refreshed within 30 days (Better Auth refreshes a
+    // used session daily). The sign-in time survives signing out, which deletes the session.
+    db().user.count({
+      where: {
+        isPlatformAdmin: false,
+        OR: [{ lastSignInAt: { gte: since } }, { sessions: { some: { updatedAt: { gte: since } } } }],
+      },
+    }),
   ]);
   const count = (kind: OrganizationKind, status: 'ACTIVE' | 'SUSPENDED') =>
     profiles.find((p) => p.kind === kind && p.status === status)?._count._all ?? 0;

@@ -256,6 +256,15 @@ describe('reports', () => {
     const volume = await platformBookingVolume(ctx(true));
     expect(volume.created30Days).toBeGreaterThan(0);
     expect(volume.amount30DaysMinor).toBeGreaterThan(0);
+    // a user who signed in and then signed out (sessions deleted) still counts as active
+    const visitor = await verifiedUser();
+    const before = (await adminPlatformCounts(ctx(true))).users.activeLast30Days;
+    await db().session.deleteMany({ where: { userId: visitor.id } });
+    expect(await db().user.findUniqueOrThrow({ where: { id: visitor.id } })).toMatchObject({
+      lastSignInAt: expect.any(Date),
+    });
+    // (other test files may sign users in meanwhile: the count must not drop)
+    expect((await adminPlatformCounts(ctx(true))).users.activeLast30Days).toBeGreaterThanOrEqual(before);
     await expect(adminPlatformCounts(ctx(false))).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(platformBookingVolume(ctx(false))).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
