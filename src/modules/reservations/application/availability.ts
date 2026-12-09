@@ -7,6 +7,7 @@ import { AppError } from '@/shared/errors';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime, wallTimeToUtc } from '@/shared/zoned-time';
 import {
+  daySlots,
   freeUnits,
   occupancy,
   rentalIssues,
@@ -14,7 +15,7 @@ import {
   sessionRemaining,
   type RentalIssue,
 } from '../domain/availability';
-import { addDays, isoWeekday, SESSION_HORIZON_DAYS } from '../domain/schedule';
+import { addDays, isDate, isoWeekday, SESSION_HORIZON_DAYS } from '../domain/schedule';
 import { busyWindows } from './busy';
 import { sessionRangeSchema } from './sessions';
 
@@ -30,6 +31,11 @@ export const rentalQuerySchema = z
   .object({ start: z.string().regex(WALL), end: z.string().regex(WALL) })
   .refine((q) => q.start < q.end, { path: ['end'], message: 'end must be after start' });
 export { sessionRangeSchema as availabilityRangeSchema };
+export const slotDaySchema = z.object({
+  date: z.string().refine(isDate, 'A calendar date YYYY-MM-DD'),
+  /** Editing this booking: its own vehicles count as free (it is visible to the caller, else 404). */
+  bookingId: z.uuid().optional(),
+});
 
 export type SessionUnavailableReason = 'NOT_ACTIVE' | 'CLOSED' | 'CANCELLED' | 'CUTOFF_PASSED' | 'FULL';
 export type SessionAvailability = {
@@ -51,7 +57,13 @@ export type RentalAvailability = {
 };
 
 /** Required pools of an activity with their quantity and what occupies them in [from, to) (maintenance + bookings). */
-async function resourcePicture(organizationId: string, activityId: string, from: number, to: number) {
+async function resourcePicture(
+  organizationId: string,
+  activityId: string,
+  from: number,
+  to: number,
+  excludeBookingId?: string,
+) {
   const requirements = await db().activityResourceRequirement.findMany({
     where: { organizationId, activityId },
     include: { pool: { select: { id: true, quantity: true, archivedAt: true } } },
@@ -62,6 +74,7 @@ async function resourcePicture(organizationId: string, activityId: string, from:
     requirements.map((r) => r.poolId),
     new Date(from),
     new Date(to),
+    excludeBookingId,
   );
   return (range: { start: number; end: number }) =>
     requirements.map((r) => ({
@@ -72,7 +85,8 @@ async function resourcePicture(organizationId: string, activityId: string, from:
     }));
 }
 
-type Target = { organizationId: string; activity: ActivityView };
+/** `agencyId`: set when an agency browses the provider. */
+type Target = { organizationId: string; activity: ActivityView; agencyId?: string };
 
 /** The provider's own activity (staff). */
 const ownActivity = async (ctx: AuthenticatedContext, activityId: string): Promise<Target> => {
@@ -86,9 +100,13 @@ export const agencyTarget = async (
   providerId: string,
   activityId: string,
 ): Promise<Target> => {
-  await authorizeForKind(ctx, 'AGENCY', 'availability:read');
+  const agencyCtx = await authorizeForKind(ctx, 'AGENCY', 'availability:read');
   await activeProvider(providerId);
-  return { organizationId: providerId, activity: await getSellableActivity(providerId, activityId) };
+  return {
+    organizationId: providerId,
+    activity: await getSellableActivity(providerId, activityId),
+    agencyId: agencyCtx.organization.organizationId,
+  };
 };
 
 const latestStart = (activity: ActivityView) => Date.now() + activity.effectiveBookingCutoffMinutes * 60_000;
@@ -227,4 +245,91 @@ async function rentalOf(
   const remaining = sellableFromResources(activity.bookingUnit, freeIn(range));
   if (remaining === 0) reasons.push('FULL');
   return { start: query.start, end: query.end, remaining, bookable: reasons.length === 0, reasons };
+}
+
+export type SlotReason = 'NOT_ACTIVE' | 'CUTOFF_PASSED' | 'BEYOND_HORIZON' | 'FULL';
+/** A start time of the day (ADR-0015): `remaining` resources (e.g. ATVs) free for the whole booking. */
+export type SlotAvailability = {
+  start: string;
+  end: string;
+  remaining: number | null;
+  bookable: boolean;
+  reason: SlotReason | null;
+};
+
+/** The day's start times of an activity with their free resources (staff). */
+export async function slotAvailability(
+  ctx: AuthenticatedContext,
+  activityId: string,
+  query: z.infer<typeof slotDaySchema>,
+): Promise<SlotAvailability[]> {
+  return slotsOf(await ownActivity(ctx, activityId), query);
+}
+
+/** `slotAvailability` for an agency browsing a provider. Times past the booking cut-off are left out. */
+export async function agencySlotAvailability(
+  ctx: AuthenticatedContext,
+  providerId: string,
+  activityId: string,
+  query: z.infer<typeof slotDaySchema>,
+): Promise<SlotAvailability[]> {
+  const slots = await slotsOf(await agencyTarget(ctx, providerId, activityId), query);
+  return slots.filter((s) => s.reason !== 'CUTOFF_PASSED');
+}
+
+/**
+ * Start times every `durationMinutes` within the day's opening hours; for each, the resources free during the whole
+ * occupied range (bookings of any activity sharing the pool and maintenance count). E.g. 5 ATVs with 3 booked at 13:00
+ * leaves 2 at 13:00. A read model: booking re-checks under locks.
+ */
+async function slotsOf(
+  { organizationId, activity, agencyId }: Target,
+  { date, bookingId }: z.infer<typeof slotDaySchema>,
+): Promise<SlotAvailability[]> {
+  if (activity.bookingMode !== 'RENTAL') {
+    throw new AppError('CONFLICT', 'This activity is sold in sessions.', { extensions: { reason: 'NOT_RENTAL_MODE' } });
+  }
+  // Editing a booking: only one of this activity that the caller can see (the provider's, or the agency's own).
+  if (bookingId) {
+    const own = await db().booking.findFirst({
+      where: {
+        id: bookingId,
+        organizationId,
+        activityId: activity.id,
+        ...(agencyId ? { agencyOrganizationId: agencyId } : {}),
+      },
+      select: { id: true },
+    });
+    if (!own) throw new AppError('NOT_FOUND', 'Booking not found.');
+  }
+  const slots = daySlots(activity.openingHours, isoWeekday(date), activity.durationMinutes);
+  if (slots.length === 0) return [];
+  const wall = (time: string) => (time === '24:00' ? `${addDays(date, 1)}T00:00` : `${date}T${time}`);
+  const ranges = slots.map((slot) => {
+    const start = wallTimeToUtc(wall(slot.start), TIME_ZONE)!.getTime();
+    const end = wallTimeToUtc(wall(slot.end), TIME_ZONE)!.getTime();
+    return { slot, start, range: occupancy(start, end, activity.preparationMinutes, activity.bufferMinutes) };
+  });
+  const freeIn = await resourcePicture(
+    organizationId,
+    activity.id,
+    Math.min(...ranges.map((r) => r.range.start)),
+    Math.max(...ranges.map((r) => r.range.end)),
+    bookingId,
+  );
+  const beyondHorizon = date > addDays(utcToWallTime(new Date(), TIME_ZONE).slice(0, 10), SESSION_HORIZON_DAYS);
+  return ranges.map(({ slot, start, range }) => {
+    const remaining = sellableFromResources(activity.bookingUnit, freeIn(range));
+    const reason: SlotReason | null =
+      activity.status !== 'ACTIVE'
+        ? 'NOT_ACTIVE'
+        : start <= latestStart(activity)
+          ? 'CUTOFF_PASSED'
+          : beyondHorizon
+            ? 'BEYOND_HORIZON'
+            : remaining === 0
+              ? 'FULL'
+              : null;
+    return { start: wall(slot.start), end: wall(slot.end), remaining, bookable: reason === null, reason };
+  });
 }

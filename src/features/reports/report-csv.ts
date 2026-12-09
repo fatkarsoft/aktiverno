@@ -55,7 +55,7 @@ export async function bookingListCsv(rows: ExportRow[], isAgency: boolean): Prom
   const t = translator('reports');
   const tStatus = translator('bookings.status');
   const header = [
-    t('csv.reference'),
+    t('csv.number'),
     t('csv.date'),
     t('csv.start'),
     t('csv.end'),
@@ -72,7 +72,7 @@ export async function bookingListCsv(rows: ExportRow[], isAgency: boolean): Prom
   return toCsv(
     header,
     rows.map((r) => [
-      r.reference,
+      r.number,
       r.start.slice(0, 10),
       // Full date and time on both ends: rentals and late sessions can end on a later day.
       r.start.replace('T', ' '),

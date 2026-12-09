@@ -2,21 +2,13 @@ import { hashPassword } from 'better-auth/crypto';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
 import { createActivity } from '@/modules/catalog';
 import { findOrCreateUser, type AuthenticatedContext } from '@/modules/identity';
-import {
-  changeActivityStatus,
-  createPool,
-  createSchedule,
-  editActivity,
-  replaceRequirements,
-} from '@/modules/reservations';
+import { changeActivityStatus, createPool, editActivity, replaceRequirements } from '@/modules/reservations';
 import { uuidv7 } from '@/shared/ids';
-import { TIME_ZONE } from '@/shared/locale';
-import { utcToWallTime } from '@/shared/zoned-time';
 
 /**
  * Local test accounts (development only). Every password equals the account's email address, so the accounts are
  * obviously not for real use. Idempotent: run again to reset the passwords and memberships. Providers without
- * activities also get a sample activity on sale (balloon sessions, ATV rental) to try agency bookings with.
+ * activities also get a sample activity on sale (balloon flights, ATV tours) to try agency bookings with.
  *
  *   pnpm db:seed
  */
@@ -70,47 +62,40 @@ async function ownerContext(email: string, organizationId: string): Promise<Auth
   };
 }
 
-/** Sample activities on sale (only created once per organization): a balloon with daily times and an ATV rental. */
+/** Sample activities on sale (only created once per organization): balloon flights and ATV tours (ADR-0015). */
 async function seedSamples() {
-  const today = utcToWallTime(new Date(), TIME_ZONE).slice(0, 10);
   const everyDay = [1, 2, 3, 4, 5, 6, 7];
-  const balloonOrg = await db().organization.findUniqueOrThrow({ where: { slug: 'test-kapadokya-balon' } });
-  if ((await db().activity.count({ where: { organizationId: balloonOrg.id } })) === 0) {
-    const ctx = await ownerContext('organizasyon@aktiverno.test', balloonOrg.id);
-    const { id } = await createActivity(ctx, {
-      type: 'Balon',
-      name: 'Sıcak Hava Balonu',
-      bookingMode: 'SESSION',
-      bookingUnit: 'PARTICIPANT',
-    });
-    await editActivity(ctx, id, {
-      description: 'Gün doğumunda Kapadokya üzerinde yaklaşık 1 saatlik uçuş.',
-      durationMinutes: 60,
-      sessionCapacity: 20,
-      maxParticipantsPerBooking: 20,
-      meetingPoint: 'Göreme kalkış alanı',
-    });
-    await changeActivityStatus(ctx, id, 'ACTIVE');
-    await createSchedule(ctx, id, { validFrom: today, weekdays: everyDay, startTimes: ['06:00', '07:00'] });
-  }
-  const atvOrg = await db().organization.findUniqueOrThrow({ where: { slug: 'test-ege-atv' } });
-  if ((await db().activity.count({ where: { organizationId: atvOrg.id } })) === 0) {
-    const ctx = await ownerContext('atv@aktiverno.test', atvOrg.id);
-    const pool = await createPool(ctx, { name: 'ATV filosu', kind: 'ATV', quantity: 8, tracksUnits: false });
-    const { id } = await createActivity(ctx, {
-      type: 'ATV',
-      name: 'ATV Safari',
-      bookingMode: 'RENTAL',
-      bookingUnit: 'RESOURCE',
-    });
-    await editActivity(ctx, id, {
-      description: "Rehberli orman parkuru. Bir ATV'ye en fazla iki kişi.",
-      rentalMinMinutes: 60,
-      rentalMaxMinutes: 240,
-      rentalStepMinutes: 30,
-      bufferMinutes: 15,
-      openingHours: everyDay.map((weekday) => ({ weekday, open: '09:00', close: '19:00' })),
-    });
+  const samples = [
+    {
+      slug: 'test-kapadokya-balon',
+      email: 'organizasyon@aktiverno.test',
+      pool: { name: 'Balon sepeti', kind: 'Balon', quantity: 4 },
+      activity: { type: 'Balon', name: 'Sıcak Hava Balonu' },
+      details: {
+        description: 'Gün doğumunda Kapadokya üzerinde yaklaşık 1 saatlik uçuş.',
+        durationMinutes: 60,
+        openingHours: everyDay.map((weekday) => ({ weekday, open: '05:00', close: '08:00' })),
+      },
+    },
+    {
+      slug: 'test-ege-atv',
+      email: 'atv@aktiverno.test',
+      pool: { name: 'ATV filosu', kind: 'ATV', quantity: 8 },
+      activity: { type: 'ATV', name: 'ATV Safari' },
+      details: {
+        description: "Rehberli orman parkuru. Bir ATV'ye en fazla iki kişi.",
+        durationMinutes: 90,
+        openingHours: everyDay.map((weekday) => ({ weekday, open: '09:00', close: '19:00' })),
+      },
+    },
+  ];
+  for (const sample of samples) {
+    const org = await db().organization.findUniqueOrThrow({ where: { slug: sample.slug } });
+    if ((await db().activity.count({ where: { organizationId: org.id } })) > 0) continue;
+    const ctx = await ownerContext(sample.email, org.id);
+    const pool = await createPool(ctx, { ...sample.pool, tracksUnits: false });
+    const { id } = await createActivity(ctx, { ...sample.activity, bookingMode: 'RENTAL', bookingUnit: 'RESOURCE' });
+    await editActivity(ctx, id, sample.details);
     await replaceRequirements(ctx, id, { requirements: [{ poolId: pool.id, mode: 'PER_UNIT', quantity: 1 }] });
     await changeActivityStatus(ctx, id, 'ACTIVE');
   }

@@ -1,7 +1,8 @@
 # ADR-0011: Two Booking Modes (Sessions and Time-Range Rentals) and a Per-Activity Booking Unit
 
 ## Status
-Accepted by the owner (2026-12-08) — decision; technical details are Proposed until implemented in S5/S6.
+Superseded by [ADR-0015](ADR-0015-one-activity-model-booking-numbers.md) (2026-12-10): every activity is now booked by
+resource count for a fixed duration at the day's start times. Originally accepted by the owner (2026-12-08).
 
 ## Context
 Q-02 asked whether capacity is only sold as fixed sessions. The owner's answer (2026-12-08): both must be possible.

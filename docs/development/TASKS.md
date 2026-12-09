@@ -228,8 +228,28 @@ to confirm; no rule between people and vehicles.
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| PRC-T001 | Remove price lists (table, API, editor); booking price entered by the provider (per unit and/or total) | IN_REVIEW | integration suite ✓ |
-| PRC-T002 | Agency requests without a price; confirmation and change approval take the provider's price | IN_REVIEW | `agency-bookings`, `booking-lifecycle` ✓ |
-| PRC-T003 | People count required for bookings by resource count | IN_REVIEW | `bookings.int.test.ts` ✓ |
-| PRC-T004 | Screens: new booking, booking detail (price panel), edit, provider catalogue, lists | IN_REVIEW | browser run ✓ |
+| PRC-T001 | Remove price lists (table, API, editor); booking price entered by the provider (per unit and/or total) | DONE | integration suite ✓ (PR #38) |
+| PRC-T002 | Agency requests without a price; confirmation and change approval take the provider's price | DONE | `agency-bookings`, `booking-lifecycle` ✓ |
+| PRC-T003 | People count required for bookings by resource count | DONE | `bookings.int.test.ts` ✓ |
+| PRC-T004 | Screens: new booking, booking detail (price panel), edit, provider catalogue, lists | DONE | browser run ✓ |
 
+## Simplification (owner request 2026-12-10, ADR-0015)
+
+Owner: every activity is booked by vehicle (resource) count; the booking party also gives the people count; no choice
+between sessions and free rentals or between people and vehicles; a day's free start times are shown from today on and
+count vehicles already taken (5 ATVs, 3 booked at 13:00 → 2 free at 13:00); fewer activity fields; whole list rows open
+the detail; booking numbers are plain numbers, never visible across tenants; the confirmation price is per vehicle.
+Decisions: all activities; start times = opening hours stepped by the duration; one platform-wide number sequence.
+
+| ID | Description | Status | Verification |
+|---|---|---|---|
+| SIM-T001 | One activity model: create with type + name; editor = name, duration, opening hours, one pool; migration of existing activities | IN_REVIEW | `simple-activities`, `activities` int ✓ |
+| SIM-T002 | `GET …/availability/slots?date=` (staff, agency) and the booking form's start-time picker with free vehicles | IN_REVIEW | `simple-activities.int.test.ts` ✓ |
+| SIM-T003 | Booking numbers (`booking.number`, sequence from 1001) in lists, detail, search, CSV, emails; cross-tenant lookups find nothing | IN_REVIEW | `dashboard`, `simple-activities`, `notifications`, `reports` int ✓ |
+| SIM-T004 | Clickable list rows (bookings, admin organizations/users/support, member lists); "Araç başı fiyat" label | IN_REVIEW | typecheck/lint ✓ |
+
+## Sprint 13 — Hardening (not started)
+
+| ID | Description | Status | Verification |
+|---|---|---|---|
+| SPR-013-T005 | Remove the retired session/participant model (schedules, sessions, categories, session availability, `bookingMode`/`bookingUnit` input) and rewrite its integration tests to the ADR-0015 model | TODO | – |

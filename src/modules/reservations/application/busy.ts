@@ -12,6 +12,8 @@ export async function busyWindows(
   poolIds: readonly string[],
   from: Date,
   to: Date,
+  /** Leave out this booking's own allocations (editing it: what it holds is free for its new time). */
+  excludeBookingId?: string,
 ): Promise<Map<string, Window[]>> {
   const result = new Map<string, Window[]>();
   if (poolIds.length === 0) return result;
@@ -22,7 +24,11 @@ export async function busyWindows(
       select: { poolId: true, startsAt: true, endsAt: true, quantity: true },
     }),
     client.resourceAllocation.findMany({
-      where: { ...overlap, releasedAt: null },
+      where: {
+        ...overlap,
+        releasedAt: null,
+        ...(excludeBookingId ? { NOT: { bookingId: excludeBookingId, changeId: null } } : {}),
+      },
       select: { poolId: true, startsAt: true, endsAt: true, quantity: true },
     }),
   ]);

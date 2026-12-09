@@ -1,12 +1,65 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-09, pricing change (ADR-0014)
+Claude Code (Claude Opus 5.5) — 2026-12-10, simplification (ADR-0015)
 
 ## Current Branch
-`feature/provider-pricing` (based on `main` `6f6a1fa`).
+`feat/simple-activities` (based on `main` `569456a`, after PR #39).
 
 ## Working Agreement (owner, 2026-12-08)
+- "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
+- Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.
+- The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it is preserved (stash/pop) when updating and
+  never committed.
+- After pulling: `pnpm install` when `package.json` changed, `pnpm db:migrate` + `pnpm db:generate` when migrations arrived;
+  tell the owner explicitly each time.
+
+## Last Completed Task
+Pricing change ADR-0014 (PR #38, PRC-T001…T004 DONE); dev origins fix (PR #39).
+
+## Current Task
+SIM-T001…T004 → IN_REVIEW (TASKS.md "Simplification").
+
+## Summary of Changes (ADR-0015, owner decisions 2026-12-10: all activities; start times = opening hours stepped by the duration; one platform-wide number sequence)
+- Migration `20261210090000_simple_activities`: `booking.number` (sequence from 1001, existing bookings numbered by
+  creation time) replaces `booking.reference`; every activity converted to RENTAL × RESOURCE with
+  `rental_min = rental_max = rental_step = duration` and hidden fields cleared; one `PER_UNIT` × 1 pool per activity
+  (active ones without a pool → draft); participant categories, schedules and unused sessions deleted.
+- Catalog: `POST /activities` needs only type + name (`bookingMode`/`bookingUnit` optional, default RENTAL/RESOURCE);
+  new rentals get 60 min and daily 09:00–18:00; a rental's `durationMinutes` also sets min/max/step (≤ 1440).
+- Reservations: `daySlots` (domain, unit-tested); `GET /activities/{id}/availability/slots?date=` and the agency
+  variant (cut-off times left out); search by exact number (`searchConditions`, `bookingNumberOf`), always scoped.
+- UI: create form (type, name); editor (general, duration + opening hours, one pool dropdown, status); booking form
+  start-time picker with free vehicles ("2 araç boş — yetersiz" disabled when fewer than requested); numbers in lists,
+  detail ("Randevu no 1042"), top bar, CSV, emails ("No 1042"); `LinkRow` makes whole rows open the detail (bookings,
+  admin organizations/users/support, member lists); "Araç başı fiyat".
+- PR #40 Codex P2s fixed in the same PR: the migration closes open per-person change requests as expired and releases
+  what they hold (they could not be approved after the conversion); the slot list takes `bookingId` when editing so the
+  booking's own vehicles count as free (scoped: 404 for others' bookings); invalid calendar dates → 422. Tests added.
+- Not done on purpose: session/participant code and API remain (unreachable from the UI) → SPR-013-T005.
+- Commands: `pnpm check` ✓ (162 unit); `pnpm test:integration` ✓ (116, 19 files; new `simple-activities.int.test.ts`);
+  `prisma migrate diff` (DB vs schema) empty; migration applied to the sandbox dev DB (7 bookings → 1001…1007);
+  Playwright (system Chrome) as atv@ (1440) and acente@ (390): editor, new booking 3 ATV/5 kişi at 14:00 → "Randevu no
+  1009", 13:00 shows "2 araç boş — yetersiz" after 6 of 8 booked, list row click opens the detail; only console
+  message was a hydration warning caused by Playwright's caret-hiding screenshot style.
+
+## Next Action
+1. This PR: CI green, no P1/security finding → merge; sync the owner's clone. New migration → owner runs
+   `pnpm db:migrate` + `pnpm db:generate`, restarts `pnpm dev`.
+2. Sprint 13 (hardening), starting with SPR-013-T005.
+
+---
+
+## History (previous handoffs)
+
+### 2026-12-09 — Pricing change (ADR-0014) / dev origins
+#### Last Agent
+Claude Code (Claude Opus 5.5) — 2026-12-09, pricing change (ADR-0014)
+
+#### Current Branch
+`feature/provider-pricing` (based on `main` `6f6a1fa`).
+
+#### Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
 - Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.
 - Owner runs locally: `docker compose up -d`, `pnpm install`, `pnpm db:generate`, `pnpm db:deploy` (or `pnpm db:migrate`),
@@ -16,13 +69,13 @@ Claude Code (Claude Opus 5.5) — 2026-12-09, pricing change (ADR-0014)
 - After pulling: `pnpm install` when `package.json` changed, `pnpm db:migrate` + `pnpm db:generate` when migrations arrived;
   tell the owner explicitly each time.
 
-## Last Completed Task
+#### Last Completed Task
 Sprint 12 reporting (PR #34, #35); dev port 3030 (#36); tunnel origin (#37).
 
-## Current Task
+#### Current Task
 Pricing change PRC-T001…T004 → IN_REVIEW (TASKS.md "Pricing change").
 
-## Summary of Changes (ADR-0014, owner decisions 2026-12-09)
+#### Summary of Changes (ADR-0014, owner decisions 2026-12-09)
 - Migration `20261209170000_provider_pricing`: drops `activity_price`, `booking.list_total_minor`,
   `booking_line.unit_price_minor`, `booking_change.list_total_minor`; `booking.total_minor` nullable; adds
   `booking.unit_price_minor`; clears the list price of pending agency requests. **Owner approved removing price lists.**
@@ -47,20 +100,16 @@ Pricing change PRC-T001…T004 → IN_REVIEW (TASKS.md "Pricing change").
   provider ATV booking 2 × 1.500 = 3.000 TL; agency request (3 ATV, 5 kişi) without price; provider confirms at
   1.200/ATV → agency sees 3.600 TL (1440/390 px), no console errors.
 
-## Dev origins (2026-12-09, owner report: sign-out 403 "Invalid origin: http://localhost:3030")
+#### Dev origins (2026-12-09, owner report: sign-out 403 "Invalid origin: http://localhost:3030")
 The owner's `.env` points `BETTER_AUTH_URL` at the Cloudflare tunnel; using localhost then failed. `appOrigins()`
 (`src/infrastructure/authentication/origins.ts`, unit-tested) trusts `BETTER_AUTH_URL` plus http://localhost:3030 and
 http://127.0.0.1:3030 outside production, for Better Auth `trustedOrigins` and the `/api/v1` CSRF check. Production
 unchanged. Owner also saw "Redis unavailable" (Redis container not running; in-process rate limits are the fallback).
 
-## Next Action
+#### Next Action
 1. This PR: CI green, no P1/security finding → merge; sync the owner's clone. New migration → owner runs
    `pnpm db:migrate` + `pnpm db:generate`, restarts `pnpm dev`.
 2. Sprint 13 (hardening).
-
----
-
-## History (previous handoffs)
 
 ### 2026-12-09 — Sprint 12 / dev setup
 #### Last Agent

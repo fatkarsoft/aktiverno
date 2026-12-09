@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freeUnits, occupancy, rentalIssues, sellableFromResources, sessionRemaining } from './availability';
+import { daySlots, freeUnits, occupancy, rentalIssues, sellableFromResources, sessionRemaining } from './availability';
 
 const h = (hours: number) => hours * 3_600_000;
 
@@ -74,5 +74,24 @@ describe('availability', () => {
     expect(rentalIssues({ ...rules, stepMinutes: null }, '2026-12-14T13:00', '2026-12-14T14:00', 1)).toEqual([
       'RENTAL_RULES_MISSING',
     ]);
+  });
+
+  it('lists the start times of a day every duration within the opening ranges (ADR-0015)', () => {
+    const hours = [
+      { weekday: 3, open: '09:00', close: '12:30' },
+      { weekday: 3, open: '22:00', close: '24:00' },
+      { weekday: 4, open: '10:00', close: '11:00' },
+    ];
+    expect(daySlots(hours, 3, 60)).toEqual([
+      { start: '09:00', end: '10:00' },
+      { start: '10:00', end: '11:00' },
+      { start: '11:00', end: '12:00' },
+      { start: '22:00', end: '23:00' },
+      { start: '23:00', end: '24:00' },
+    ]);
+    expect(daySlots(hours, 4, 90)).toEqual([]);
+    expect(daySlots(hours, 1, 60)).toEqual([]);
+    expect(daySlots(null, 3, 60)).toEqual([]);
+    expect(daySlots(hours, 3, null)).toEqual([]);
   });
 });

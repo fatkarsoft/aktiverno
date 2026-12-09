@@ -7,7 +7,7 @@ import { useRealtime } from '@/features/realtime/realtime-client';
 import { FormAlert } from '@/features/auth/auth-card';
 import { apiRequest, type Problem } from '@/features/organizations/api-client';
 import { formatLira, parseLira } from '@/features/shared/money';
-import type { BookingView, Quote, SessionAvailability } from '@/modules/reservations/contracts/views';
+import type { BookingView, Quote, SessionAvailability, SlotAvailability } from '@/modules/reservations/contracts/views';
 import { Button } from '@/ui/components/base/buttons/button';
 import { Input } from '@/ui/components/base/input/input';
 import { NativeSelect } from '@/ui/components/base/select/select-native';
@@ -102,8 +102,10 @@ export function NewBookingForm({
   // Async results are stored with the request they answer; a stale answer is simply not shown.
   const [sessionsFor, setSessionsFor] = useState<{ key: string; data: SessionAvailability[] } | null>(null);
   const [sessionId, setSessionId] = useState(edit?.sessionId ?? '');
-  const [start, setStart] = useState(edit?.start ?? '10:00');
-  const [end, setEnd] = useState(edit?.end ?? '11:00');
+  // Rentals (ADR-0015): a start time picked from the day's free slots; the end follows from the activity's duration.
+  const [start, setStart] = useState(edit?.start ?? '');
+  const [end, setEnd] = useState(edit?.end ?? '');
+  const [slotsFor, setSlotsFor] = useState<{ key: string; data: SlotAvailability[] } | null>(null);
   const [counts, setCounts] = useState<Record<string, string>>(edit?.counts ?? {});
   const [units, setUnits] = useState(edit?.units ?? '1');
   const [quoteFor, setQuoteFor] = useState<{ key: string; quote: Quote | null; error: string | null } | null>(null);
@@ -157,6 +159,25 @@ export function NewBookingForm({
     ).then((result) => setSessionsFor({ key: sessionsKey, data: result.ok ? result.data.data : [] }));
   }, [sessionsKey, date, apiBase, availabilityTick]);
 
+  // Start times of the chosen day with the vehicles still free (rentals). Times past the sales cut-off are not shown.
+  const editingId = edit?.bookingId;
+  const slotsKey = activity?.bookingMode === 'RENTAL' && date ? `${activity.id}|${date}` : null;
+  const daySlots = slotsFor && slotsFor.key === slotsKey ? slotsFor.data : null;
+  useEffect(() => {
+    if (!slotsKey) return;
+    const [id] = slotsKey.split('|');
+    // Editing: the booking's own vehicles count as free, so its current time and overlapping times stay selectable.
+    const own = editingId ? `&bookingId=${editingId}` : '';
+    void apiRequest<{ data: SlotAvailability[] }>(`${apiBase}/activities/${id}/availability/slots?date=${date}${own}`, {
+      method: 'GET',
+    }).then((result) =>
+      setSlotsFor({
+        key: slotsKey,
+        data: result.ok ? result.data.data.filter((s) => s.reason !== 'CUTOFF_PASSED') : [],
+      }),
+    );
+  }, [slotsKey, date, apiBase, availabilityTick, editingId]);
+
   const slot = useMemo(() => {
     if (!activity) return null;
     let amounts: { lines: { categoryCode: string; quantity: number }[] } | { units: number };
@@ -173,6 +194,7 @@ export function NewBookingForm({
     if (activity.bookingMode === 'SESSION') {
       return sessionId ? { activityId: activity.id, sessionId, ...amounts } : null;
     }
+    if (!start || !end) return null;
     const endDate = end === '00:00' ? nextDay(date) : date;
     return { activityId: activity.id, start: `${date}T${start}`, end: `${endDate}T${end}`, ...amounts };
   }, [activity, counts, units, sessionId, date, start, end]);
@@ -295,6 +317,8 @@ export function NewBookingForm({
               setActivityId(event.target.value);
               setCounts({});
               setSessionId('');
+              setStart('');
+              setEnd('');
             }}
             options={activities.map((a) => ({ value: a.id, label: a.name }))}
             disabled={!!edit}
@@ -307,24 +331,62 @@ export function NewBookingForm({
               onChange={(value) => {
                 setDate(value);
                 setSessionId('');
+                setStart('');
+                setEnd('');
               }}
               isRequired
               hideRequiredIndicator
             />
-            {activity?.bookingMode === 'RENTAL' && (
-              <>
-                <Input
-                  label={t('start')}
-                  type="time"
-                  value={start}
-                  onChange={setStart}
-                  isRequired
-                  hideRequiredIndicator
-                />
-                <Input label={t('end')} type="time" value={end} onChange={setEnd} isRequired hideRequiredIndicator />
-              </>
-            )}
           </div>
+          {activity?.bookingMode === 'RENTAL' && (
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium text-secondary">{t('time')}</span>
+              {daySlots === null ? (
+                <span className="text-sm text-tertiary">{t('loading')}</span>
+              ) : daySlots.length === 0 ? (
+                <span className="text-sm text-tertiary">{t('noTimes')}</span>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {daySlots.map((s) => {
+                    const startTime = s.start.slice(11);
+                    const selected = start === startTime;
+                    const wanted = Number(units) || 1;
+                    const enough = s.remaining === null || s.remaining >= wanted;
+                    return (
+                      <button
+                        key={s.start}
+                        type="button"
+                        disabled={!s.bookable || (!enough && !selected)}
+                        onClick={() => {
+                          setStart(startTime);
+                          setEnd(s.end.slice(11));
+                        }}
+                        className={cx(
+                          'flex flex-col items-start rounded-lg border px-3 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50',
+                          selected
+                            ? 'border-brand bg-brand-primary text-brand-secondary'
+                            : 'border-secondary hover:bg-primary_hover',
+                        )}
+                      >
+                        <span className="font-semibold tabular-nums">
+                          {startTime}–{s.end.slice(11)}
+                        </span>
+                        <span className="text-xs text-tertiary">
+                          {!s.bookable
+                            ? t(`unavailable.${s.reason ?? 'FULL'}`)
+                            : s.remaining === null
+                              ? t('open')
+                              : enough
+                                ? t('vehiclesLeft', { count: s.remaining })
+                                : t('notEnough', { count: s.remaining })}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
           {activity?.bookingMode === 'SESSION' && (
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium text-secondary">{t('time')}</span>
@@ -440,7 +502,7 @@ export function NewBookingForm({
             <div className="flex flex-col gap-1 rounded-lg bg-secondary_subtle px-4 py-3 text-sm text-secondary">
               {quote.lines.map((l) => (
                 <span key={l.categoryCode ?? 'unit'}>
-                  {l.quantity} × {l.categoryName ?? t('perUnit')}
+                  {l.categoryName ? `${l.quantity} × ${l.categoryName}` : `${l.quantity} ${t('perUnit')}`}
                 </span>
               ))}
               {activity?.bookingUnit === 'RESOURCE' && Number(people) > 0 && (

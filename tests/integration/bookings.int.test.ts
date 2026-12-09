@@ -156,7 +156,7 @@ describe('bookings', () => {
     );
     expect(created).toMatchObject({
       status: 'CONFIRMED',
-      reference: expect.stringMatching(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/),
+      number: expect.any(Number),
       seats: 3,
       participants: 3,
       unitPriceMinor: 250_000,

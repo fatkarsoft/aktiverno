@@ -46,12 +46,15 @@ export { addDays, isDate, isoWeekday, SESSION_HORIZON_DAYS } from '../domain/sch
 export {
   agencyRentalAvailability,
   agencySessionAvailability,
+  agencySlotAvailability,
   availabilityRangeSchema,
   rentalAvailability,
   rentalQuerySchema,
   sessionAvailability,
+  slotAvailability,
+  slotDaySchema,
 } from '../application/availability';
-export type { RentalAvailability, SessionAvailability } from '../application/availability';
+export type { RentalAvailability, SessionAvailability, SlotAvailability } from '../application/availability';
 export {
   agencyBookingSchema,
   bookingListSchema,

@@ -5,10 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { FormAlert } from '@/features/auth/auth-card';
 import { apiRequest } from '@/features/organizations/api-client';
-import type { ActivityView, BookingMode, BookingUnit } from '@/modules/catalog/contracts/views';
+import type { ActivityView } from '@/modules/catalog/contracts/views';
 import { Button } from '@/ui/components/base/buttons/button';
 import { Input } from '@/ui/components/base/input/input';
-import { RadioButton, RadioGroup } from '@/ui/components/base/radio-buttons/radio-buttons';
 import { useActivityAction } from './use-activity-action';
 
 export function CreateActivityForm({ organizationId }: { organizationId: string }) {
@@ -17,8 +16,6 @@ export function CreateActivityForm({ organizationId }: { organizationId: string 
   const action = useActivityAction();
   const [type, setType] = useState('');
   const [name, setName] = useState('');
-  const [mode, setMode] = useState<BookingMode>('SESSION');
-  const [unit, setUnit] = useState<BookingUnit>('PARTICIPANT');
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -28,8 +25,6 @@ export function CreateActivityForm({ organizationId }: { organizationId: string 
         body: {
           type: type.trim(),
           name: name.trim(),
-          bookingMode: mode,
-          bookingUnit: unit,
         },
         headers: { 'x-organization-id': organizationId },
       }),
@@ -63,24 +58,7 @@ export function CreateActivityForm({ organizationId }: { organizationId: string 
           maxLength={120}
         />
       </div>
-      <div className="grid gap-6 sm:grid-cols-2">
-        <div className="flex flex-col gap-3">
-          <span className="text-sm font-medium text-secondary">{t('create.mode')}</span>
-          <RadioGroup aria-label={t('create.mode')} value={mode} onChange={(v) => setMode(v as BookingMode)} size="md">
-            {(['SESSION', 'RENTAL'] as const).map((value) => (
-              <RadioButton key={value} value={value} label={t(`mode.${value}`)} hint={t(`modeHint.${value}`)} />
-            ))}
-          </RadioGroup>
-        </div>
-        <div className="flex flex-col gap-3">
-          <span className="text-sm font-medium text-secondary">{t('create.unit')}</span>
-          <RadioGroup aria-label={t('create.unit')} value={unit} onChange={(v) => setUnit(v as BookingUnit)} size="md">
-            {(['PARTICIPANT', 'RESOURCE'] as const).map((value) => (
-              <RadioButton key={value} value={value} label={t(`unit.${value}`)} hint={t(`unitHint.${value}`)} />
-            ))}
-          </RadioGroup>
-        </div>
-      </div>
+      <p className="text-sm text-tertiary">{t('create.hint')}</p>
       <div className="flex justify-end">
         <Button type="submit" size="md" isLoading={action.busy} showTextWhileLoading>
           {t('create.submit')}

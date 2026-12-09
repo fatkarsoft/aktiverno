@@ -41,6 +41,13 @@ Never implement around an open question by inventing a rule; implement the propo
 
 ## 4. Capacity Model
 
+**Current model (ADR-0015, owner decision 2026-12-10):** every activity sells one resource pool by unit count (e.g. 3 ATVs
+for 5 people) for a fixed duration. A day's start times are the opening hours stepped by the duration (09:00–18:00,
+60 min → 09:00, 10:00 … 17:00). For each start time the free units are `Q − peak(allocations of every activity using the
+pool + unavailability)` over the booking (BR-CAP-01/02): 5 ATVs with 3 booked at 13:00 leaves 2 at 13:00. Vehicle and
+people counts are both required; the price is per vehicle (ADR-0014). Sessions, participant categories, preparation/buffer
+and per-activity booking/cancellation rules below are retired from the product (their code is removed in SPR-013-T005).
+
 Definitions:
 - **Resource pool**: quantity `Q` of interchangeable resources (e.g. 20 ATVs). Optionally made of identifiable **units**.
 - **Session**: a bookable occurrence of an activity with `start`, `end = start + duration`.

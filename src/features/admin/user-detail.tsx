@@ -10,6 +10,7 @@ import { SetPasswordLinkBox } from '@/features/organizations/set-password-link';
 import type { AdminUserDetail as UserView, SetPasswordLink } from '@/modules/organizations/contracts/views';
 import { Badge } from '@/ui/components/base/badges/badges';
 import { Button } from '@/ui/components/base/buttons/button';
+import { LinkRow } from '@/features/shared/link-row';
 
 /**
  * Platform admin view of one account (SPR-011-T001): memberships, session activity, block/unblock, sign out
@@ -164,7 +165,12 @@ export function AdminUserDetail({ user }: { user: UserView }) {
           ) : (
             <ul className="divide-y divide-secondary">
               {user.memberships.map((m) => (
-                <li key={m.organizationId} className="flex items-center justify-between gap-3 py-3">
+                <LinkRow
+                  as="li"
+                  key={m.organizationId}
+                  href={`/admin/organizations/${m.organizationId}`}
+                  className="flex items-center justify-between gap-3 py-3"
+                >
                   <Link
                     href={`/admin/organizations/${m.organizationId}`}
                     className="min-w-0 truncate text-sm font-semibold text-primary hover:underline"
@@ -174,7 +180,7 @@ export function AdminUserDetail({ user }: { user: UserView }) {
                   <span className="shrink-0 text-sm text-tertiary">
                     {tOrg(`kinds.${m.kind}`)} · {m.role ? tOrg(`roles.${m.role}`) : '—'}
                   </span>
-                </li>
+                </LinkRow>
               ))}
             </ul>
           )}

@@ -5,8 +5,9 @@ import type { AuthenticatedContext } from '@/modules/identity';
 import { authorize, organizationNames } from '@/modules/organizations';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime, wallTimeToUtc } from '@/shared/zoned-time';
+import { bookingNumberOf } from '../domain/booking';
 import { addDays } from '../domain/schedule';
-import { bookingInclude, countPendingBookings, scopeOf, toViews, type BookingView } from './bookings';
+import { bookingInclude, countPendingBookings, scopeOf, searchConditions, toViews, type BookingView } from './bookings';
 
 /**
  * Start pages (S10, PRD §12): what a provider runs today (sessions with occupancy, the next bookings, requests to decide)
@@ -174,10 +175,17 @@ export async function listBookingParties(ctx: AuthenticatedContext): Promise<Boo
   return ids.map((id) => ({ id, name: names.get(id) ?? '—' })).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
 }
 
-export const bookingSearchSchema = z.object({ q: z.string().trim().min(2).max(60) });
+export const bookingSearchSchema = z.object({
+  q: z
+    .string()
+    .trim()
+    .max(60)
+    .refine((text) => text.length >= 2 || bookingNumberOf(text) !== null),
+});
 
 /**
- * Quick search of the top bar (S10+): the caller's bookings whose reference or lead guest name contains the text, newest
+ * Quick search of the top bar (S10+): the caller's booking with that number (ADR-0015) or whose lead guest name contains
+ * the text, newest
  * start first, at most 8. Unlike the list it is not limited to a date range.
  */
 export async function searchBookings(ctx: AuthenticatedContext, query: z.input<typeof bookingSearchSchema>) {
@@ -186,7 +194,7 @@ export async function searchBookings(ctx: AuthenticatedContext, query: z.input<t
   const rows = await db().booking.findMany({
     where: {
       ...scopeOf(orgCtx),
-      OR: [{ reference: { contains: q.toUpperCase() } }, { leadGuestName: { contains: q, mode: 'insensitive' } }],
+      OR: searchConditions(q),
     },
     include: bookingInclude,
     orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],

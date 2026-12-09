@@ -9,6 +9,7 @@ import { adminListOrganizations, adminPlatformCounts } from '@/modules/organizat
 import { platformBookingVolume } from '@/modules/reservations';
 import { Badge } from '@/ui/components/base/badges/badges';
 import { Button } from '@/ui/components/base/buttons/button';
+import { LinkRow } from '@/features/shared/link-row';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations('admin.list'))('title') };
@@ -85,7 +86,7 @@ export default async function AdminHomePage() {
             </thead>
             <tbody className="divide-y divide-secondary">
               {organizations.map((o) => (
-                <tr key={o.organizationId} className="hover:bg-primary_hover">
+                <LinkRow key={o.organizationId} href={`/admin/organizations/${o.organizationId}`}>
                   <td className="px-6 py-4 font-semibold text-primary">
                     <Link href={`/admin/organizations/${o.organizationId}`} className="hover:underline">
                       {o.name}
@@ -104,7 +105,7 @@ export default async function AdminHomePage() {
                       {t(`status.${o.status}`)}
                     </Badge>
                   </td>
-                </tr>
+                </LinkRow>
               ))}
             </tbody>
           </table>

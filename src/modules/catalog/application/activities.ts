@@ -34,14 +34,28 @@ const openingHoursSchema = z
   .max(28)
   .refine(openingHoursValid, 'Opening hours must be HH:mm ranges per weekday without overlaps');
 
+/**
+ * ADR-0015: every activity is sold by resource count (e.g. ATVs) for a fixed duration at the day's free start times, so
+ * a new activity needs only a type and a name. `bookingMode`/`bookingUnit` are retired (sessions and per-person
+ * activities): still accepted until their code is removed, defaulting to the one model.
+ */
 export const createActivitySchema = z
   .object({
     type: z.string().trim().min(1).max(60),
     name: requiredText(120),
-    bookingMode: z.enum(['SESSION', 'RENTAL']),
-    bookingUnit: z.enum(['PARTICIPANT', 'RESOURCE']),
+    bookingMode: z.enum(['SESSION', 'RENTAL']).default('RENTAL'),
+    bookingUnit: z.enum(['PARTICIPANT', 'RESOURCE']).default('RESOURCE'),
   })
   .strict();
+
+/** New activities are open every day 09:00–18:00 until the provider changes it (ADR-0015). */
+const DEFAULT_OPENING_HOURS: OpeningHours = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+  weekday,
+  open: '09:00',
+  close: '18:00',
+}));
+/** Rentals stay within one day (rentalIssues), so a fixed rental duration is at most 24 hours. */
+const MAX_DAY_MINUTES = 1440;
 
 export const updateActivitySchema = z
   .object({
@@ -379,11 +393,13 @@ export async function createActivity(
         name: input.name,
         bookingMode: input.bookingMode,
         bookingUnit: input.bookingUnit,
-        // Sensible starting points; the editor completes the rest before activation.
-        durationMinutes: input.bookingMode === 'SESSION' ? 60 : null,
+        // Sensible starting points; the editor completes the rest before activation. RENTAL (ADR-0015): one fixed
+        // duration, which is also the minimum, maximum and start-time step of a rental.
+        durationMinutes: 60,
         rentalMinMinutes: input.bookingMode === 'RENTAL' ? 60 : null,
-        rentalMaxMinutes: input.bookingMode === 'RENTAL' ? 480 : null,
-        rentalStepMinutes: input.bookingMode === 'RENTAL' ? 15 : null,
+        rentalMaxMinutes: input.bookingMode === 'RENTAL' ? 60 : null,
+        rentalStepMinutes: input.bookingMode === 'RENTAL' ? 60 : null,
+        openingHours: input.bookingMode === 'RENTAL' ? DEFAULT_OPENING_HOURS : Prisma.DbNull,
       },
     });
     if (input.bookingUnit === 'PARTICIPANT') {
@@ -450,10 +466,26 @@ export async function updateActivity(
       });
     }
     const { name, description, requirements, cancellationPolicy, openingHours, ...rest } = input;
+    const rental = (input.bookingMode ?? before.bookingMode) === 'RENTAL';
+    // ADR-0015: a rental's duration is fixed — the duration is also its minimum, maximum and start-time step.
+    const fixedDuration =
+      rental && input.durationMinutes != null
+        ? {
+            rentalMinMinutes: input.durationMinutes,
+            rentalMaxMinutes: input.durationMinutes,
+            rentalStepMinutes: input.durationMinutes,
+          }
+        : {};
+    if (rental && input.durationMinutes != null && input.durationMinutes > MAX_DAY_MINUTES) {
+      throw new AppError('VALIDATION_FAILED', 'A booking lasts at most one day.', {
+        errors: [{ pointer: '/durationMinutes', code: 'TOO_LONG' }],
+      });
+    }
     const after = await tx.activity.update({
       where: { id: activityId },
       data: {
         ...rest,
+        ...fixedDuration,
         name,
         description,
         requirements,

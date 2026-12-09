@@ -102,10 +102,10 @@ describe('activities', () => {
       bookingUnit: 'RESOURCE',
     });
     expect(body).toMatchObject({
-      durationMinutes: null,
+      durationMinutes: 60,
       rentalMinMinutes: 60,
-      rentalMaxMinutes: 480,
-      rentalStepMinutes: 15,
+      rentalMaxMinutes: 60,
+      rentalStepMinutes: 60,
       categories: [],
     });
     const atv = await newPool(op.jar, 'ATV Filo', 12);
@@ -138,6 +138,9 @@ describe('activities', () => {
         ],
       },
     });
+    // New activities open daily 09:00–18:00 (ADR-0015); without opening hours nothing can be sold.
+    expect((await (await call(getActivity, op.jar, { id: body.id })).json()).readiness).toEqual([]);
+    await call(patchActivity, op.jar, { id: body.id, method: 'PATCH', body: { openingHours: [] } });
     expect((await (await call(getActivity, op.jar, { id: body.id })).json()).readiness).toEqual([
       'OPENING_HOURS_MISSING',
     ]);

@@ -88,7 +88,7 @@ const notifyOtherParty: OutboxHandler = async (event) => {
     action === 'booking.change_rejected' ? (legacyChange?.decisionReason ?? null) : booking.cancelReason;
   const base: Omit<BookingEmailData, 'to'> = {
     link: `${serverEnv().BETTER_AUTH_URL.replace(/\/$/, '')}/bookings/${booking.id}`,
-    reference: booking.reference,
+    number: booking.number,
     activityName: activities.get(booking.activityId) ?? 'Aktivite',
     providerName: orgNames.get(booking.organizationId) ?? 'Organizasyon',
     agencyName: orgNames.get(booking.agencyOrganizationId) ?? 'Acente',

@@ -83,7 +83,7 @@ export default async function EditBookingPage({ params }: { params: Promise<{ id
         iconLeading={<ArrowLeft data-icon />}
         className="self-start"
       >
-        {booking.reference}
+        {booking.number}
       </Button>
       <div className="flex flex-col gap-1">
         <h1 className="text-display-xs font-semibold text-primary">{t('editTitle')}</h1>

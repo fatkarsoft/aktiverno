@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { Prisma } from '@/generated/prisma/client';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
@@ -19,7 +19,7 @@ import { utcToWallTime, wallTimeToUtc } from '@/shared/zoned-time';
 import { freeUnits, occupancy, rentalIssues } from '../domain/availability';
 import {
   agencyMayCancel,
-  bookingReference,
+  bookingNumberOf,
   enteredPrice,
   holdExpiry,
   participantsOf,
@@ -114,8 +114,13 @@ export const bookingListSchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9_-]{1,64}$/)
     .optional(),
-  /** Reference or lead guest name (case-insensitive, contains; S10). */
-  q: z.string().trim().min(2).max(60).optional(),
+  /** Booking number (exact, ADR-0015) or lead guest name (case-insensitive, contains; at least 2 letters). */
+  q: z
+    .string()
+    .trim()
+    .max(60)
+    .refine((text) => text.length >= 2 || bookingNumberOf(text) !== null)
+    .optional(),
   /** Opaque `nextCursor` of the previous page. */
   cursor: z.string().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -138,7 +143,8 @@ export type Quote = {
 
 export type BookingView = {
   id: string;
-  reference: string;
+  /** Booking number shown to people (ADR-0015). */
+  number: number;
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
   activityId: string;
   activityName: string;
@@ -513,7 +519,6 @@ async function createAs(
     await tx.booking.create({
       data: {
         id: bookingId,
-        reference: bookingReference((n) => randomBytes(n)),
         organizationId: providerId,
         agencyOrganizationId: agencyId,
         activityId: p.activity.id,
@@ -798,6 +803,15 @@ export const bookingInclude = {
 } as const;
 type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
 
+/** Text search of bookings: the exact booking number when the text is one, else / also the lead guest's name. */
+export const searchConditions = (text: string): Prisma.BookingWhereInput[] => {
+  const number = bookingNumberOf(text);
+  return [
+    ...(number !== null ? [{ number }] : []),
+    ...(text.length >= 2 ? [{ leadGuestName: { contains: text, mode: 'insensitive' as const } }] : []),
+  ];
+};
+
 export const scopeOf = (orgCtx: OrganizationContext) =>
   orgCtx.organization.kind === 'AGENCY'
     ? { agencyOrganizationId: orgCtx.organization.organizationId }
@@ -812,7 +826,7 @@ export async function toViews(rows: BookingRow[]): Promise<BookingView[]> {
   ]);
   return rows.map((row) => ({
     id: row.id,
-    reference: row.reference,
+    number: row.number,
     status: row.status,
     activityId: row.activityId,
     activityName: activities.get(row.activityId) ?? '—',
@@ -908,10 +922,7 @@ export async function listBookingsIn(
         ...(q.q
           ? [
               {
-                OR: [
-                  { reference: { contains: q.q.toUpperCase() } },
-                  { leadGuestName: { contains: q.q, mode: 'insensitive' as const } },
-                ],
+                OR: searchConditions(q.q),
               },
             ]
           : []),

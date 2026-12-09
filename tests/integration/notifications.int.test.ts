@@ -130,9 +130,9 @@ describe('booking notifications and realtime', () => {
 
     const b = await agencyBook(agency.jar, op.organizationId, body(a));
     await drain();
-    const toProvider = sent.filter((m) => m.subject.includes(b.reference));
+    const toProvider = sent.filter((m) => m.subject.endsWith(` — No ${b.number}`));
     expect(toProvider.map((m) => m.to).sort()).toEqual([op.email, staff.email].sort());
-    expect(toProvider[0]!.subject).toBe(`Aktiverno — Yeni randevu talebi — ${b.reference}`);
+    expect(toProvider[0]!.subject).toBe(`Aktiverno — Yeni randevu talebi — No ${b.number}`);
     expect(toProvider[0]!.text).toContain(`/bookings/${b.id}`);
     expect(toProvider.map((m) => m.text + m.html).join('')).not.toMatch(/Gizli Misafir|555 000/);
     expect(sent.some((m) => m.to === operations.email || m.to === agency.email)).toBe(false);
@@ -154,9 +154,9 @@ describe('booking notifications and realtime', () => {
     sent.length = 0;
     await ok(await call(postConfirm, staff.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
     await drain();
-    const toAgency = sent.filter((m) => m.subject.includes(b.reference));
+    const toAgency = sent.filter((m) => m.subject.endsWith(` — No ${b.number}`));
     expect(toAgency.map((m) => m.to)).toEqual([agency.email]);
-    expect(toAgency[0]!.subject).toBe(`Aktiverno — Randevunuz onaylandı — ${b.reference}`);
+    expect(toAgency[0]!.subject).toBe(`Aktiverno — Randevunuz onaylandı — No ${b.number}`);
   });
 
   it('describes each action as it was, and tells the agency about a new price', async () => {
@@ -171,10 +171,10 @@ describe('booking notifications and realtime', () => {
     await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
     await ok(await call(patchBooking, op.jar, { id: b.id, method: 'PATCH', body: { totalMinor: 150_000 } }));
     await drain();
-    const mails = sent.filter((m) => m.subject.includes(b.reference));
+    const mails = sent.filter((m) => m.subject.endsWith(` — No ${b.number}`));
     expect(mails.map((m) => m.subject)).toEqual([
-      `Aktiverno — Randevunuz onaylandı — ${b.reference}`,
-      `Aktiverno — Randevunuzun tutarı değişti — ${b.reference}`,
+      `Aktiverno — Randevunuz onaylandı — No ${b.number}`,
+      `Aktiverno — Randevunuzun tutarı değişti — No ${b.number}`,
     ]);
     expect(mails[0]!.text).toContain('2.000 TL');
     expect(mails[1]!.text).toContain('1.500 TL');
@@ -182,7 +182,7 @@ describe('booking notifications and realtime', () => {
     sent.length = 0;
     await ok(await call(patchBooking, op.jar, { id: b.id, method: 'PATCH', body: { notes: 'Kapıda bekleyin' } }));
     await drain();
-    expect(sent.filter((m) => m.subject.includes(b.reference))).toEqual([]);
+    expect(sent.filter((m) => m.subject.endsWith(` — No ${b.number}`))).toEqual([]);
   });
 
   it('still renders events queued before snapshots existed', async () => {
@@ -219,7 +219,7 @@ describe('booking notifications and realtime', () => {
       },
     });
     await drain();
-    const mail = sent.find((m) => m.subject.includes(b.reference))!;
+    const mail = sent.find((m) => m.subject.endsWith(` — No ${b.number}`))!;
     expect(mail.text).toContain('İstenen: Balon');
     expect(mail.text).toContain('3 kişi');
   });
@@ -231,7 +231,7 @@ describe('booking notifications and realtime', () => {
     capture();
     const b = await ok(await call(postBooking, op.jar, { body: { ...body(a), unitPriceMinor: 100_000 } }), 201);
     await drain();
-    expect(sent.filter((m) => m.subject.includes(b.reference))).toEqual([]);
+    expect(sent.filter((m) => m.subject.endsWith(` — No ${b.number}`))).toEqual([]);
     expect(await db().outboxEvent.count({ where: { aggregateId: b.id, type: 'booking.notify' } })).toBe(0);
   });
 

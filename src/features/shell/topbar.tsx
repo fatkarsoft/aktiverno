@@ -76,7 +76,7 @@ export function Breadcrumbs() {
   );
 }
 
-/** Quick search by reference or guest name across all the organization's bookings; choosing a result opens it. */
+/** Quick search by booking number or guest name across all the organization's bookings; choosing a result opens it. */
 export function QuickSearch({ organizationId }: { organizationId: string }) {
   const t = useTranslations('topbar');
   const tb = useTranslations('bookings');
@@ -140,12 +140,12 @@ export function QuickSearch({ organizationId }: { organizationId: string }) {
           {(b: BookingView) => (
             <ListBoxItem
               id={b.id}
-              textValue={`${b.reference} ${b.leadGuestName}`}
+              textValue={`${b.number} ${b.leadGuestName}`}
               className="flex cursor-pointer flex-col gap-0.5 rounded-md px-3 py-2 text-sm outline-none data-focused:bg-primary_hover"
             >
               <span className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-primary">
-                  {b.reference} · {b.leadGuestName}
+                  {b.number} · {b.leadGuestName}
                 </span>
                 <BookingStatusBadge status={b.status} />
               </span>
@@ -225,7 +225,7 @@ export function AttentionBell({ organizationId, isProvider }: { organizationId: 
                         className="flex flex-col gap-0.5 px-4 py-3 text-sm outline-focus-ring hover:bg-primary_hover focus-visible:outline-2 focus-visible:-outline-offset-2"
                       >
                         <span className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-primary">{b.reference}</span>
+                          <span className="font-semibold text-primary tabular-nums">{b.number}</span>
                           <span className="text-xs font-medium text-warning-primary">
                             {b.pendingChange ? t('changeRequest') : t('newRequest')}
                           </span>

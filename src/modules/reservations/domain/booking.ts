@@ -32,12 +32,13 @@ export function unitsNeeded(
 export const participantsWithinLimits = (count: number, min: number | null, max: number | null) =>
   count >= 1 && (min === null || count >= min) && (max === null || count <= max);
 
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I: read out over the phone
-
-/** Human-friendly booking reference, e.g. `RZ7K-4M2Q`. `random` yields bytes (crypto in production). */
-export function bookingReference(random: (n: number) => Uint8Array): string {
-  const chars = [...random(8)].map((b) => ALPHABET[b % ALPHABET.length]).join('');
-  return `${chars.slice(0, 4)}-${chars.slice(4)}`;
+/**
+ * A typed booking number (ADR-0015), e.g. `1042` or `#1042`; null when the text is not one. Lookups by number are always
+ * scoped to the caller's organization or agency.
+ */
+export function bookingNumberOf(text: string): number | null {
+  const match = /^#?(\d{1,9})$/.exec(text.trim());
+  return match ? Number(match[1]) : null;
 }
 
 /** Agency bookings hold capacity while they wait for the provider (BR-BKG-03, owner decision 2026-12-08). */

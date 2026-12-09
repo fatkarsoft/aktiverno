@@ -150,7 +150,7 @@ changes), `capacity_cap?` (null = activity `session_capacity`), `booked_seats in
 The occupancy range incl. preparation/buffer is computed when allocating (S6), not stored.
 
 ### booking (implemented S6, migration `…_bookings`)
-`id`, `reference` (unique, e.g. `RZ7K-4M2Q`), `organization_id` (provider), `agency_organization_id?` (S7), `activity_id`,
+`id`, `number` (unique integer from `booking_number_seq`, from 1001, ADR-0015), `organization_id` (provider), `agency_organization_id?` (S7), `activity_id`,
 `session_id?` (SESSION mode; FK restrict), `starts_at`, `ends_at` (session times or the rental range), `status`, `seats`
 (Σ quantity × weight), `units` (resource-count bookings), `participants`, `lead_guest_name`, `lead_guest_phone`, `pickup_info?`,
 `notes?`, `agency_reference?`, `currency` (TRY), `list_total_minor`, `total_minor` (manual total allowed), `hold_expires_at?`,
