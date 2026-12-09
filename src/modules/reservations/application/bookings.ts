@@ -91,6 +91,8 @@ export const bookingListSchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   status: z.enum(['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']).optional(),
+  /** `true`: leave out cancelled and no-show bookings (calendar default, S10). */
+  activeOnly: z.enum(['true', 'false']).optional(),
   /** `true`: only bookings waiting for the provider — pending requests and confirmed bookings with a change request. */
   needsDecision: z.enum(['true', 'false']).optional(),
   activityId: z.uuid().optional(),
@@ -875,7 +877,11 @@ export async function listBookings(
     where: {
       ...scopeOf(orgCtx),
       startsAt: { gte: from, lt: to },
-      ...(q.status ? { status: q.status } : {}),
+      ...(q.status
+        ? { status: q.status }
+        : q.activeOnly === 'true'
+          ? { status: { in: ['PENDING' as const, 'CONFIRMED' as const, 'COMPLETED' as const] } }
+          : {}),
       ...(q.activityId ? { activityId: q.activityId } : {}),
       ...(q.partyId ? partyFilter(orgCtx, q.partyId) : {}),
       AND: [
