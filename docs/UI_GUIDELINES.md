@@ -29,6 +29,10 @@ Tokens are centralized in the Tailwind theme (`src/ui/styles/theme.css`); compon
 - Layout (owner request 2026-12-09): Untitled UI **sidebar navigation** — fixed left sidebar on `lg` and up (logo, organization,
   pages; settings, account with theme toggle and sign-out at the bottom); below `lg` a top bar whose menu button opens the same
   sidebar as a modal drawer (React Aria `ModalOverlay`/`Dialog`, closes on navigation). Implemented in `src/features/shell/app-shell.tsx`.
+- Top bar (owner request 2026-12-09), sticky above the content: page path (breadcrumbs, `lg`+), quick booking search
+  (`md`+), notification bell with the number of requests waiting, "Yeni randevu" (providers → new booking, agencies → provider
+  directory); on small screens logo, bell and menu button. Pages no longer repeat the new-booking action in their header.
+  `src/features/shell/topbar.tsx`.
 - Organization switcher always visible in the app shell.
 - Every data view has **loading** (skeleton), **empty** (explanation + primary action) and **error** (message + retry) states.
 - Forms: inline validation, server errors mapped to fields via problem `errors[].pointer`, disabled submit while pending, idempotent submission.

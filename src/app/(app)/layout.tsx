@@ -17,6 +17,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         organizations: memberships.map(({ organizationId, name }) => ({ organizationId, name })),
         activeOrganizationId: active.organization.organizationId,
         isProvider: active.organization.kind === 'PROVIDER',
+        canReadBookings: active.permissions.includes('booking:read'),
+        canCreateBooking: active.permissions.includes('booking:create'),
       }}
       isPlatformAdmin={user.isPlatformAdmin}
     >

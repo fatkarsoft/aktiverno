@@ -58,6 +58,8 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `GET /members`, `POST /members` | Members (with `passwordSet`); add `{name, email, role}` → `{member, setPasswordLink}` (new addresses only: 409 `ALREADY_MEMBER` / `EMAIL_IN_USE`) | O/P | GET: any member; POST: `member:invite` |
 | `POST /members/{id}/set-password-link` | New set-password link while the member has no password (409 `PASSWORD_ALREADY_SET`) | O/P | `member:invite` |
 | `GET /dashboard` | Start page summary (S10): providers — today's bookings, people/units, confirmed total, pending decisions, today's sessions with occupancy, next bookings, 7-day counts; agencies — upcoming (7 days), waiting for providers, next bookings, 7-day counts | O/P | `booking:read` |
+| `GET /bookings/search?q=` | Top bar quick search by reference or guest name (contains), any date, newest start first, at most 8 | O/P | `booking:read` |
+| `GET /bookings/attention` | Top bar bell: `{ count, items }` — providers: pending requests and change requests waiting for their decision; agencies: their requests waiting for providers | O/P | `booking:read` |
 | `GET /bookings/parties` | Filter options (S10): agencies a provider has bookings from / providers an agency booked with | O/P | `booking:read` |
 | `POST /api/realtime/auth` `{ socket_id, channel_name }` | Sign a private Pubb channel subscription (S9, ADR-0010): own organization channel, or a provider's availability channel (its staff / any agency); 403 otherwise; 503 when realtime is off | O/P | session |
 | `GET /providers`, `GET /providers/{providerId}/activities[/{id}]` | Agency: all active providers; a provider's activities on sale with today's prices (S7; replaces partnerships, ADR-0012) | P | `availability:read` |

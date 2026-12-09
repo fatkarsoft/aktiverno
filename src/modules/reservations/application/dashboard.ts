@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { db } from '@/infrastructure/database/client';
 import { listActivities } from '@/modules/catalog';
 import type { AuthenticatedContext } from '@/modules/identity';
@@ -171,4 +172,48 @@ export async function listBookingParties(ctx: AuthenticatedContext): Promise<Boo
   const ids = rows.map((r) => (isAgency ? r.organizationId : r.agencyOrganizationId!));
   const names = await organizationNames(ids);
   return ids.map((id) => ({ id, name: names.get(id) ?? '—' })).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+}
+
+export const bookingSearchSchema = z.object({ q: z.string().trim().min(2).max(60) });
+
+/**
+ * Quick search of the top bar (S10+): the caller's bookings whose reference or lead guest name contains the text, newest
+ * start first, at most 8. Unlike the list it is not limited to a date range.
+ */
+export async function searchBookings(ctx: AuthenticatedContext, query: z.input<typeof bookingSearchSchema>) {
+  const orgCtx = await authorize(ctx, 'booking:read');
+  const { q } = bookingSearchSchema.parse(query);
+  const rows = await db().booking.findMany({
+    where: {
+      ...scopeOf(orgCtx),
+      OR: [{ reference: { contains: q.toUpperCase() } }, { leadGuestName: { contains: q, mode: 'insensitive' } }],
+    },
+    include: bookingInclude,
+    orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+    take: 8,
+  });
+  return toViews(rows);
+}
+
+export type Attention = { count: number; items: BookingView[] };
+
+/**
+ * The bell of the top bar: providers — agency requests and change requests waiting for their decision; agencies — their
+ * requests still waiting for providers. Live holds only, soonest deadline first, at most 8 items.
+ */
+export async function getAttention(ctx: AuthenticatedContext): Promise<Attention> {
+  const orgCtx = await authorize(ctx, 'booking:read');
+  const now = new Date();
+  const where = {
+    ...scopeOf(orgCtx),
+    OR: [
+      { status: 'PENDING' as const, holdExpiresAt: { gt: now } },
+      { status: 'CONFIRMED' as const, changes: { some: { status: 'PENDING' as const, holdExpiresAt: { gt: now } } } },
+    ],
+  };
+  const [count, rows] = await Promise.all([
+    db().booking.count({ where }),
+    db().booking.findMany({ where, include: bookingInclude, orderBy: [{ startsAt: 'asc' }, { id: 'asc' }], take: 8 }),
+  ]);
+  return { count, items: await toViews(rows) };
 }

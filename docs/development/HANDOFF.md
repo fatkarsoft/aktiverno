@@ -44,6 +44,13 @@ Top header replaced by a left sidebar: `src/features/shell/app-shell.tsx` (`AppS
 The active item uses `bg-primary_hover` (the old `bg-active` class did not exist). Browser run: desktop (provider, admin) and
 390 px phone (drawer, navigation closes it), no console errors.
 
+## Top bar (2026-12-09, owner request)
+Choices: quick search, bell, new booking button, breadcrumbs; sticky. `src/features/shell/topbar.tsx` (`Breadcrumbs`,
+`QuickSearch` — React Aria ComboBox over `GET /bookings/search`, `AttentionBell` — `GET /bookings/attention`, refreshed by
+realtime `booking.changed`, navigation, opening and 60 s polling when not live, `NewBookingButton`); `AppShell` renders it for
+every page (admin: breadcrumbs only). `dashboard.int.test.ts` covers search and attention (incl. isolation); browser run at 1440 px
+and 390 px, no console errors. The bookings page no longer has its own new-booking button.
+
 ## Next Action
 1. This PR: CI green and no P1/security finding → merge; sync the owner's clone (no new dependency or migration).
 2. Sprint 11: platform administration (users, plans, audit viewer, support access).
