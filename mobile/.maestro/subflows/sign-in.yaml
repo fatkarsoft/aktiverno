@@ -1,4 +1,4 @@
-appId: com.aktiverno.app
+appId: ${APP_ID}
 ---
 - assertVisible: 'Hesabınıza giriş yapın'
 - tapOn:

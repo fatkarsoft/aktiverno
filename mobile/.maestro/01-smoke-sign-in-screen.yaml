@@ -1,12 +1,8 @@
-appId: com.aktiverno.app
+appId: ${APP_ID}
 name: Smoke - the app starts on the sign-in screen
 tags: [smoke]
 ---
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: 'Hesabınıza giriş yapın'
-    timeout: 60000
+- runFlow: subflows/open-fresh.yaml
 - assertVisible:
     id: sign-in-email
 - assertVisible:

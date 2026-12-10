@@ -1,0 +1,14 @@
+# Closes and reopens the app without clearing anything (the session must survive).
+appId: ${APP_ID}
+---
+- stopApp
+- runFlow:
+    when:
+      true: ${APP_ID == 'host.exp.exponent'}
+    commands:
+      - openLink: ${APP_URL}
+- runFlow:
+    when:
+      true: ${APP_ID != 'host.exp.exponent'}
+    commands:
+      - launchApp

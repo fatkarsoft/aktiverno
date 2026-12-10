@@ -3,7 +3,7 @@
   "tasks": [
     {
       "label": "Android E2E (mobile)",
-      "detail": "Build the debug APK, install it on the emulator and run the Maestro flows (mobile/scripts/android-e2e.ps1)",
+      "detail": "Open the app in Expo Go on the emulator and run the Maestro flows (mobile/scripts/android-e2e.ps1, no native build)",
       "type": "shell",
       "command": "powershell",
       "args": [
@@ -18,8 +18,8 @@
       "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
     },
     {
-      "label": "Android E2E (mobile, reuse APK)",
-      "detail": "Same run without rebuilding the APK (-SkipBuild)",
+      "label": "Android E2E (mobile, own APK)",
+      "detail": "Same run with a debug APK of our own (-Mode apk; needs long paths + CMake 3.31.6 on Windows)",
       "type": "shell",
       "command": "powershell",
       "args": [
@@ -28,7 +28,8 @@
         "Bypass",
         "-File",
         "${workspaceFolder}\\mobile\\scripts\\android-e2e.ps1",
-        "-SkipBuild"
+        "-Mode",
+        "apk"
       ],
       "options": { "cwd": "${workspaceFolder}" },
       "problemMatcher": [],
