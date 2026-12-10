@@ -4,7 +4,7 @@ export function workspaceTabs(kind: Membership['kind'], permissions: readonly st
   const provider = kind === 'PROVIDER';
   return {
     newBooking: provider && permissions.includes('booking:create'),
-    approvals: provider && permissions.includes('booking:update'),
+    approvals: provider && (permissions.includes('booking:update') || permissions.includes('booking:cancel')),
     providers: !provider && permissions.includes('availability:read'),
     requests: !provider && permissions.includes('booking:read'),
   };

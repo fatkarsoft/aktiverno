@@ -12,6 +12,7 @@ import { agencyMayCancel, enteredPrice, holdExpiry } from '../domain/booking';
 import {
   audit,
   bookingError,
+  checkBookingVersion,
   createBookingSchema,
   discardPendingChange,
   invalid,
@@ -94,14 +95,6 @@ const slotOf = (booking: LockedBooking, input: { start?: string; end?: string; u
     ...(moves && input.end !== undefined ? { end: input.end } : {}),
   };
   return { slot, keep: moves ? undefined : { startsAt: booking.startsAt, endsAt: booking.endsAt } };
-};
-
-const precondition = (booking: LockedBooking, expectedVersion: number | undefined) => {
-  if (expectedVersion !== undefined && booking.version !== expectedVersion) {
-    throw new AppError('PRECONDITION_FAILED', 'This booking was changed meanwhile. Reload and try again.', {
-      extensions: { reason: 'VERSION_MISMATCH', version: booking.version },
-    });
-  }
 };
 
 const assertOpen = (booking: LockedBooking, now: Date) => {
@@ -256,7 +249,7 @@ export async function modifyBooking(
   }
   await inTransaction(async (tx) => {
     const booking = await lockBooking(tx, orgCtx, bookingId);
-    precondition(booking, input.expectedVersion);
+    checkBookingVersion(booking, input.expectedVersion);
     const now = new Date();
     assertOpen(booking, now);
     // On bookings priced per person before ADR-0015 the people count is what is billed: it changes only together with a
@@ -417,6 +410,7 @@ export async function approveBookingChange(
   const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:update');
   await inTransaction(async (tx) => {
     const booking = await lockBooking(tx, orgCtx, bookingId);
+    checkBookingVersion(booking, input.expectedVersion);
     const now = new Date();
     const change = await tx.bookingChange.findFirst({ where: { bookingId, status: 'PENDING' } });
     if (!change || booking.status !== 'CONFIRMED') throw noPendingChange();
@@ -459,10 +453,12 @@ export async function rejectBookingChange(
   ctx: AuthenticatedContext,
   bookingId: string,
   reason: string,
+  expectedVersion?: number,
 ): Promise<BookingView> {
   const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:cancel');
   await inTransaction(async (tx) => {
     const booking = await lockBooking(tx, orgCtx, bookingId);
+    checkBookingVersion(booking, expectedVersion);
     const change = await discardPendingChange(tx, bookingId, 'REJECTED', reason, new Date());
     if (!change) throw noPendingChange();
     await tx.booking.update({ where: { id: bookingId }, data: { version: { increment: 1 } } });

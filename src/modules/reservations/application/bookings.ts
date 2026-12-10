@@ -47,6 +47,14 @@ const slotFields = {
   end: z.string().regex(WALL).optional(),
 };
 
+export const checkBookingVersion = (booking: LockedBooking, expectedVersion: number | undefined) => {
+  if (expectedVersion !== undefined && booking.version !== expectedVersion) {
+    throw new AppError('PRECONDITION_FAILED', 'This booking was changed meanwhile. Reload and try again.', {
+      extensions: { reason: 'VERSION_MISMATCH', version: booking.version },
+    });
+  }
+};
+
 export const quoteSchema = z.object(slotFields).strict();
 
 /**
@@ -59,7 +67,8 @@ export const priceFields = {
   unitPriceMinor: z.number().int().min(0).max(100_000_000).nullish(),
   totalMinor: z.number().int().min(0).max(MAX_TOTAL_MINOR).nullish(),
 };
-export const priceSchema = z.object(priceFields).strict();
+const decisionVersion = { expectedVersion: z.number().int().min(0).optional() };
+export const priceSchema = z.object({ ...priceFields, ...decisionVersion }).strict();
 
 export const createBookingSchema = z
   .object({
@@ -84,6 +93,7 @@ export const createBookingSchema = z
 export const agencyBookingSchema = createBookingSchema.omit({ unitPriceMinor: true, totalMinor: true });
 
 export const cancelBookingSchema = z.object({ reason: z.string().trim().min(2).max(500) }).strict();
+export const rejectionSchema = cancelBookingSchema.extend(decisionVersion);
 
 export const bookingListSchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -530,6 +540,7 @@ export async function confirmBooking(
   const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:update');
   await inTransaction(async (tx) => {
     const booking = await lockBooking(tx, orgCtx, bookingId);
+    checkBookingVersion(booking, input.expectedVersion);
     if (booking.status !== 'PENDING') throw notInState(booking.status, 'NOT_PENDING');
     if (!booking.holdExpiresAt || booking.holdExpiresAt <= new Date()) {
       throw bookingError('INVALID_STATE_TRANSITION', 'The hold has expired.', 'HOLD_EXPIRED');
@@ -551,10 +562,12 @@ export async function rejectBooking(
   ctx: AuthenticatedContext,
   bookingId: string,
   reason: string,
+  expectedVersion?: number,
 ): Promise<BookingView> {
   const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:cancel');
   await inTransaction(async (tx) => {
     const booking = await lockBooking(tx, orgCtx, bookingId);
+    checkBookingVersion(booking, expectedVersion);
     if (booking.status !== 'PENDING') throw notInState(booking.status, 'NOT_PENDING');
     const now = new Date();
     await release(tx, booking, now);
@@ -738,9 +751,7 @@ export async function listBookingsIn(
       ...(q.activityId ? { activityId: q.activityId } : {}),
       ...(q.partyId ? partyFilter(orgCtx, q.partyId) : {}),
       AND: [
-        ...(q.needsDecision === 'true'
-          ? [{ OR: [{ status: 'PENDING' as const }, { changes: { some: { status: 'PENDING' as const } } }] }]
-          : []),
+        ...(q.needsDecision === 'true' ? [pendingDecisionFilter()] : []),
         ...(q.q
           ? [
               {
@@ -770,17 +781,24 @@ const partyFilter = (orgCtx: OrganizationContext, partyId: string) =>
     ? { organizationId: partyId }
     : { agencyOrganizationId: partyId === 'direct' ? null : partyId };
 
-/** Pending agency requests waiting for this provider, oldest deadline first (for the provider's start page). */
+/** Requests the provider can still decide: pending bookings and pending changes whose hold has not expired. */
+function pendingDecisionFilter(): Prisma.BookingWhereInput {
+  const now = new Date();
+  return {
+    OR: [
+      { status: 'PENDING', holdExpiresAt: { gt: now } },
+      { status: 'CONFIRMED', changes: { some: { status: 'PENDING', holdExpiresAt: { gt: now } } } },
+    ],
+  };
+}
+
+/** Pending agency requests waiting for this provider. */
 export async function countPendingBookings(ctx: AuthenticatedContext): Promise<number> {
   const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:read');
-  const now = new Date();
   return db().booking.count({
     where: {
       organizationId: orgCtx.organization.organizationId,
-      OR: [
-        { status: 'PENDING', holdExpiresAt: { gt: now } },
-        { status: 'CONFIRMED', changes: { some: { status: 'PENDING', holdExpiresAt: { gt: now } } } },
-      ],
+      ...pendingDecisionFilter(),
     },
   });
 }

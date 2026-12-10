@@ -6,8 +6,8 @@ tags: [smoke]
 - runFlow:
     file: subflows/sign-in.yaml
     env:
-      EMAIL: admin@aktiverno.test
-      PASSWORD: admin@aktiverno.test
+      EMAIL: ${ADMIN_EMAIL}
+      PASSWORD: ${ADMIN_PASSWORD}
 - extendedWaitUntil:
     visible: 'Yönetim paneli web’de'
     timeout: 20000

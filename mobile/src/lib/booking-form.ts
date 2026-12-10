@@ -16,7 +16,7 @@ export function shiftDay(day: string, delta: number) {
   return date.toISOString().slice(0, 10);
 }
 
-function priceMinor(value: string) {
+export function priceMinor(value: string) {
   const raw = value.trim();
   const grouped = /^[1-9]\d{0,2}(\.\d{3})+,\d{1,2}$/.test(raw);
   const normalized = (grouped ? raw.replaceAll('.', '') : raw).replace(',', '.');

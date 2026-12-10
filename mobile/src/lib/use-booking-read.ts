@@ -30,13 +30,21 @@ export function useBookingRead<T>(load: (signal: AbortSignal) => Promise<ApiResu
       if (!request.signal.aborted) setRefreshing(false);
     }
   }, [load]);
+  // Reads belong to the focused screen: a write that settles after the user left (blur aborted the read) does not
+  // start a new one; the next focus refreshes instead.
+  const focused = useRef(false);
+  const refreshIfFocused = useCallback(async () => {
+    if (focused.current) return refresh();
+  }, [refresh]);
   useFocusEffect(
     useCallback(() => {
+      focused.current = true;
       void refresh();
       const sub = AppState.addEventListener('change', (state) => {
         if (state === 'active') void refresh();
       });
       return () => {
+        focused.current = false;
         current.current?.abort();
         sub.remove();
       };
@@ -48,5 +56,5 @@ export function useBookingRead<T>(load: (signal: AbortSignal) => Promise<ApiResu
     setError(null);
     setRefreshing(false);
   };
-  return { data, error, refreshing, refresh, acceptWrite };
+  return { data, error, refreshing, refresh, refreshIfFocused, acceptWrite };
 }

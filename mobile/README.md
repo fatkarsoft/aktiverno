@@ -28,7 +28,13 @@ The theme test runs with the web's unit tests (`pnpm test` in the root): `src/ui
 
 Run `pnpm mobile:api` at the repository root after changing a mobile endpoint's OpenAPI response. CI checks the committed types with `pnpm mobile:api --check`. Screens import the active catalogue from `src/i18n/index.ts`. Turkish is the current locale.
 
-Workspace tabs use the active membership and effective permissions from `/me`. Bookings opens first. Provider staff with creation or approval access get the respective tabs. Agencies can access their requests and browse organizations with availability access. New booking opens the provider form. The organization directory opens the agency request flow. Approval and request-list screens are reserved for subsequent milestones.
+Workspace tabs use the active membership and effective permissions from `/me`. Bookings opens first. Provider staff with creation or approval access get the respective tabs. Agencies can access their requests and browse organizations with availability access. New booking opens the provider form. The organization directory opens the agency request flow. Provider approvals handle agency bookings and changes. The agency request-list screen is reserved for a subsequent milestone.
+
+## Provider decisions
+
+The Approvals tab lists pending agency bookings and changes within the booking horizon. Staff can compare the requested time and quantities, approve with a total in TRY, or reject with a reason. For a change with an existing unit rate, an empty price keeps the existing pricing rules. Approval requires `booking:update`; rejection requires `booking:cancel`. Decisions send the booking version shown in the editor. Pull, focus and foreground refresh the queue.
+
+The opt-in Maestro flow `.maestro/approvals/provider-decisions.yaml` operates on four disposable bookings in the seeded provider organization. Supply `CONFIRM_BOOKING`, `REJECT_BOOKING`, `APPROVE_CHANGE` and `REJECT_CHANGE` with their display numbers plus the usual `APP_ID` and `APP_URL`. The first two bookings must be pending; the other two must be confirmed with a pending change.
 
 ## Create a booking or agency request
 
@@ -58,3 +64,6 @@ Maestro report). The script exits non-zero when a setup step or Maestro flow fai
 Windows that needs a one-time setup, because the native builds exceed the 260-character path limit
 (docs.expo.dev/troubleshooting/windows-long-paths): `LongPathsEnabled=1` and CMake 3.31.6 in Android Studio. The APK is
 built in a copy under `C:\akt` (`-BuildRoot`); `-SkipBuild` reuses the last APK.
+
+Sign-in accounts for the flows come from `AKTIVERNO_E2E_<PROVIDER|AGENCY|ADMIN>_EMAIL` / `_PASSWORD`; unset ones use the
+local development seed (`pnpm db:seed`, development only). The flows contain no credentials.

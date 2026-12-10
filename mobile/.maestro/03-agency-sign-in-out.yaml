@@ -6,8 +6,8 @@ tags: [smoke]
 - runFlow:
     file: subflows/sign-in.yaml
     env:
-      EMAIL: acente@aktiverno.test
-      PASSWORD: acente@aktiverno.test
+      EMAIL: ${AGENCY_EMAIL}
+      PASSWORD: ${AGENCY_PASSWORD}
 - extendedWaitUntil:
     visible: 'Bugünkü randevularım'
     timeout: 20000

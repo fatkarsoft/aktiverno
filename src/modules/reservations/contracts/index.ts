@@ -35,6 +35,7 @@ export {
   cancelBookingSchema,
   confirmBooking,
   priceSchema,
+  rejectionSchema,
   countPendingBookings,
   createAgencyBooking,
   createBookingSchema,

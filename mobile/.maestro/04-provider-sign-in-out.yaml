@@ -6,8 +6,8 @@ tags: [smoke]
 - runFlow:
     file: subflows/sign-in.yaml
     env:
-      EMAIL: organizasyon@aktiverno.test
-      PASSWORD: organizasyon@aktiverno.test
+      EMAIL: ${PROVIDER_EMAIL}
+      PASSWORD: ${PROVIDER_PASSWORD}
 - extendedWaitUntil:
     visible: 'Bugünün randevuları'
     timeout: 20000
@@ -44,7 +44,7 @@ tags: [smoke]
       AGENCY: '0'
 - tapOn:
     id: tab-approvals
-- assertVisible: 'Bu özellik sonraki sürümde kullanıma açılacak.'
+- assertVisible: { id: approvals-title }
 - tapOn:
     id: tab-bookings
 - runFlow: subflows/sign-out.yaml
