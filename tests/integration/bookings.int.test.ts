@@ -164,6 +164,36 @@ describe('bookings', () => {
     expect((await book(op.jar, slot(short.activityId, at('12:00'), 3))).status).toBe(201);
   }, 30_000);
 
+  it('counts maintenance when activities of different durations compete for a pool concurrently', async () => {
+    const op = await organization();
+    const poolId = await resourcePool(op.jar, 5);
+    const short = await activity(op.jar, { poolId, duration: 60, name: 'Kısa tur' });
+    const long = await activity(op.jar, { poolId, duration: 120, name: 'Uzun tur' });
+    // One of the 5 ATVs is in maintenance during the shared hour (10:00–11:00): 4 are left there.
+    await ok(
+      await call(postUnavailability, op.jar, {
+        body: { poolId, quantity: 1, startsAt: at('10:00'), endsAt: at('11:00'), reason: 'MAINTENANCE' },
+      }),
+      201,
+    );
+    const results = await Promise.all([
+      ...Array.from({ length: 4 }, () => book(op.jar, slot(long.activityId, at('09:00')))),
+      ...Array.from({ length: 4 }, () => book(op.jar, slot(short.activityId, at('10:00')))),
+    ]);
+    expect(results.filter((r) => r.status === 201)).toHaveLength(4);
+    expect(results.filter((r) => r.status === 409)).toHaveLength(4);
+    const overlapping = await db().resourceAllocation.aggregate({
+      where: {
+        poolId,
+        releasedAt: null,
+        startsAt: { lt: new Date(`${at('11:00')}:00+03:00`) },
+        endsAt: { gt: new Date(`${at('10:00')}:00+03:00`) },
+      },
+      _sum: { quantity: true },
+    });
+    expect(overlapping._sum.quantity).toBe(4);
+  }, 30_000);
+
   it('cancels and releases; the pool cannot shrink below what is booked', async () => {
     const op = await organization();
     const a = await activity(op.jar, { units: 4 });

@@ -50,8 +50,13 @@ export default async function EditBookingPage({ params }: { params: Promise<{ id
     people: String(booking.participants),
     // The provider's price (ADR-0014); an agency request is priced when it is confirmed, not while editing it.
     priceable: !isAgency && booking.status === 'CONFIRMED',
-    unitPrice: booking.unitPriceMinor !== null ? formatLira(booking.unitPriceMinor) : '',
-    total: booking.unitPriceMinor === null && booking.totalMinor !== null ? formatLira(booking.totalMinor) : '',
+    // A booking priced per person before ADR-0015 (no resource count) shows its agreed total: the per-person rate is not
+    // a rate per resource, and moving it to a resource count keeps that total unless a new price is entered.
+    unitPrice: booking.unitPriceMinor !== null && booking.units > 0 ? formatLira(booking.unitPriceMinor) : '',
+    total:
+      (booking.unitPriceMinor === null || booking.units === 0) && booking.totalMinor !== null
+        ? formatLira(booking.totalMinor)
+        : '',
     guest: {
       name: booking.leadGuestName,
       phone: booking.leadGuestPhone,

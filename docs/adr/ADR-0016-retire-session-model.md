@@ -32,7 +32,8 @@ writes, and leave an API that accepts things the product no longer offers.
   - A booking whose start stays (a new count only) keeps its own interval, and an approved change request applies the
     interval that was requested and held — even if the activity's hours or duration changed since. Edit availability
     shows that interval; for an agency's confirmed booking its own resources count only for that interval (as the
-    planner credits them), while staff edits release them before re-planning.
+    planner credits them), while staff edits release them before re-planning. On an edit that keeps the start, an
+    `end` must equal the saved end (409 `SLOT_CHANGED`); an `end` without a `start` is refused (422 `START_REQUIRED`).
   - Availability: only `GET …/availability/slots?date[&bookingId]` (staff and agencies).
   - Removed: schedules, sessions, participant categories, session and rental availability endpoints, the worker's
     session roll-forward, the sessions page, the "today's sessions" dashboard panel and the time-slot part of the
@@ -46,4 +47,6 @@ writes, and leave an API that accepts things the product no longer offers.
 - Bookings made per person before ADR-0015 lose their category lines (only their counts and prices remain). Their
   people count is what is billed: it does not change alone (422 `PARTICIPANTS_BILLED`); a change of time needs a resource
   count (422 `UNITS_REQUIRED`), and moving to a resource count keeps the agreed total (the per-person rate is not reused
-  per resource) until the provider enters a new price.
+  per resource) until the provider enters a new price. An agency's conversion request on a confirmed booking leaves the
+  billed people count on the request until approval (rejection or withdrawal keeps the booking as it was); approval
+  without a new price keeps the agreed total, and the edit form and approval panel offer that total, not the old rate.

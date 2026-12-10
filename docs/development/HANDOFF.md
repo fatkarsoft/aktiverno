@@ -42,6 +42,11 @@ SPR-013-T005 → IN_REVIEW: retire the session / per-person model (ADR-0016).
   interval and credits a confirmed agency booking only there; legacy per-person bookings (guest-only edits, no billed
   people change → `PARTICIPANTS_BILLED`, conversion keeps the total, per-person label in the form); OpenAPI texts;
   tests with whole-week dates and distinct units/people.
+- Inkspect round 2 (1 × P1, 3 × P2, 1 × P3) fixed: an agency's conversion request on a legacy booking keeps the billed
+  people count on the request until approval (approval without a price keeps the agreed total); with an unchanged start
+  an `end` must equal the saved end (409 `SLOT_CHANGED`), `end` alone → 422 `START_REQUIRED`; edit form and approval
+  panel offer the agreed total (not the per-person rate) for a conversion; concurrent shared-pool test with maintenance.
+  `pnpm check` ✓ (151 unit); `pnpm test:integration` ✓ (17 files, 106 tests).
 - Commands: `pnpm check` ✓ (33 files, 151 unit); `pnpm test:integration` ✓ (17 files, 104 tests); `pnpm build` ✓;
   `prisma migrate diff` (DB vs schema) empty after applying the migration to the sandbox dev DB (activities kept their pools).
   Playwright (system Chrome) as atv@ and acente@: start page, activity editor, booking detail, new booking + edit (own

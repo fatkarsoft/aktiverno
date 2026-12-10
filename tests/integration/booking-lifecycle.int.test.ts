@@ -283,8 +283,17 @@ describe('booking lifecycle', () => {
       units: 3,
     });
     expect(await usedAt(a.poolId, '09:45')).toBe(3);
-    // Sending the same start again is not a move either.
-    expect(await ok(await patch(op.jar, own.id, { start: at('09:00'), units: 2 }))).toMatchObject({ end: at('10:00') });
+    // Sending the same start again is not a move either; an end confirms the saved interval.
+    expect(await ok(await patch(op.jar, own.id, { start: at('09:00'), end: at('10:00'), units: 2 }))).toMatchObject({
+      end: at('10:00'),
+    });
+    // A different end with the same start, or an end without a start, is refused instead of silently ignored.
+    const wrongEnd = await patch(op.jar, own.id, { start: at('09:00'), end: at('11:00'), units: 3 });
+    expect(wrongEnd.status).toBe(409);
+    expect(await wrongEnd.json()).toMatchObject({ reason: 'SLOT_CHANGED', end: at('10:00') });
+    const endOnly = await patch(op.jar, own.id, { end: at('11:00') });
+    expect(endOnly.status).toBe(422);
+    expect(await ok(await call(getBooking, op.jar, { id: own.id }))).toMatchObject({ end: at('10:00'), units: 2 });
     // Approving applies the interval the agency asked for (13:00–14:00), not today's 30 minutes.
     expect(await ok(await call(postApproveChange, op.jar, { id: requested.id, body: {} }))).toMatchObject({
       start: at('13:00'),
@@ -320,6 +329,46 @@ describe('booking lifecycle', () => {
       participants: 6,
       unitPriceMinor: null,
       totalMinor: 200_000,
+    });
+  });
+
+  it('keeps the billed people count of a per-person booking until its conversion request is approved', async () => {
+    const op = await organization();
+    const agency = await organization('AGENCY');
+    const a = await activity(op.jar, { units: 5 });
+    const legacy = async () => {
+      const b = await requestBooking(agency.jar, op.organizationId, slot(a.activityId, at('09:00'), 1, 4));
+      await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 50_000 } }));
+      await db().booking.update({
+        where: { id: b.id },
+        data: { units: 0, unitPriceMinor: 50_000, totalMinor: 200_000 },
+      });
+      await db().resourceAllocation.deleteMany({ where: { bookingId: b.id } });
+      return b.id as string;
+    };
+    const unchanged = { units: 0, participants: 4, unitPriceMinor: 50_000, totalMinor: 200_000 };
+
+    // Pending, rejected and withdrawn requests leave the billed count; other guest details apply at once.
+    const rejected = await legacy();
+    expect(
+      await ok(await patch(agency.jar, rejected, { units: 2, participants: 6, leadGuestName: 'Yeni Ad' })),
+    ).toMatchObject({ ...unchanged, leadGuestName: 'Yeni Ad', pendingChange: { units: 2, participants: 6 } });
+    expect(await ok(await call(postRejectChange, op.jar, { id: rejected, body: { reason: 'Hayır' } }))).toMatchObject(
+      unchanged,
+    );
+    const withdrawn = await legacy();
+    await ok(await patch(agency.jar, withdrawn, { units: 2, participants: 6 }));
+    expect(await ok(await call(postWithdrawChange, agency.jar, { id: withdrawn }))).toMatchObject(unchanged);
+
+    // Approved without a new price: the new counts apply together and the agreed total stays.
+    const approved = await legacy();
+    await ok(await patch(agency.jar, approved, { units: 2, participants: 6 }));
+    expect(await ok(await call(postApproveChange, op.jar, { id: approved, body: {} }))).toMatchObject({
+      units: 2,
+      participants: 6,
+      unitPriceMinor: null,
+      totalMinor: 200_000,
+      pendingChange: null,
     });
   });
 });
