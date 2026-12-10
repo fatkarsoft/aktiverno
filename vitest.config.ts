@@ -8,6 +8,8 @@ export default defineConfig({
   test: {
     projects: [
       {
+        // Root unit tests can import pure mobile helpers without installing Expo.
+        tsconfig: './tsconfig.json',
         resolve: { alias },
         test: {
           name: 'unit',
