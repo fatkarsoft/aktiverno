@@ -108,3 +108,15 @@ Results are recorded in this ADR (Consequences) and TECHNOLOGY_DECISIONS.md (TD-
   controls and push cannot be exercised by the current read-only spike screens. They remain release-device checks for
   the corresponding screen and push milestones; SPR-015-T001's owner-iPhone plus Android-emulator acceptance scope is
   complete.
+
+## Push implementation (SPR-015-T006, 2026-12-11)
+- `push_device` rows belong to the session that registered them (`POST /api/v1/me/devices`), so sign-out, revocation and
+  blocking stop pushes without extra code; `DELETE /api/v1/me/devices` is called by the app before signing out.
+- The worker's booking-notification handler pushes to the same recipients as the emails (members with
+  `booking:update` of the other party, not the actor), after the emails. Push is best effort: failures are logged and
+  never fail or retry the event, so emails are not repeated. `DeviceNotRegistered` tokens are deleted.
+- Text = the email subject (booking number only); `data.bookingId` opens the booking in the app.
+- In the app, `expo-notifications` is loaded only outside Expo Go; registration happens once per session after `/me`.
+- Owner setup before a phone receives anything: `npx eas init` (EAS project id), FCM V1 credentials for Android,
+  APNs key for iOS (Apple Developer account), then a development build (`eas build --profile development` or a local
+  build). Until then the app reports `no-project`/`expo-go` and does not register.

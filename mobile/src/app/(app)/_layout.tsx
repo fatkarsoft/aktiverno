@@ -2,10 +2,13 @@ import { Redirect, Stack } from 'expo-router';
 import { Spinner } from 'heroui-native';
 import { Screen } from '@/components/screen';
 import { activeMembership, destinationOf, useSession } from '@/lib/session';
+import { usePush } from '@/lib/use-push';
 
 /** Signed-in screens: leaving the session (sign-out, expired or revoked session) returns to the sign-in screen. */
 export default function SignedInLayout() {
-  const { signedIn, loading, me } = useSession();
+  const { signedIn, loading, me, sessionId } = useSession();
+  const inOrganization = !!me && activeMembership(me)?.status === 'ACTIVE';
+  usePush(signedIn && inOrganization, sessionId);
   if (loading) {
     return (
       <Screen className="items-center justify-center">

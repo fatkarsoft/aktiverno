@@ -67,3 +67,10 @@ built in a copy under `C:\akt` (`-BuildRoot`); `-SkipBuild` reuses the last APK.
 
 Sign-in accounts for the flows come from `AKTIVERNO_E2E_<PROVIDER|AGENCY|ADMIN>_EMAIL` / `_PASSWORD`; unset ones use the
 local development seed (`pnpm db:seed`, development only). The flows contain no credentials.
+
+## Push notifications (SPR-015-T006)
+
+Expo Go has no push. A phone receives pushes only in our own build, after a one-time setup by the project owner:
+`npx eas init` in this folder (adds the EAS project id to `app.json`), Firebase Cloud Messaging V1 credentials for
+Android and an APNs key for iOS uploaded to EAS, then a development build. The app registers the phone after sign-in
+(`POST /api/v1/me/devices`) and removes it on sign-out; tapping a notification opens the booking.

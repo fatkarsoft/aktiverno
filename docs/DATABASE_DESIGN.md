@@ -170,6 +170,12 @@ Set when the platform administration blocks the account; sign-in refused, sessio
 Set after every successful sign-in (Better Auth `session.create` after-hook). The admin overview counts a user as active
 when this or a session refresh falls within 30 days; it survives signing out.
 
+### push_device (identity, SPR-015-T006, ADR-0017)
+`id`, `user_id` → user (cascade), `session_id` → session (cascade), `token` (Expo push token, unique), `platform`
+(`ios`/`android`), timestamps. A phone receives pushes only while the session that registered it exists and has not
+expired and the account is not blocked; sign-out, revocation and blocking delete the session and with it the device.
+Tokens Expo reports as `DeviceNotRegistered` are deleted.
+
 ## 5. Overbooking Prevention (ADR-0004)
 
 Booking create (modify and cancel follow the same pattern):

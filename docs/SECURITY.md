@@ -108,6 +108,12 @@ Order of checks for every protected use case (implemented once in an `authorize(
 - File uploads: none in MVP (logos later with type/size checks and object storage).
 - Rate limiting (Redis): auth endpoints implemented (see §1). Booking writes per user/org and general API per IP follow with those endpoints. If Redis is down: auth endpoints keep limiting in-process (implemented), other endpoints fail open with logging.
 
+- Push notifications (ADR-0017, SPR-015-T006): the text names the booking by its number only (no guest, activity,
+  organization or reason), because the Expo push service may see contents; `data` carries only `bookingId`, and the
+  app loads the booking from the API with its own session. Phones are registered per session
+  (`POST /api/v1/me/devices`, same origin checks as other writes) and dropped with the session. Push errors are logged
+  with the error class only (SDK errors can echo tokens). `EXPO_ACCESS_TOKEN` (optional) is a server-only secret.
+
 ## 5. Secrets and Configuration
 
 - Secrets only via environment variables / Docker secrets; `.env` files never committed; `.env.example` documents variables without values.

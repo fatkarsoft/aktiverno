@@ -9,6 +9,13 @@
     "ios": { "bundleIdentifier": "com.aktiverno.app", "supportsTablet": false },
     "android": { "package": "com.aktiverno.app" },
     "experiments": { "typedRoutes": true },
-    "plugins": ["expo-router", "expo-status-bar", "expo-font", "expo-splash-screen", "expo-secure-store"]
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-font",
+      "expo-splash-screen",
+      "expo-secure-store",
+      ["expo-notifications", { "defaultChannel": "bookings" }]
+    ]
   }
 }
