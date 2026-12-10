@@ -37,4 +37,6 @@ Starts the AVD if needed (`-Avd`, `-Device`, `-Sdk` parameters; defaults: `Araba
 `adb reverse`. It builds the debug APK (`expo prebuild` + Gradle; `android/` is not committed), installs and starts
 `com.aktiverno.app`, and runs the Maestro flows in `.maestro/` when Maestro is installed. Everything is written to
 `mobile/e2e-results/<timestamp>/` (`summary.md`, step logs, `logcat*.txt`, screenshots, Maestro report).
-`-SkipBuild` reuses the last APK.
+`-SkipBuild` reuses the last APK. The APK is built in a copy of `mobile/` under `C:\akt` (`-BuildRoot`), because
+Windows' 260-character path limit breaks the native builds under longer paths. In VS Code the same run is the task
+"Android E2E (mobile)" (Terminal → Run Task).
