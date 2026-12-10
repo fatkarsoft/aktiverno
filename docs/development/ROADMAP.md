@@ -21,6 +21,7 @@ Testing, security and tenant isolation are part of every sprint, not only S13.
 | S12 | Reporting | Provider: booking history, finance and occupancy reports; agency: booking history and reports; CSV export | S8 |
 | S13 | Hardening | Security review (ASVS checklist), rate-limit tuning, performance tests, E2E Playwright suite, backup/restore drill, KVKK items | S9–S12 |
 | S14 | Staging & production launch | VPS provisioning, proxy/TLS, CD pipeline, monitoring, pilot customer onboarding | S13 + owner approval |
+| S15 | Mobile app (ADR-0017) — runs before S14, store testing needs S14 | React Native + Expo + HeroUI Native app for provider staff, provider managers and agency sales: today's bookings, booking form, approvals, push notifications; design follows the web tokens | S13 (T005) |
 
 Changes vs. initial roadmap: S3+S4 merged (org + permissions are one slice); catalog and resources combined (operator setup slice);
 booking engine built before partnerships so the hardest invariant is proven early with direct bookings; concurrency tests start in S6 instead of a dedicated S11;
@@ -32,6 +33,10 @@ realtime via Pubb (S9); Inkspect AI PR review set up in S1; reporting and admin 
 - **M2 (end S6)**: operator can configure and book; overbooking-proof under concurrency (tests green).
 - **M3 (end S8)**: full partner booking lifecycle — functional MVP core.
 - **M4 (end S14)**: production pilot.
+- **M5 (end S15)**: mobile app in TestFlight and Play internal testing (needs the S14 server).
 
 Change 2026-12-08 (ADR-0012): partnerships dropped (agencies see all providers, providers approve every agency booking);
 platform-managed onboarding moved forward to S4b; Turkish-only, `Europe/Istanbul`, `TRY`.
+
+Change 2026-12-10 (ADR-0017): production launch (S14) on hold by the owner; the mobile app (S15) comes first. Its last
+step (store testing) waits for the S14 server.

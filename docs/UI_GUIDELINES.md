@@ -84,3 +84,55 @@ Tokens are centralized in the Tailwind theme (`src/ui/styles/theme.css`); compon
 - The start page uses larger KPI cards with icons and a 3:2 panel grid; the calendar shows 7 columns from `xl`
   (2 on `sm`, 4 on `lg`) and stretches the day columns to the viewport height.
 - Check every layout change at 390, 820, 1366 and 1920 px: no horizontal overflow.
+
+## 5. Mobile app design (ADR-0017)
+
+The mobile app (React Native, Expo, HeroUI Native + Uniwind) must look like the web app. HeroUI Native's theme
+variables (`mobile/global.css`, `@layer theme` → `@variant light` / `@variant dark`) take the values of the web's
+Untitled UI tokens below; the web theme (`src/ui/styles/theme.css`) is the source, and a unit test checks that every row
+resolves to the same color in both. Screens use HeroUI's semantic classes (`bg-accent`, `text-muted`, …), never raw
+colors. Palette names (`neutral`, `red`, `yellow`, `green`) are Tailwind v4's defaults on both sides; `brand` is the
+Untitled UI purple from `theme.css`.
+
+| HeroUI Native variable | Web token | Light | Dark |
+|---|---|---|---|
+| `--background` | `bg-primary` | white | neutral-950 |
+| `--foreground` | `text-primary` | neutral-900 | neutral-50 |
+| `--surface` (cards, lists) | `bg-primary_alt` | white | neutral-900 (`bg-secondary`) |
+| `--surface-secondary` | `bg-secondary` | neutral-50 | neutral-900 |
+| `--surface-tertiary` | `bg-tertiary` | neutral-100 | neutral-800 |
+| `--overlay` (sheets, dialogs) | `bg-primary_alt` | white | neutral-900 |
+| `--muted` (secondary text) | `text-tertiary` | neutral-600 | neutral-400 |
+| `--default` (secondary button) | `bg-primary` + `border-primary` | white | neutral-950 |
+| `--accent` (primary button) | `bg-brand-solid` | brand-600 `#7F56D9` | brand-600 |
+| `--accent-foreground` | `text-white` | white | white |
+| `--focus` | `focus-ring` | brand-500 | brand-500 |
+| `--link` | `text-brand-secondary` | brand-700 | neutral-300 |
+| `--border`, `--separator` | `border-secondary` | neutral-200 | neutral-800 |
+| `--field-background` | `bg-primary` | white | neutral-950 |
+| `--field-foreground` | `text-primary` | neutral-900 | neutral-50 |
+| `--field-placeholder` | `text-placeholder` | neutral-500 | neutral-500 |
+| `--field-border` | `border-primary` | neutral-300 | neutral-700 |
+| `--danger` | `bg-error-solid` | red-600 | red-600 |
+| `--warning` | `fg-warning-primary` | yellow-600 | yellow-500 |
+| `--success` | `fg-success-primary` | green-600 | green-500 |
+
+Other tokens:
+
+- **Font**: Inter, as on the web. The four HeroUI font variables (`--font-normal`, `--font-medium`, `--font-semibold`,
+  `--font-bold`) are all set to the bundled Inter faces (400/500/600/700; SIL OFL), loaded before the provider; no
+  system-font fallback for single weights.
+- **Type scale**: the web's `text-xs` 12/18, `text-sm` 14/20, `text-md` 16/24, `text-lg` 18/28, `text-xl` 20/30,
+  `display-xs` 24/32 (px size / line height). Body text 14 or 16; screen titles `display-xs`.
+- **Radius**: buttons and fields 8 px (`rounded-lg`), cards and sheets 12 px (`rounded-xl`), badges and avatars full.
+- **Shadows**: fields and buttons `shadow-xs` (0 1px 2px rgb(0 0 0 / 5%)), cards `shadow-sm`; HeroUI's
+  `--field-shadow` and `--surface-shadow` take these values.
+- **Icons**: the same Untitled UI icons as the web if their licence allows use in the app (M0 check), otherwise the
+  closest MIT set; 20 px in lists and buttons, stroke as on the web.
+- **Status badges**: the same colors and Turkish labels as the web's booking status badges.
+- **Theme**: light and dark like the web's theme toggle; the app follows the phone's setting by default.
+- **Touch targets**: at least 44 × 44 px; primary actions at the bottom of the screen within thumb reach.
+
+Note (2026-12-10): §2 lists `#6941C6` (brand-700) as the primary color, while the web's solid buttons use
+`bg-brand-solid` = brand-600 `#7F56D9`. The mobile app follows what the web shows (brand-600) until the owner
+approves the brand colors.

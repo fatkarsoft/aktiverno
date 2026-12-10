@@ -1,10 +1,10 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-10, Sprint 13: SPR-013-T005 (ADR-0016)
+Claude Code (Claude Opus 5.5) — 2026-12-10, S15 planning: mobile app (ADR-0017)
 
 ## Current Branch
-`refactor/remove-session-model` (based on `main` `40991d5`, after PR #40).
+`docs/mobile-app-plan` (based on `main` `7d623f8`, after PR #41). Docs only.
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -15,11 +15,25 @@ Claude Code (Claude Opus 5.5) — 2026-12-10, Sprint 13: SPR-013-T005 (ADR-0016)
 - After pulling: `pnpm install` when `package.json` changed, `pnpm db:migrate` + `pnpm db:generate` when migrations arrived;
   tell the owner explicitly each time. The agent cannot reach the owner's local PostgreSQL.
 
-## Last Completed Task
-Simplification (ADR-0015, PR #40): SIM-T001…T004 DONE.
-
 ## Current Task
-SPR-013-T005 → IN_REVIEW: retire the session / per-person model (ADR-0016).
+Mobile app plan (owner 2026-12-10): ADR-0017 (React Native + Expo, HeroUI Native + Uniwind, design = web tokens),
+UI_GUIDELINES §5 (HeroUI theme variable ↔ Untitled UI token mapping), ROADMAP S15, TASKS SPR-015-T001…T007, TD-034,
+AGENTS.md approved technologies. Owner decisions: users = provider staff, provider managers, agency sales (no guest
+app); first release = today's bookings, booking form, approvals, push; online only; production launch (S14) on hold.
+
+## Next Action
+Merge the plan PR, then SPR-015-T001 (M0 spike): set up `mobile/` as a pnpm workspace, verify the licences (Uniwind,
+HeroUI Native, Untitled UI icons), Better Auth Expo sign-in, Pubb in React Native, and build the spike screen with the
+web tokens. Ask the owner which test phones exist (2 iPhones + 2 Androids planned) or whether to use a cloud device
+service. Inkspect credits ran out (owner adds them later); PR #41's last commit `4a0512d` waits for its review —
+fix any findings in a follow-up PR.
+
+## Last Completed Task
+SPR-013-T005 (ADR-0016) merged as PR #41 (`7d623f8`): review rounds 2–4 fixed (legacy headcount held until approval,
+end checked on same-start edits, covering holds credited to change requests, repeated start/count is no change, stale
+form responses dropped, unsettled creates retried with the same key). `pnpm check` ✓ (153 unit),
+`pnpm test:integration` ✓ (17 files, 108 tests), CI `verify` ✓ `docker` ✓ on `4a0512d`. Owner's clone synced; owner
+runs `pnpm db:migrate` + `pnpm db:generate`.
 
 ## Summary of Changes
 - Migration `20261210120000_retire_session_model`: `activity_pool` (copied from the requirements), activity keeps type/name/
