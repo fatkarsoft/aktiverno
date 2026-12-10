@@ -22,7 +22,8 @@ to authorized sales partners (travel agencies, hotels). Preventing overbooking u
 ## 3. Approved Technologies (do not replace without explicit owner approval)
 
 Next.js · Better Auth · PostgreSQL · Prisma · Redis · Pubb (pubb.io realtime, `@pubb/sdk`; see ADR-0010) · Untitled UI React FREE ·
-Tailwind CSS · Docker · REST + OpenAPI · Git/GitHub · Modular Monolith · Inkspect (self-hosted AI pull request review, TD-031).
+Tailwind CSS · Docker · REST + OpenAPI · Git/GitHub · Modular Monolith · Inkspect (self-hosted AI pull request review, TD-031) ·
+Mobile app (ADR-0017, `mobile/` only): React Native + Expo · HeroUI Native + Uniwind (theme = the web's Untitled UI tokens).
 
 Not allowed without approval: .NET, NestJS, Express, Drizzle, other primary frameworks or UI design systems, Untitled UI PRO,
 paid dependencies, Kubernetes, microservices.

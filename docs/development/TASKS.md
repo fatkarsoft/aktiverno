@@ -252,4 +252,16 @@ Decisions: all activities; start times = opening hours stepped by the duration; 
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| SPR-013-T005 | Remove the retired session/participant model (schedules, sessions, categories, session availability, `bookingMode`/`bookingUnit` input) and rewrite its integration tests to the ADR-0015 model (ADR-0016) | IN_REVIEW | `pnpm check` ✓ (151 unit), `pnpm test:integration` ✓ (104, 17 files), `pnpm build` ✓ |
+| SPR-013-T005 | Remove the retired session/participant model (schedules, sessions, categories, session availability, `bookingMode`/`bookingUnit` input) and rewrite its integration tests to the ADR-0015 model (ADR-0016) | DONE | PR #41 (`7d623f8`): `pnpm check` ✓ (153 unit), `pnpm test:integration` ✓ (108, 17 files), CI ✓; last commit not reviewed by Inkspect (credits ran out) |
+
+## Sprint 15 — Mobile app (ADR-0017; approved by the owner 2026-12-10, runs before S14)
+
+| ID | Description | Status | Verification |
+|---|---|---|---|
+| SPR-015-T001 | M0 spike: Expo app in `mobile/` (pnpm workspace), HeroUI Native + Uniwind with the web tokens (UI_GUIDELINES §5); verify licences (Uniwind, HeroUI Native, Untitled UI icons), Better Auth Expo sign-in, Pubb in React Native; spike screen on 2 iPhones + 2 Androids; results into ADR-0017 / TD-034 | TODO | – |
+| SPR-015-T002 | M1 skeleton: sign-in, active organization switch, tab navigation by kind and permission, Turkish catalogue, API client from OpenAPI, problem `reason` → messages; theme token test (mobile vs web) | TODO | – |
+| SPR-015-T003 | M2 today's bookings: provider list/detail with completed/no-show, agency own bookings; pull-to-refresh, refetch on foreground | TODO | – |
+| SPR-015-T004 | M3 booking form: day + start time with free vehicles, vehicles and people, guest details, staff price; agency request | TODO | – |
+| SPR-015-T005 | M4 approvals: pending agency requests and change requests, approve (price) / reject (reason) | TODO | – |
+| SPR-015-T006 | M5 push: Better Auth Expo plugin on the server, device-token table + `POST/DELETE /api/v1/me/devices`, worker push from outbox events (no personal data), notification tap opens the booking | TODO | – |
+| SPR-015-T007 | M6 store testing: EAS builds, TestFlight + Play internal testing (needs the S14 server and the owner's store accounts) | BLOCKED (S14) | – |
