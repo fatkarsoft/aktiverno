@@ -15,7 +15,7 @@ tags: [smoke]
 - takeScreenshot: 04-provider-bookings
 - runFlow:
     when:
-      true: ${Number(COMPLETE_NUMBER) > 0}
+      true: ${typeof COMPLETE_NUMBER !== 'undefined' && Number(COMPLETE_NUMBER) > 0}
     file: subflows/outcome.yaml
     env:
       NUMBER: ${COMPLETE_NUMBER}
@@ -23,7 +23,7 @@ tags: [smoke]
       STATUS: Tamamlandı
 - runFlow:
     when:
-      true: ${Number(NO_SHOW_NUMBER) > 0}
+      true: ${typeof NO_SHOW_NUMBER !== 'undefined' && Number(NO_SHOW_NUMBER) > 0}
     file: subflows/outcome.yaml
     env:
       NUMBER: ${NO_SHOW_NUMBER}

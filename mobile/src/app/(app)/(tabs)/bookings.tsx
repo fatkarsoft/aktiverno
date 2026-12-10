@@ -21,15 +21,16 @@ export default function Bookings() {
   const { me, signOut } = useSession();
   const membership = me ? activeMembership(me) : undefined;
   const router = useRouter();
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal: AbortSignal) => {
     const day = todayInIstanbul();
     const query = new URLSearchParams({ from: day, to: day, limit: '100' });
     const rows: Booking[] = [];
     while (true) {
-      const result = await readApi('/bookings', query);
+      const result = await readApi('/bookings', query, signal);
       if (!result.ok) return result;
       rows.push(...result.data.data);
       if (!result.data.nextCursor) return { ok: true as const, data: rows };
+      if (signal.aborted) return { ok: false as const, problem: { status: 0 } };
       query.set('cursor', result.data.nextCursor);
     }
   }, []);

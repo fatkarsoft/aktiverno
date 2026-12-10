@@ -36,10 +36,10 @@ TD-014 (hosting/KVKK), TD-020 (proxy), TD-030 (Redis vs Valkey), TD-031 (Inkspec
 All ADRs (0001–0010) are `Proposed`.
 
 ## Last verified build status
-2026-12-10: M1 local production build and Android/iOS exports passed. Previous M0 PR #52 CI `verify`, `docker` and `mobile` ✓; local `pnpm build` ✓; mobile `pnpm export` ✓ for iOS and Android.
+2026-12-10: M2 local production build and mobile exports passed; M1 local production build and Android/iOS exports passed. Previous M0 PR #52 CI `verify`, `docker` and `mobile` ✓; local `pnpm build` ✓; mobile `pnpm export` ✓ for iOS and Android.
 
 ## Last verified test status
-2026-12-10: M1 Android Expo Go Maestro 5/5 ✓; mobile typecheck and generated response check ✓; root `pnpm check` ✓ (35 files / 160 tests); PostgreSQL integration 18 files / 111 tests ✓.
+2026-12-10: M2 Android Expo Go 5/5 including completion/no-show, 161 unit and 111 integration tests passed. M1 Android Expo Go Maestro 5/5 ✓; mobile typecheck and generated response check ✓; root `pnpm check` ✓ (35 files / 160 tests); PostgreSQL integration 18 files / 111 tests ✓.
 
 ## Next recommended action
 Verify booking details, provider outcomes and agency read access on Android, then complete PR review.

@@ -15,8 +15,10 @@ tags: [smoke]
 - takeScreenshot: 03-agency-bookings
 - runFlow:
     when:
-      true: ${Number(COMPLETE_NUMBER) > 0}
+      true: ${typeof COMPLETE_NUMBER !== 'undefined' && Number(COMPLETE_NUMBER) > 0}
     commands:
+      - scrollUntilVisible:
+          element: { id: 'booking-${COMPLETE_NUMBER}' }
       - tapOn:
           id: booking-${COMPLETE_NUMBER}
       - assertVisible: { id: booking-detail }

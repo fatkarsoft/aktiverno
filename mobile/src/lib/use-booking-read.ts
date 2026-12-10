@@ -5,26 +5,29 @@ import { problemMessage } from '@/i18n';
 import type { ApiResult } from './api';
 
 /** Refresh the focused screen on arrival, foreground and pull. Only the latest read may update the view. */
-export function useBookingRead<T>(load: () => Promise<ApiResult<T>>) {
-  const sequence = useRef(0);
+export function useBookingRead<T>(load: (signal: AbortSignal) => Promise<ApiResult<T>>) {
+  const current = useRef<AbortController | null>(null);
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async () => {
-    const request = ++sequence.current;
+    current.current?.abort();
+    const request = new AbortController();
+    current.current = request;
     setRefreshing(true);
     try {
-      const result = await load();
-      if (request !== sequence.current) return;
-      setData(result.ok ? result.data : null);
+      const result = await load(request.signal);
+      if (request.signal.aborted) return;
+      if (result.ok) setData(result.data);
+      else if ([401, 403, 404].includes(result.problem.status)) setData(null);
       setError(result.ok ? null : problemMessage(result.problem));
+      return result.ok ? result.data : undefined;
     } catch {
-      if (request === sequence.current) {
-        setData(null);
+      if (!request.signal.aborted) {
         setError(problemMessage({ reason: 'NETWORK' }));
       }
     } finally {
-      if (request === sequence.current) setRefreshing(false);
+      if (!request.signal.aborted) setRefreshing(false);
     }
   }, [load]);
   useFocusEffect(
@@ -34,10 +37,16 @@ export function useBookingRead<T>(load: () => Promise<ApiResult<T>>) {
         if (state === 'active') void refresh();
       });
       return () => {
-        sequence.current++;
+        current.current?.abort();
         sub.remove();
       };
     }, [refresh]),
   );
-  return { data, error, refreshing, refresh };
+  const acceptWrite = (updated: T) => {
+    current.current?.abort();
+    setData(updated);
+    setError(null);
+    setRefreshing(false);
+  };
+  return { data, error, refreshing, refresh, acceptWrite };
 }

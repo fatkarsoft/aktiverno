@@ -12,6 +12,11 @@ import type { Booking } from '@/lib/types';
 import { useBookingRead } from '@/lib/use-booking-read';
 
 const t = messages.detail;
+// Advance the server's HTTP Date using elapsed time so a misconfigured phone clock cannot shift the start gate.
+function timedBooking(booking: Booking, serverTime?: number) {
+  const time = serverTime !== undefined && Number.isFinite(serverTime) ? serverTime : Date.now();
+  return { booking, clockOffset: time - performance.now() };
+}
 type Outcome = 'complete' | 'no-show';
 
 export default function BookingRoute() {
@@ -24,20 +29,28 @@ function BookingDetail({ id }: { id: string }) {
   const { me } = useSession();
   const member = me && activeMembership(me);
   const path = '/bookings/' + encodeURIComponent(id);
-  const load = useCallback(() => api<Booking>(path), [path]);
-  const { data: booking, error, refreshing, refresh } = useBookingRead(load);
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      const result = await api<Booking>(path, { signal });
+      return result.ok ? { ok: true as const, data: timedBooking(result.data, result.serverTime) } : result;
+    },
+    [path],
+  );
+  const { data, error, refreshing, refresh, acceptWrite } = useBookingRead(load);
+  const booking = data?.booking;
+  const clockOffset = data?.clockOffset ?? 0;
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [now, setNow] = useState(Date.now);
+  const [, tick] = useState(0);
   useEffect(() => {
     if (booking?.status !== 'CONFIRMED') return;
     const start = Date.parse(booking.start + '+03:00');
-    const delay = start - Date.now();
+    const delay = start - (performance.now() + clockOffset);
     if (delay <= 0 || delay > 2147483647) return;
-    const timer = setTimeout(() => setNow(Date.now()), delay + 1);
+    const timer = setTimeout(() => tick((value) => value + 1), delay + 1);
     return () => clearTimeout(timer);
-  }, [booking]);
+  }, [booking, clockOffset]);
   const submit = async (outcome: Outcome) => {
     if (submitting.current) return;
     submitting.current = true;
@@ -45,11 +58,18 @@ function BookingDetail({ id }: { id: string }) {
     setActionError(null);
     try {
       const result = await api<Booking>(path + '/' + outcome, { method: 'POST' });
-      if (!result.ok) setActionError(problemMessage(result.problem));
+      if (result.ok) {
+        acceptWrite(timedBooking(result.data, result.serverTime));
+      } else {
+        const latest = await refresh();
+        if (latest?.booking.status !== (outcome === 'complete' ? 'COMPLETED' : 'NO_SHOW'))
+          setActionError(problemMessage(result.problem));
+      }
     } catch {
-      setActionError(problemMessage({ reason: 'NETWORK' }));
+      const latest = await refresh();
+      if (latest?.booking.status !== (outcome === 'complete' ? 'COMPLETED' : 'NO_SHOW'))
+        setActionError(problemMessage({ reason: 'NETWORK' }));
     } finally {
-      await refresh();
       submitting.current = false;
       setBusy(false);
     }
@@ -90,7 +110,7 @@ function BookingDetail({ id }: { id: string }) {
         {error && (
           <>
             <Text className="text-danger">{error}</Text>
-            <Button variant="secondary" onPress={() => void refresh()}>
+            <Button variant="outline" onPress={() => void refresh()}>
               {messages.retry}
             </Button>
           </>
@@ -129,21 +149,22 @@ function BookingDetail({ id }: { id: string }) {
                 )}
               </Card.Body>
             </Card>
-            {canRecordOutcome(member?.kind, me?.permissions ?? [], booking, Math.max(now, Date.now())) && (
-              <>
-                <Button testID="booking-complete" isDisabled={busy} onPress={() => confirm('complete')}>
-                  {t.complete}
-                </Button>
-                <Button
-                  testID="booking-no-show"
-                  variant="secondary"
-                  isDisabled={busy}
-                  onPress={() => confirm('no-show')}
-                >
-                  {t.noShow}
-                </Button>
-              </>
-            )}
+            {!error &&
+              canRecordOutcome(member?.kind, me?.permissions ?? [], booking, performance.now() + clockOffset) && (
+                <>
+                  <Button testID="booking-complete" isDisabled={busy} onPress={() => confirm('complete')}>
+                    {t.complete}
+                  </Button>
+                  <Button
+                    testID="booking-no-show"
+                    variant="outline"
+                    isDisabled={busy}
+                    onPress={() => confirm('no-show')}
+                  >
+                    {t.noShow}
+                  </Button>
+                </>
+              )}
           </>
         )}
         {actionError && <Text className="text-danger">{actionError}</Text>}
