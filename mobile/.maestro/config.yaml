@@ -1,5 +1,5 @@
 # Maestro flows for the Android/iOS app (SPR-015). Run with mobile/scripts/android-e2e.ps1 or:
-#   maestro test mobile/.maestro
+#   maestro test -e APP_ID=com.aktiverno.app mobile/.maestro   (Expo Go: -e APP_ID=host.exp.exponent -e APP_URL=exp://127.0.0.1:8081)
 # Accounts: the development seed (`pnpm db:seed`), password = email.
 flows:
   - '*.yaml'
