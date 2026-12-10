@@ -23,7 +23,7 @@ flowchart LR
             AUTH[Better Auth<br/>/api/auth/*]
             MOD[Business modules<br/>application + domain]
         end
-        WRK[Worker container<br/>outbox, holds, sessions, email]
+        WRK[Worker container<br/>outbox, holds, email]
         PG[(PostgreSQL<br/>source of truth)]
         RD[(Redis<br/>rate limit, cache)]
     end
@@ -102,9 +102,9 @@ Final proposed boundaries, adjusted from the initial list so that the overbookin
 | `identity` | Better Auth integration: users, sessions, accounts, verification, platform-admin flag | — |
 | `organizations` | Organizations, kinds (provider/agency), memberships, invitations, roles → permissions, active organization, **authorization contract** | identity |
 | `partnerships` | Operator ↔ partner relationships, allowed activities, assigned price list | organizations |
-| `catalog` | Activity types, activities, participant categories, durations, buffers, booking policies | organizations |
+| `catalog` | Activities (type, name, duration, opening hours), organization booking policies (ADR-0016) | organizations |
 | `pricing` | Price lists, prices, partner price list assignment, price quotes | organizations, catalog |
-| `reservations` | **Resource pools, units, unavailability, schedules, sessions, availability, bookings, allocations, unit assignments** | organizations, partnerships, catalog, pricing |
+| `reservations` | **Resource pools, units, unavailability, activity pools, availability (start times), bookings, allocations, unit assignments** | organizations, partnerships, catalog, pricing |
 | `notifications` | Email templates and sending, in-app notifications (event consumer) | organizations (recipients) |
 | `reporting` | Read-only reporting queries and exports | reads module read-models via contracts / reporting views. **S12:** the MVP reports read only bookings, sessions and allocations, so they live in `reservations/application/reports.ts` behind its contracts; a separate module (read replica) when reporting outgrows that |
 | `subscriptions` | Plans and organization subscription status (manual in MVP) | organizations |
@@ -114,7 +114,7 @@ Final proposed boundaries, adjusted from the initial list so that the overbookin
 Why `resources`, `scheduling` and `bookings` were merged into `reservations`: availability = pool quantity − unavailability −
 overlapping allocations. Splitting them creates either a circular dependency (capacity reduction must check bookings; bookings
 must read capacity) or a cross-module transaction. One module keeps the invariant local. Internally it is organized in sub-folders
-(`resources/`, `sessions/`, `bookings/`, `availability/`) and can be split later if the invariant is redesigned.
+(`resources/`, `bookings/`, `availability/`) and can be split later if the invariant is redesigned.
 
 Finance (payments, settlements, invoicing) is **FUTURE**; MVP only stores price snapshots and produces receivable reports.
 
@@ -208,8 +208,8 @@ until there is enough code to justify more folders; no locale URL segment — th
 Detailed in `DATABASE_DESIGN.md` §5 and ADR-0004.
 
 - Booking create/modify/cancel run in a single PostgreSQL transaction (READ COMMITTED).
-- The transaction locks the affected **resource pool rows** (`SELECT … FOR UPDATE`, ordered by ID to avoid deadlocks) and the
-  session row, recomputes overlapping allocations, and inserts allocations only if BR-CAP-01 holds.
+- The transaction share-locks the activity, locks its **resource pool row** (`SELECT … FOR UPDATE`, ordered by ID where
+  several are touched), recomputes overlapping allocations, and inserts allocations only if BR-CAP-01 holds.
 - Unit assignments are additionally protected by a PostgreSQL exclusion constraint on `(resource_unit_id, occupancy tstzrange)`.
 - Idempotency keys are stored with a unique constraint and written in the same transaction.
 - Redis/realtime are notified **after commit** (via outbox) and only tell clients to refetch.
@@ -222,7 +222,6 @@ Single Node.js process from the same codebase (ADR-0006). Jobs:
 |---|---|---|
 | Outbox dispatch | every few seconds | `SELECT … FOR UPDATE SKIP LOCKED` batch from `outbox_events` |
 | Pending hold expiry | every minute | expire `PENDING` bookings past `hold_expires_at` (same locking path as cancel) |
-| Session materialization | daily + on schedule change | generate sessions for the rolling horizon |
 | Email sending | outbox event handler | provider adapter (TD-009) |
 | Cleanup | daily | expired idempotency keys, sessions, invitations |
 
@@ -230,7 +229,7 @@ No BullMQ in MVP; PostgreSQL-backed polling is sufficient and avoids a second so
 
 ## 7. Realtime
 
-- Goal: tell connected clients "availability for session X changed — refetch".
+- Goal: tell connected clients "availability of activity X changed — refetch".
 - Provider: **Pubb** (pubb.io), approved by the owner (ADR-0010). Verified facts (2026-12-07): WebSocket for clients, HTTP publish API for servers,
   public / private / presence channels, MIT-licensed JS SDK `@pubb/sdk` (0.3.0; `@pubb/sdk/server` for publishing and channel signing, Node ≥ 22),
   10 KiB payload limit, publish accepts an `Idempotency-Key`. Pubb **does not store history and only delivers to currently connected subscribers**;

@@ -64,6 +64,8 @@ export function BookingDetail({
   const needsReason = (action: Action) => action === 'cancel' || action === 'reject' || action === 'change/reject';
   // Confirming a request or approving a change asks for the provider's price first (ADR-0014).
   const [pricing, setPricing] = useState<'confirm' | 'change/approve' | null>(null);
+  const approving = pricing === 'change/approve' ? change : null;
+  const converting = !!approving && b.units === 0 && approving.units > 0;
   const act = async (action: Action, price?: { unitPriceMinor: number | null; totalMinor: number | null }) => {
     setBusy(true);
     setError(null);
@@ -139,12 +141,12 @@ export function BookingDetail({
           </section>
           <section className="flex flex-col gap-2 rounded-xl border border-secondary bg-primary p-4 text-sm shadow-xs md:p-6">
             <h2 className="text-md font-semibold text-primary">{t('detail.price')}</h2>
-            {b.lines.map((l) => (
-              <span key={l.categoryCode ?? 'unit'} className="text-secondary">
-                {l.categoryName ? `${l.quantity} × ${l.categoryName}` : `${l.quantity} ${t('form.perUnit')}`}
+            {b.units > 0 && (
+              <span className="text-secondary">
+                {b.units} {t('form.perUnit')}
               </span>
-            ))}
-            {b.units > 0 && <span className="text-secondary">{t('form.peopleCount', { count: b.participants })}</span>}
+            )}
+            <span className="text-secondary">{t('form.peopleCount', { count: b.participants })}</span>
             {b.totalMinor === null ? (
               <p className="border-t border-secondary pt-2 text-tertiary">
                 {t(isAgency ? 'detail.priceAgencyPending' : 'detail.priceProviderPending')}
@@ -168,17 +170,20 @@ export function BookingDetail({
           {pricing ? (
             <PricePanel
               title={pricing === 'confirm' ? t('detail.confirmPriceTitle') : t('detail.approvePriceTitle')}
-              byResource={b.units > 0}
+              byResource={approving ? approving.units > 0 : b.units > 0}
               count={
-                pricing === 'change/approve' && change
-                  ? change.units > 0
-                    ? change.units
-                    : change.participants
+                approving
+                  ? approving.units > 0
+                    ? approving.units
+                    : approving.participants
                   : b.units > 0
                     ? b.units
                     : b.participants
               }
-              initialUnitMinor={b.unitPriceMinor}
+              // Moving a booking priced per person to a resource count: the per-person rate is not a rate per resource,
+              // so the agreed total is offered instead (ADR-0016).
+              initialUnitMinor={converting ? null : b.unitPriceMinor}
+              initialTotalMinor={converting ? b.totalMinor : null}
               submitLabel={pricing === 'confirm' ? t('detail.confirm') : t('detail.approveChange')}
               busy={busy}
               onCancel={() => setPricing(null)}
@@ -315,6 +320,7 @@ function PricePanel({
   byResource,
   count,
   initialUnitMinor,
+  initialTotalMinor,
   submitLabel,
   busy,
   onCancel,
@@ -325,6 +331,7 @@ function PricePanel({
   byResource: boolean;
   count: number;
   initialUnitMinor: number | null;
+  initialTotalMinor: number | null;
   submitLabel: string;
   busy: boolean;
   onCancel: () => void;
@@ -333,8 +340,8 @@ function PricePanel({
 }) {
   const t = useTranslations('bookings');
   const [unit, setUnit] = useState(initialUnitMinor !== null ? formatLira(initialUnitMinor) : '');
-  const [total, setTotal] = useState('');
-  const [typed, setTyped] = useState(false);
+  const [total, setTotal] = useState(initialTotalMinor !== null ? formatLira(initialTotalMinor) : '');
+  const [typed, setTyped] = useState(initialTotalMinor !== null);
   const unitMinor = parseLira(unit);
   const computed = unitMinor !== null && !Number.isNaN(unitMinor) ? formatLira(unitMinor * count) : '';
   const submit = () => {
@@ -364,7 +371,7 @@ function PricePanel({
         />
         <Input
           label={t('form.total')}
-          hint={typed ? t('form.totalTypedHint') : t('form.totalHint')}
+          hint={typed ? t('form.totalTypedHint') : byResource ? t('form.totalHint') : t('form.totalHintPerson')}
           inputMode="decimal"
           value={typed ? total : computed}
           onChange={(value) => {

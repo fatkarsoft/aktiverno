@@ -1,12 +1,82 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-10, simplification (ADR-0015)
+Claude Code (Claude Opus 5.5) — 2026-12-10, Sprint 13: SPR-013-T005 (ADR-0016)
 
 ## Current Branch
-`feat/simple-activities` (based on `main` `569456a`, after PR #39).
+`refactor/remove-session-model` (based on `main` `40991d5`, after PR #40).
 
 ## Working Agreement (owner, 2026-12-08)
+- "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
+- Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.
+- The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it is preserved (stash/pop) when updating and
+  never committed. Updating the owner's clone needs delete permission on the connected folder (git replaces files); request it
+  before `git merge` (2026-12-10: a merge without it stopped half-way and had to be finished the next morning).
+- After pulling: `pnpm install` when `package.json` changed, `pnpm db:migrate` + `pnpm db:generate` when migrations arrived;
+  tell the owner explicitly each time. The agent cannot reach the owner's local PostgreSQL.
+
+## Last Completed Task
+Simplification (ADR-0015, PR #40): SIM-T001…T004 DONE.
+
+## Current Task
+SPR-013-T005 → IN_REVIEW: retire the session / per-person model (ADR-0016).
+
+## Summary of Changes
+- Migration `20261210120000_retire_session_model`: `activity_pool` (copied from the requirements), activity keeps type/name/
+  description/duration/opening hours/status (duration and hours NOT NULL); drops schedules, sessions, participant categories,
+  booking lines, requirement modes, booking/change session and seat columns, retired activity columns and enums.
+- Catalog: create `{type, name}`, update `{type, name, description, durationMinutes 5–1440, openingHours}`; readiness
+  `NAME_MISSING`, `OPENING_HOURS_MISSING`, `POOL_MISSING`; cut-offs/policy from `catalog_settings` in `ActivityView`.
+- Reservations: `activity-setup` (`PUT /activities/{id}/pool`), `availability` (slots only), `bookings.plan` (start on the grid
+  via `slotAt`, one pool, allocation = booking range), lifecycle (partial `start`/`units` changes; credit = own units in the same
+  range), reports (pool occupancy only), dashboard (no sessions panel), worker (no session roll). `domain/schedule.ts` →
+  `domain/calendar.ts` (`BOOKING_HORIZON_DAYS`).
+- UI: booking form without sessions/categories; editor/pool form on `/pool`; sessions page and manager removed; dashboard and
+  occupancy report trimmed; labels "araç".
+- Tests: shared `tests/integration/fixtures.ts`; bookings, booking-lifecycle, agency-bookings, availability, activities,
+  notifications, reports, dashboard, platform-admin rewritten; sessions and simple-activities tests removed.
+- Docs: ADR-0016, API_CONTRACT, DATABASE_DESIGN, FUNCTIONAL_REQUIREMENTS, BUSINESS_RULES, ARCHITECTURE, PRODUCT_REQUIREMENTS,
+  TESTING_STRATEGY, CHANGELOG.
+- PR #41 review (Inkspect 9 × P2/3 × P3, Codex 1 × P2) fixed in the same PR: count-only changes and approvals keep the
+  stored interval (`plan(..., keep)`); optional `end` check → 409 `SLOT_CHANGED`; edit availability shows the saved
+  interval and credits a confirmed agency booking only there; legacy per-person bookings (guest-only edits, no billed
+  people change → `PARTICIPANTS_BILLED`, conversion keeps the total, per-person label in the form); OpenAPI texts;
+  tests with whole-week dates and distinct units/people.
+- Inkspect round 2 (1 × P1, 3 × P2, 1 × P3) fixed: an agency's conversion request on a legacy booking keeps the billed
+  people count on the request until approval (approval without a price keeps the agreed total); with an unchanged start
+  an `end` must equal the saved end (409 `SLOT_CHANGED`), `end` alone → 422 `START_REQUIRED`; edit form and approval
+  panel offer the agreed total (not the per-person rate) for a conversion; concurrent shared-pool test with maintenance.
+  `pnpm check` ✓ (151 unit); `pnpm test:integration` ✓ (17 files, 106 tests).
+- Inkspect round 3 (2 × P2, 3 × P3) fixed: change-request credit = own holds of the planned pool that cover the whole new
+  interval (`domain/availability.heldOver`, also used by edit availability); the form drops a quote refused with
+  `SLOT_CHANGED` and refetches; mixed agency/staff race test; fixture validates duration before creating; occupancy test
+  with people ≠ units. `pnpm check` ✓ (153 unit); `pnpm test:integration` ✓ (17 files, 107 tests).
+- Inkspect round 4 (5 × P2, 1 × P3) fixed: the saved start/count sent again is no change (no change request); a legacy
+  typed total needs a price on approval again; the form ignores stale slot and quote responses (sequence refs, also
+  after `SLOT_CHANGED`) and retries an unsettled create with the same request and key even without a fresh quote;
+  per-person total hint. `pnpm check` ✓ (153 unit); `pnpm test:integration` ✓ (17 files, 108 tests).
+- Commands: `pnpm check` ✓ (33 files, 151 unit); `pnpm test:integration` ✓ (17 files, 104 tests); `pnpm build` ✓;
+  `prisma migrate diff` (DB vs schema) empty after applying the migration to the sandbox dev DB (activities kept their pools).
+  Playwright (system Chrome) as atv@ and acente@: start page, activity editor, booking detail, new booking + edit (own
+  vehicles counted as free), occupancy report, agency provider page — no page errors.
+
+## Next Action
+1. PR, CI, review; merge per the rule; sync the owner's clone (ask for delete permission first). New migration → owner runs
+   `pnpm db:migrate` + `pnpm db:generate` and restarts `pnpm dev`.
+2. Define the remaining Sprint 13 (hardening) tasks with the owner.
+
+---
+
+## History (previous handoffs)
+
+### 2026-12-10 — Simplification (ADR-0015)
+#### Last Agent
+Claude Code (Claude Opus 5.5) — 2026-12-10, simplification (ADR-0015)
+
+#### Current Branch
+`feat/simple-activities` (based on `main` `569456a`, after PR #39).
+
+#### Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
 - Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.
 - The owner's local `AGENTS.md` carries an uncommitted block appended by `next dev`; it is preserved (stash/pop) when updating and
@@ -14,13 +84,13 @@ Claude Code (Claude Opus 5.5) — 2026-12-10, simplification (ADR-0015)
 - After pulling: `pnpm install` when `package.json` changed, `pnpm db:migrate` + `pnpm db:generate` when migrations arrived;
   tell the owner explicitly each time.
 
-## Last Completed Task
+#### Last Completed Task
 Pricing change ADR-0014 (PR #38, PRC-T001…T004 DONE); dev origins fix (PR #39).
 
-## Current Task
+#### Current Task
 SIM-T001…T004 → IN_REVIEW (TASKS.md "Simplification").
 
-## Summary of Changes (ADR-0015, owner decisions 2026-12-10: all activities; start times = opening hours stepped by the duration; one platform-wide number sequence)
+#### Summary of Changes (ADR-0015, owner decisions 2026-12-10: all activities; start times = opening hours stepped by the duration; one platform-wide number sequence)
 - Migration `20261210090000_simple_activities`: `booking.number` (sequence from 1001, existing bookings numbered by
   creation time) replaces `booking.reference`; every activity converted to RENTAL × RESOURCE with
   `rental_min = rental_max = rental_step = duration` and hidden fields cleared; one `PER_UNIT` × 1 pool per activity
@@ -43,14 +113,10 @@ SIM-T001…T004 → IN_REVIEW (TASKS.md "Simplification").
   1009", 13:00 shows "2 araç boş — yetersiz" after 6 of 8 booked, list row click opens the detail; only console
   message was a hydration warning caused by Playwright's caret-hiding screenshot style.
 
-## Next Action
+#### Next Action
 1. This PR: CI green, no P1/security finding → merge; sync the owner's clone. New migration → owner runs
    `pnpm db:migrate` + `pnpm db:generate`, restarts `pnpm dev`.
 2. Sprint 13 (hardening), starting with SPR-013-T005.
-
----
-
-## History (previous handoffs)
 
 ### 2026-12-09 — Pricing change (ADR-0014) / dev origins
 #### Last Agent

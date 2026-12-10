@@ -17,14 +17,11 @@ import {
   createBookingSchema,
   modifyBookingSchema,
   createPoolSchema,
-  createSessionSchema,
   createUnavailabilitySchema,
   createUnitSchema,
   priceSchema,
   quoteSchema,
-  scheduleSchema,
   updatePoolSchema,
-  updateSessionSchema,
   updateUnitSchema,
 } from '@/modules/reservations';
 import { problemSchema } from '@/shared/problem-details';
@@ -589,123 +586,6 @@ export function buildOpenApiDocument(serverUrl = '/') {
           responses: { '204': { description: 'Deleted.' }, '404': problemResponse('NOT_FOUND') },
         },
       },
-      '/api/v1/activities/{id}/schedules': {
-        parameters: [idParameter],
-        get: {
-          operationId: 'listSchedules',
-          tags: ['sessions'],
-          summary: 'Session plans of an activity',
-          responses: { '200': { description: 'Plans.' }, '404': problemResponse('Activity not found.') },
-        },
-        post: {
-          operationId: 'createSchedule',
-          tags: ['sessions'],
-          summary: 'Add a session plan; sessions are generated for 90 days (schedule:manage)',
-          requestBody: jsonBody(scheduleSchema),
-          responses: {
-            '201': { description: '`{ schedule, created, removed }`.' },
-            '409': problemResponse('Not a SESSION-mode activity (NOT_SESSION_MODE) or no duration (DURATION_MISSING).'),
-            '422': problemResponse('Invalid body (VALIDATION_FAILED).'),
-          },
-        },
-      },
-      '/api/v1/schedules/{id}': {
-        parameters: [idParameter],
-        put: {
-          operationId: 'updateSchedule',
-          tags: ['sessions'],
-          summary: 'Replace a plan; future open sessions without bookings follow it (schedule:manage)',
-          requestBody: jsonBody(scheduleSchema),
-          responses: {
-            '200': { description: '`{ schedule, created, removed }`.' },
-            '404': problemResponse('Not found.'),
-          },
-        },
-        delete: {
-          operationId: 'deleteSchedule',
-          tags: ['sessions'],
-          summary: 'Delete a plan and its future open sessions without bookings (schedule:manage)',
-          responses: { '200': { description: '`{ removed }`.' }, '404': problemResponse('Not found.') },
-        },
-      },
-      '/api/v1/activities/{id}/sessions': {
-        parameters: [idParameter],
-        get: {
-          operationId: 'listSessions',
-          tags: ['sessions'],
-          summary: 'Sessions starting on the given days (?from=YYYY-MM-DD&to=YYYY-MM-DD, at most 62 days)',
-          parameters: [
-            { name: 'from', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
-            {
-              name: 'to',
-              in: 'query',
-              required: true,
-              description: 'Inclusive; at most 62 days after `from`.',
-              schema: { type: 'string', format: 'date' },
-            },
-          ],
-          responses: { '200': { description: 'Sessions.' }, '422': problemResponse('Invalid range.') },
-        },
-        post: {
-          operationId: 'createSession',
-          tags: ['sessions'],
-          summary: 'Add a stand-alone session (wall time in Europe/Istanbul) (schedule:manage)',
-          requestBody: jsonBody(createSessionSchema),
-          responses: {
-            '201': { description: 'Session.' },
-            '409': problemResponse('A session exists at this time (SESSION_EXISTS).'),
-            '422': problemResponse('Past or beyond the 90-day horizon (OUT_OF_RANGE).'),
-          },
-        },
-      },
-      '/api/v1/sessions/{id}': {
-        parameters: [idParameter],
-        patch: {
-          operationId: 'updateSession',
-          tags: ['sessions'],
-          summary: 'Close, reopen or cancel a future session, or change its cap (schedule:manage)',
-          requestBody: jsonBody(updateSessionSchema),
-          responses: {
-            '200': { description: 'Session.' },
-            '409': problemResponse(
-              'SESSION_STARTED, SESSION_CANCELLED, SESSION_HAS_BOOKINGS or CAPACITY_CONFLICT (cap below booked seats).',
-            ),
-          },
-        },
-      },
-      '/api/v1/activities/{id}/availability/sessions': {
-        parameters: [idParameter],
-        get: {
-          operationId: 'sessionAvailability',
-          tags: ['availability'],
-          summary: 'Remaining capacity per session (people or resources) with bookability (FR-AVL-01)',
-          parameters: [
-            { name: 'from', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
-            { name: 'to', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
-          ],
-          responses: {
-            '200': { description: '`{ data: [{ sessionId, start, status, remaining, bookable, reason }] }`.' },
-            '409': problemResponse('Rental activity (NOT_SESSION_MODE).'),
-          },
-        },
-      },
-      '/api/v1/activities/{id}/availability/rental': {
-        parameters: [idParameter],
-        get: {
-          operationId: 'rentalAvailability',
-          tags: ['availability'],
-          summary: 'What can be rented between two wall times (Europe/Istanbul) of one day (FR-AVL-01)',
-          parameters: [
-            { name: 'start', in: 'query', required: true, schema: { type: 'string', example: '2026-12-14T13:00' } },
-            { name: 'end', in: 'query', required: true, schema: { type: 'string', example: '2026-12-14T14:30' } },
-          ],
-          responses: {
-            '200': { description: '`{ start, end, remaining, bookable, reasons[] }`.' },
-            '409': problemResponse('Session activity (NOT_RENTAL_MODE).'),
-            '422': problemResponse('Invalid range.'),
-          },
-        },
-      },
       '/api/v1/activities/{id}/availability/slots': {
         parameters: [idParameter],
         get: {
@@ -727,7 +607,6 @@ export function buildOpenApiDocument(serverUrl = '/') {
             '200': { description: '`{ data: [{ start, end, remaining, bookable, reason }] }`.' },
             '404': problemResponse('Activity or booking not found.'),
             '422': problemResponse('Not a calendar date.'),
-            '409': problemResponse('Session activity (NOT_RENTAL_MODE).'),
           },
         },
       },
@@ -770,9 +649,11 @@ export function buildOpenApiDocument(serverUrl = '/') {
             '201': { description: 'Booking.' },
             '200': { description: 'Same booking (retry with the same Idempotency-Key and body).' },
             '409': problemResponse(
-              'CAPACITY_EXCEEDED, CUTOFF_PASSED, SESSION_NOT_BOOKABLE, or CONFLICT (ACTIVITY_NOT_ACTIVE).',
+              'CAPACITY_EXCEEDED, CUTOFF_PASSED, or CONFLICT (ACTIVITY_NOT_ACTIVE, NO_POOL, SLOT_CHANGED when `end` no longer matches the duration).',
             ),
-            '422': problemResponse('Invalid body, rental rules (RENTAL_RULES) or IDEMPOTENCY_KEY_REUSED.'),
+            '422': problemResponse(
+              'Invalid body, not one of the start times (NOT_A_START_TIME), BEYOND_HORIZON, PRICE_REQUIRED or IDEMPOTENCY_KEY_REUSED.',
+            ),
           },
         },
       },
@@ -863,14 +744,13 @@ export function buildOpenApiDocument(serverUrl = '/') {
         get: {
           operationId: 'occupancyReport',
           tags: ['reports'],
-          summary: 'Time-slot occupancy and resource pool usage of a provider (report:read; at most 92 days)',
+          summary: 'Resource pool usage of a provider: daily peaks and resource-hours (report:read; at most 92 days)',
           parameters: [
             { name: 'from', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
             { name: 'to', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
-            { name: 'groupBy', in: 'query', required: false, schema: { type: 'string', enum: ['day', 'activity'] } },
           ],
           responses: {
-            '200': { description: '`{ slots, slotTotals, pools }`.' },
+            '200': { description: '`{ from, to, pools }`.' },
             '403': problemResponse('Not a provider or no report:read.'),
             '422': problemResponse('Invalid period (RANGE_INVALID).'),
           },
@@ -1046,32 +926,6 @@ export function buildOpenApiDocument(serverUrl = '/') {
           tags: ['agency'],
           summary: 'One activity on sale (agencies)',
           responses: { '200': { description: '`{ provider, activity }`.' }, '404': problemResponse('Not found.') },
-        },
-      },
-      '/api/v1/providers/{providerId}/activities/{id}/availability/sessions': {
-        parameters: [providerParameter, idParameter],
-        get: {
-          operationId: 'agencySessionAvailability',
-          tags: ['agency'],
-          summary: 'Open times with remaining places (agencies)',
-          parameters: [
-            { name: 'from', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
-            { name: 'to', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
-          ],
-          responses: { '200': { description: '`{ data: SessionAvailability[] }`.' } },
-        },
-      },
-      '/api/v1/providers/{providerId}/activities/{id}/availability/rental': {
-        parameters: [providerParameter, idParameter],
-        get: {
-          operationId: 'agencyRentalAvailability',
-          tags: ['agency'],
-          summary: 'Whether a time range can be rented (agencies)',
-          parameters: [
-            { name: 'start', in: 'query', required: true, schema: { type: 'string' } },
-            { name: 'end', in: 'query', required: true, schema: { type: 'string' } },
-          ],
-          responses: { '200': { description: 'RentalAvailability.' } },
         },
       },
       '/api/v1/providers/{providerId}/activities/{id}/availability/slots': {

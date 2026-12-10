@@ -29,9 +29,9 @@ Status: **[PROPOSED]** logical model. No migrations exist yet; the physical Pris
 | identity (Better Auth) | `user`, `session`, `account`, `verification` — implemented in migration `…_identity` (Sprint 2); snake_case columns, `timestamptz`, `user.is_platform_admin` |
 | organizations (Better Auth org plugin + own) | `organization`, `member`, `invitation` (Better Auth); `organization_profile` (own: kind, status, legal and contact details) |
 | partnerships | dropped from the MVP (ADR-0012) |
-| catalog | `activity_type`, `activity`, `participant_category` |
+| catalog | `activity`, `catalog_settings` (ADR-0016: no `activity_type` table, no participant categories) |
 | pricing | `price_list`, `price` |
-| reservations | `resource_pool`, `resource_unit`, `resource_unavailability`, `activity_resource_requirement`, `schedule`, `schedule_exception`, `session`, `booking`, `booking_line`, `booking_guest`, `booking_history`, `resource_allocation`, `unit_assignment` |
+| reservations | `resource_pool`, `resource_unit`, `resource_unavailability`, `activity_pool`, `booking`, `booking_change`, `resource_allocation`, `unit_assignment` (planned) — ADR-0016 retired `schedule`, `activity_session`, `booking_line` and requirement modes |
 | subscriptions | `subscription_plan`, `organization_subscription` |
 | audit | `audit_log` |
 | shared infrastructure | `outbox_event`, `processed_event`, `idempotency_key` |
@@ -57,30 +57,22 @@ erDiagram
 
     organization ||--o{ activity_type : owns
     activity_type ||--o{ activity : classifies
-    activity ||--o{ participant_category : defines
     activity ||--o{ partnership_activity : "sold via"
 
     organization ||--o{ price_list : owns
     price_list ||--o{ price : contains
-    participant_category ||--o{ price : priced
 
     organization ||--o{ resource_pool : owns
     resource_pool ||--o{ resource_unit : contains
     resource_pool ||--o{ resource_unavailability : blocks
     resource_unit |o--o{ resource_unavailability : blocks
-    activity ||--o{ activity_resource_requirement : requires
-    resource_pool ||--o{ activity_resource_requirement : "consumed by"
+    activity ||--o| activity_pool : sells
+    resource_pool ||--o{ activity_pool : "sold by"
 
-    activity ||--o{ schedule : has
-    schedule ||--o{ schedule_exception : has
-    schedule |o--o{ session : generates
-    activity ||--o{ session : "occurs as"
-
-    session ||--o{ booking : contains
+    activity ||--o{ booking : "booked as"
     organization ||--o{ booking : "operator (owner)"
     organization |o--o{ booking : "partner (seller)"
-    booking ||--o{ booking_line : has
-    participant_category ||--o{ booking_line : counted
+    booking ||--o{ booking_change : "change requests"
     booking ||--o{ booking_guest : lists
     booking ||--o{ booking_history : logs
     booking ||--o{ resource_allocation : allocates
@@ -102,18 +94,12 @@ Dropped from the MVP (ADR-0012): agencies see every active provider.
 `all_activities bool`, `price_list_id?`, `invited_by_user_id`, `activated_at?`, `terminated_at?`, timestamps.
 Constraints: `operator ≠ partner`; partial unique index on `(operator_organization_id, partner_organization_id)` where status not in (`DECLINED`,`EXPIRED`,`TERMINATED`).
 
-### activity
-`id`, `organization_id`, `activity_type_id`, `name jsonb`, `description jsonb`, `duration_minutes`, `preparation_minutes`, `buffer_minutes`,
-`min_participants`, `max_participants_per_booking`, `session_capacity?`, `confirmation_mode` (`AUTO`, `MANUAL`), `hold_minutes`,
-`booking_cutoff_minutes`, `cancellation_cutoff_minutes`, `status` (`DRAFT`, `ACTIVE`, `ARCHIVED`), timestamps.
-
-Implemented (S4, ADR-0011): `type` is free text (no `activity_type` table yet, YAGNI); `booking_mode` SESSION/RENTAL, `booking_unit`
-PARTICIPANT/RESOURCE, rental rules (`rental_min/max/step_minutes`, `opening_hours jsonb`), `max_participants_per_resource`,
-`meeting_point`, `requirements jsonb`, `cancellation_policy jsonb`, `cancellation_fee_percent` (recorded only); `hold_minutes` follows
-with bookings. Organization defaults in `catalog_settings` (booking cut-off 60, cancellation cut-off 1440 minutes).
-
-### participant_category
-`id`, `activity_id`, `organization_id`, `code`, `name jsonb`, `capacity_weight smallint` (0 = no seat), `min_age?`, `max_age?`, `sort_order`.
+### activity (ADR-0016)
+`id`, `organization_id`, `type` (free text), `name`, `description?`, `duration_minutes int NOT NULL DEFAULT 60` (a booking lasts
+this long; at most one day), `opening_hours jsonb NOT NULL DEFAULT '[]'` (`[{weekday 1–7, open "HH:mm", close "HH:mm"|"24:00"}]`,
+several ranges per weekday, no overlaps), `status` (`DRAFT`, `ACTIVE`, `ARCHIVED`), `version`, timestamps. Start times of a day are
+the opening ranges stepped by the duration. Cut-offs and the cancellation policy are the organization's (`catalog_settings`:
+booking cut-off 60, cancellation cut-off 1440 minutes). Readiness: name, opening hours, a pool that is not archived.
 
 ### resource_pool / resource_unit / resource_unavailability
 - `resource_pool`: `id`, `organization_id`, `name`, `kind` (free text label), `quantity int CHECK (quantity >= 0)`, `tracks_units bool`, `version`.
@@ -121,42 +107,20 @@ with bookings. Organization defaults in `catalog_settings` (booking cut-off 60, 
 - `resource_unavailability`: `id`, `organization_id`, `pool_id`, `unit_id?`, `quantity`, `starts_at`, `ends_at` (period = `tstzrange(starts_at, ends_at)`), `reason` (`MAINTENANCE`, `BREAKDOWN`, `OTHER`), `note`, `created_by`.
   Implemented (S4): CHECKs (quantity > 0, ends > starts, unit window = 1), GiST exclusion: no overlapping windows per unit; pool `archived_at`; unique pool name per organization and unit code per pool.
 
-### activity_resource_requirement
-`id`, `organization_id`, `activity_id`, `pool_id`, `mode` (`PER_PARTICIPANT`, `PER_BOOKING`, `PER_GROUP`, `PER_UNIT`), `quantity`, `group_size?`.
-Owned by `reservations` (no FK to `activity`: cross-module; kept consistent by the use cases). `PER_UNIT`: activities booked by resource
-count take `quantity × booked units` of the pool (ADR-0011).
-Required units for a booking: `PER_PARTICIPANT: seats × quantity`; `PER_BOOKING: quantity`; `PER_GROUP: ceil(seats / group_size) × quantity`,
-where `seats = Σ(line.quantity × capacity_weight)`.
-
-### activity_price (catalog, S5)
-`id`, `organization_id`, `activity_id` (FK, cascade), `category_code?` (participant category **code**, so prices survive category edits;
-null = per resource), `valid_from?`, `valid_to?` (both null = default; both set = season, inclusive days), `amount_minor int ≥ 0`,
-`currency char(3) = 'TRY'`, timestamps. Partial unique index: one default per (activity, category); GiST exclusion: seasons of one
-category never overlap. Replaced as a whole by the provider (`PUT /activities/{id}/prices`). Implemented in catalog instead of a
-separate pricing module for the MVP (one price table for all agencies, owner decision 2026-12-08); agency price lists follow in S7.
-
-### schedule
-`id`, `organization_id`, `activity_id` (no FK, cross-module), `name?`, `valid_from date`, `valid_to date?`, `weekdays smallint[]` (ISO 1–7),
-`start_times text[]` (`HH:mm`, Europe/Istanbul wall times), timestamps. CHECKs: validity order, non-empty weekdays (1–7) and times.
-Implemented S5 (migration `…_schedules_sessions`); several plans per activity (seasonal times, owner decision 2026-12-08).
-
-### activity_session (logical name "session")
-Table `activity_session` because `session` is Better Auth's sign-in session table.
-`id`, `organization_id`, `activity_id`, `schedule_id?` (FK `schedule`, `ON DELETE SET NULL`: removing a plan keeps closed/booked sessions
-as stand-alone ones), `starts_at`, `ends_at` (start + activity duration; moved for future sessions without bookings when the duration
-changes), `capacity_cap?` (null = activity `session_capacity`), `booked_seats int` (maintained under lock from S6), `status`
-(`OPEN`, `CLOSED`, `CANCELLED`), `version`. Unique `(activity_id, starts_at)` (generated and manual alike; generation uses
-`ON CONFLICT DO NOTHING`). Index `(organization_id, starts_at)`, `(schedule_id)`. CHECKs: `ends_at > starts_at`, cap > 0, seats ≥ 0.
-The occupancy range incl. preparation/buffer is computed when allocating (S6), not stored.
+### activity_pool (ADR-0016)
+`id`, `organization_id`, `activity_id` (unique; no FK to `activity`: cross-module, kept consistent by the use cases), `pool_id`
+(FK restrict). The pool an activity sells: a booking of `units` takes `units` resources of it. Replaces
+`activity_resource_requirement` (modes `PER_PARTICIPANT/PER_BOOKING/PER_GROUP/PER_UNIT`, quantities) — migration
+`20261210120000_retire_session_model` copied each activity's pool.
 
 ### booking (implemented S6, migration `…_bookings`)
 `id`, `number` (unique integer from `booking_number_seq`, from 1001, ADR-0015), `organization_id` (provider), `agency_organization_id?` (S7), `activity_id`,
-`session_id?` (SESSION mode; FK restrict), `starts_at`, `ends_at` (session times or the rental range), `status`, `seats`
-(Σ quantity × weight), `units` (resource-count bookings), `participants`, `lead_guest_name`, `lead_guest_phone`, `pickup_info?`,
+`starts_at`, `ends_at` (start + the activity's duration), `status`, `units` (resources booked; 0 only on bookings made per person
+before ADR-0015), `participants`, `lead_guest_name`, `lead_guest_phone`, `pickup_info?`,
 `notes?`, `agency_reference?`, `currency` (TRY), `list_total_minor`, `total_minor` (manual total allowed), `hold_expires_at?`,
 `cancel_reason?`, `cancelled_at?`, `created_by_user_id`, `idempotency_key?` + `request_hash?` (unique per organization), `version`,
 timestamps. CHECKs on range, counts, amounts, currency. Indexes `(organization_id, starts_at)`, `(organization_id, status)`,
-`(session_id)`, `(agency_organization_id, created_at)`.
+`(agency_organization_id, created_at)`. ADR-0016 dropped `session_id` and `seats`.
 S7 (migration `…_agency_bookings`): `cancel_source` (`PROVIDER_CANCELLED`, `PROVIDER_REJECTED`, `AGENCY_CANCELLED`, `HOLD_EXPIRED`;
 set exactly when `status = CANCELLED`, CHECK); CHECK pending ⇒ `hold_expires_at` and `agency_organization_id` set; index
 `(agency_organization_id, starts_at)` for agency lists; partial index `(hold_expires_at) WHERE status = 'PENDING'` for the expiry
@@ -165,19 +129,14 @@ job. Agency idempotency keys are stored as `agency:{agencyId}:{key}`, staff keys
 
 ### booking_change (implemented S8, migration `…_booking_changes`)
 `id`, `booking_id`, `organization_id`, `agency_organization_id`, `status` (`PENDING`, `APPROVED`, `REJECTED`, `EXPIRED`,
-`WITHDRAWN`), requested `session_id?`/`starts_at`/`ends_at`/`seats`/`units`/`participants`, `held_seats` (seats added to the
-session while pending: only the increase when the session stays the same), `lines jsonb` (requested lines with the new day's unit
-prices), `list_total_minor`, `hold_expires_at`, `decision_reason?`, `decided_at?`, `created_by_user_id`, `created_at`. One pending
+`WITHDRAWN`), requested `starts_at`/`ends_at`/`units`/`participants` (ADR-0016 dropped `session_id`, `seats`, `held_seats`, `lines`),
+`hold_expires_at`, `decision_reason?`, `decided_at?`, `created_by_user_id`, `created_at`. One pending
 request per booking (partial unique index); CHECKs on range, counts and decision. `resource_allocation.change_id?` marks the extra
 units a pending request holds (only what exceeds the booking's own units when the occupied range stays the same); approval
 releases the booking's and the request's allocations and allocates the new slot in one transaction.
 
-### booking_line
-`id`, `booking_id`, `category_code?` (null = per resource), `category_name?`, `quantity`, `capacity_weight`, `unit_price_minor`
-(snapshot of the booked day's price).
-
 ### resource_allocation
-`id`, `organization_id`, `booking_id`, `pool_id`, `quantity`, `starts_at`/`ends_at` (occupied range incl. preparation and buffer),
+`id`, `organization_id`, `booking_id`, `pool_id`, `quantity`, `starts_at`/`ends_at` (the booking's start and end; ADR-0016: no preparation/buffer),
 `released_at?` (set on cancellation). Partial index on active rows `(pool_id, starts_at, ends_at) WHERE released_at IS NULL`.
 Free units = quantity − (unavailability + active allocations) at the busiest instant, recomputed under the pool row lock (ADR-0004).
 Active = `released_at IS NULL`. GiST index on `(pool_id, occupancy)` where active.
@@ -219,29 +178,27 @@ Booking create (modify and cancel follow the same pattern):
 BEGIN  -- READ COMMITTED
 1. INSERT idempotency_key ... ON CONFLICT DO NOTHING
    → if a row already exists: return stored response (or 409 in-progress / 422 payload mismatch)
-2. SELECT ... FROM session WHERE id = $1 AND organization_id = $op FOR UPDATE
-   → check OPEN, cut-off, partnership ACTIVE + activity allowed (partner bookings)
-3. Compute requirements per pool from activity requirements and seats (pure domain function)
-4. SELECT id, quantity FROM resource_pool
-   WHERE id = ANY($pools) AND organization_id = $op ORDER BY id FOR UPDATE      -- serializes writers per pool
-5. Load active allocations and unavailabilities of those pools overlapping session.occupancy
-6. Domain: peak usage over the occupancy window (sweep line over interval boundaries)
-   must satisfy peak + requested ≤ quantity − unavailable at every instant; session cap: booked_seats + seats ≤ capacity_cap
-7. INSERT booking, booking_line, resource_allocation, booking_history, audit_log, outbox_event;
-   UPDATE session SET booked_seats = booked_seats + $seats
+2. SELECT ... FROM activity WHERE id = $1 AND organization_id = $op FOR SHARE
+   → check ACTIVE; `start` is one of the day's start times (opening hours stepped by the duration); cut-off; horizon
+3. SELECT id, quantity FROM resource_pool
+   WHERE id = (the activity's pool) AND organization_id = $op FOR UPDATE      -- serializes writers per pool
+4. Load active allocations and unavailabilities of the pool overlapping [start, end)
+5. Domain: peak usage over the window (sweep line over interval boundaries)
+   must satisfy peak + units ≤ quantity at every instant
+6. INSERT booking, resource_allocation, audit_log, outbox_event
 8. UPDATE idempotency_key SET response_*
 COMMIT
 ```
 
 Why this design:
 - Pool-row locks serialize only bookings that touch the same pools — different operators/pools proceed in parallel.
-- Locks are taken in a deterministic order (`ORDER BY id`) to avoid deadlocks; sessions are locked before pools everywhere.
-- Correct for shared pools, overlapping sessions of different activities and buffer times (a per-session counter alone is not).
+- Locks are taken in a deterministic order (`ORDER BY id`) to avoid deadlocks.
+- Correct for pools shared by activities of different durations (a per-time-slot counter alone is not).
 - The peak computation is pure TypeScript → exhaustively unit-tested; the locking is proven by concurrency tests on real PostgreSQL.
-- Writers that reduce capacity (pool quantity, unavailability, session cap) take the same pool locks, so they cannot race with bookings (BR-CAP-06).
+- Writers that reduce capacity (pool quantity, unavailability) take the same pool locks, so they cannot race with bookings (BR-CAP-06).
 
 Alternatives considered: SERIALIZABLE isolation with retries (correct, but retry storms under contention and harder reasoning);
-optimistic version counters per session (incorrect for shared pools); Redis locks (not authoritative, rejected);
+optimistic version counters per time slot (incorrect for shared pools); Redis locks (not authoritative, rejected);
 per-time-bucket capacity rows (simple but loses precision with arbitrary durations/buffers). Advisory locks per pool are a fallback
 if row-lock contention becomes measurable.
 
@@ -257,3 +214,7 @@ if row-lock contention becomes measurable.
 `booking.total_minor` (nullable only while an agency request waits for the provider) hold the provider's price;
 `booking.list_total_minor`, `booking_line.unit_price_minor` and `booking_change.list_total_minor` are dropped.
 
+### Retired session model (ADR-0016, 2026-12-10)
+Migration `20261210120000_retire_session_model` copies each activity's pool into `activity_pool`, makes `duration_minutes` and
+`opening_hours` NOT NULL, and drops `schedule`, `activity_session`, `participant_category`, `booking_line`,
+`activity_resource_requirement`, the booking/change session and seat columns, the retired activity columns and their enums.

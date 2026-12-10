@@ -20,7 +20,7 @@ const str = (payload: unknown, key: string) => {
 };
 
 const amountOf = (b: { units: number; participants: number }) =>
-  b.units > 0 ? `${b.units} adet` : `${b.participants} kişi`;
+  b.units > 0 ? `${b.units} araç, ${b.participants} kişi` : `${b.participants} kişi`;
 const range = (start: Date, end: Date) => {
   const s = utcToWallTime(start, TIME_ZONE);
   const e = utcToWallTime(end, TIME_ZONE);

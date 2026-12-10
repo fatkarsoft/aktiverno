@@ -1,9 +1,4 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { PUT as putRequirements } from '@/app/api/v1/activities/[id]/resource-requirements/route';
-import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
-import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/route';
-import { POST as postStatus } from '@/app/api/v1/activities/[id]/status/route';
-import { POST as postActivity } from '@/app/api/v1/activities/route';
 import { POST as postCancel } from '@/app/api/v1/bookings/[id]/cancel/route';
 import { POST as postApproveChange } from '@/app/api/v1/bookings/[id]/change/approve/route';
 import { POST as postRejectChange } from '@/app/api/v1/bookings/[id]/change/reject/route';
@@ -13,18 +8,18 @@ import { POST as postConfirm } from '@/app/api/v1/bookings/[id]/confirm/route';
 import { GET as getHistory } from '@/app/api/v1/bookings/[id]/history/route';
 import { POST as postNoShow } from '@/app/api/v1/bookings/[id]/no-show/route';
 import { POST as postQuoteChange } from '@/app/api/v1/bookings/[id]/quote-change/route';
+import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
 import { GET as getBooking, PATCH as patchBooking } from '@/app/api/v1/bookings/[id]/route';
-import { GET as listBookings, POST as postBooking } from '@/app/api/v1/bookings/route';
-import { POST as postAgencyBooking } from '@/app/api/v1/providers/[providerId]/bookings/route';
-import { POST as postPool } from '@/app/api/v1/resource-pools/route';
+import { GET as listBookings } from '@/app/api/v1/bookings/route';
 import { db } from '@/infrastructure/database/client';
-import { addDays, expireHeldBookings } from '@/modules/reservations';
+import { expireHeldBookings } from '@/modules/reservations';
 import { TIME_ZONE } from '@/shared/locale';
-import { utcToWallTime } from '@/shared/zoned-time';
-import { call, createOrganization, verifiedUser } from './api-client';
-import { BASE_URL, restoreAuth, useTestAuth } from './auth-helpers';
+import { wallTimeToUtc } from '@/shared/zoned-time';
+import { call } from './api-client';
+import { restoreAuth, useTestAuth } from './auth-helpers';
+import { activity, agencyBook, book, dayAhead, ok, organization, slot, type Jar } from './fixtures';
 
-/** SPR-008: modify (staff, agency, change requests), complete / no-show, history. */
+/** SPR-008 on the ADR-0016 model: modify (staff, agency, change requests), complete / no-show, history. */
 describe('booking lifecycle', () => {
   beforeAll(async () => {
     await useTestAuth(inject('databaseUrl'));
@@ -34,279 +29,163 @@ describe('booking lifecycle', () => {
     await restoreAuth();
   });
 
-  type Jar = Parameters<typeof call>[1];
-  const today = () => utcToWallTime(new Date(), TIME_ZONE).slice(0, 10);
-  const day = addDays(today(), 5);
-  const guest = { leadGuestName: 'Zeynep Kaya', leadGuestPhone: '+90 533 000 00 00' };
-  const adults = (n: number) => [{ categoryCode: 'ADULT', quantity: n }];
-
-  const ok = async (response: Response, status = 200) => {
-    if (response.status !== status) throw new Error(`${response.status}: ${await response.text()}`);
-    return response.json();
-  };
+  const day = dayAhead(5);
+  const at = (time: string) => `${day}T${time}`;
   const reasonOf = async (response: Response) => ((await response.json()) as { reason?: string }).reason;
-  const org = async (kind: 'PROVIDER' | 'AGENCY') => {
-    const user = await verifiedUser();
-    const { organizationId } = await createOrganization(user, { kind, name: `${kind} ${Math.random()}` });
-    return { ...user, organizationId };
-  };
-
-  /** Balloon with sessions at 09:00 and 10:00 on `day`: cap per session, harness pool, Adult 1.000 TL. */
-  async function balloon(jar: Jar, { cap = 10, harnesses = 50 } = {}) {
-    const { id } = await ok(
-      await call(postActivity, jar, {
-        body: { type: 'Balon', name: 'Balon', bookingMode: 'SESSION', bookingUnit: 'PARTICIPANT' },
-      }),
-      201,
-    );
-    await ok(
-      await call(patchActivity, jar, {
-        id,
-        method: 'PATCH',
-        body: { durationMinutes: 45, sessionCapacity: cap, maxParticipantsPerBooking: 50 },
-      }),
-    );
-    const { id: poolId } = await ok(
-      await call(postPool, jar, { body: { name: `Harness ${Math.random()}`, kind: 'X', quantity: harnesses } }),
-      201,
-    );
-    await ok(
-      await call(putRequirements, jar, {
-        id,
-        method: 'PUT',
-        body: { requirements: [{ poolId, mode: 'PER_PARTICIPANT', quantity: 1 }] },
-      }),
-    );
-    await ok(await call(postStatus, jar, { id, body: { status: 'ACTIVE' } }));
-    await ok(
-      await call(postSchedule, jar, {
-        id,
-        body: { validFrom: day, validTo: day, weekdays: [1, 2, 3, 4, 5, 6, 7], startTimes: ['09:00', '10:00'] },
-      }),
-      201,
-    );
-    const sessions = await db().activitySession.findMany({ where: { activityId: id }, orderBy: { startsAt: 'asc' } });
-    return { activityId: id as string, nine: sessions[0]!.id, ten: sessions[1]!.id, poolId: poolId as string };
-  }
-
-  /** Staff bookings carry the provider's price (ADR-0014): 1.000 TL per person unless the test sends one. */
-  const staffBook = async (jar: Jar, body: Record<string, unknown>) =>
-    ok(
-      await call(postBooking, jar, {
-        body: {
-          ...guest,
-          ...('unitPriceMinor' in body || 'totalMinor' in body ? {} : { unitPriceMinor: 100_000 }),
-          ...body,
-        },
-      }),
-      201,
-    );
-  const agencyBook = async (jar: Jar, providerId: string, body: Record<string, unknown>) =>
-    ok(
-      await postAgencyBooking(
-        new Request(`${BASE_URL}/api/v1/providers/${providerId}/bookings`, {
-          method: 'POST',
-          headers: { cookie: jar.header(), origin: BASE_URL, 'content-type': 'application/json' },
-          body: JSON.stringify({ ...guest, ...body }),
-        }),
-        { params: Promise.resolve({ providerId }) },
-      ),
-      201,
-    );
+  const staffBook = async (jar: Jar, body: Record<string, unknown>) => ok(await book(jar, body), 201);
+  const requestBooking = async (jar: Jar, providerId: string, body: Record<string, unknown>) =>
+    ok(await agencyBook(jar, providerId, body), 201);
   const patch = (jar: Jar, id: string, body: Record<string, unknown>) =>
     call(patchBooking, jar, { id, method: 'PATCH', body });
-  const seats = async (sessionId: string) =>
-    (await db().activitySession.findUniqueOrThrow({ where: { id: sessionId } })).bookedSeats;
-  const heldUnits = async (poolId: string) =>
-    (
-      await db().resourceAllocation.aggregate({
-        where: { poolId, releasedAt: null },
-        _sum: { quantity: true },
-      })
-    )._sum.quantity ?? 0;
+  /** Resources of the pool held at a start time (bookings and change requests, not released). */
+  const usedAt = async (poolId: string, time: string) => {
+    const instant = wallTimeToUtc(at(time), TIME_ZONE)!;
+    return (
+      (
+        await db().resourceAllocation.aggregate({
+          where: { poolId, releasedAt: null, startsAt: { lte: instant }, endsAt: { gt: instant } },
+          _sum: { quantity: true },
+        })
+      )._sum.quantity ?? 0
+    );
+  };
 
-  it('lets staff move and resize a booking in one step; a price per person follows the count', async () => {
-    const op = await org('PROVIDER');
-    const a = await balloon(op.jar, { cap: 20 });
-    const b = await staffBook(op.jar, {
-      activityId: a.activityId,
-      sessionId: a.nine,
-      lines: adults(2),
-      unitPriceMinor: 75_000,
-    });
+  it('lets staff move and resize a booking in one step; a price per resource follows the count', async () => {
+    const op = await organization();
+    const a = await activity(op.jar, { units: 12 });
+    const b = await staffBook(op.jar, { ...slot(a.activityId, at('09:00'), 2), unitPriceMinor: 75_000 });
     expect(b).toMatchObject({ unitPriceMinor: 75_000, totalMinor: 150_000, version: 0 });
 
-    const stale = await patch(op.jar, b.id, { expectedVersion: 5, leadGuestName: 'X Y' });
-    expect(stale.status).toBe(412);
+    expect((await patch(op.jar, b.id, { expectedVersion: 5, leadGuestName: 'X Y' })).status).toBe(412);
 
     const moved = await ok(
-      await patch(op.jar, b.id, { expectedVersion: 0, sessionId: a.ten, lines: adults(3), pickupInfo: 'Otel A' }),
+      await patch(op.jar, b.id, { expectedVersion: 0, start: at('10:00'), units: 3, pickupInfo: 'Otel A' }),
     );
     expect(moved).toMatchObject({
-      start: `${day}T10:00`,
-      seats: 3,
+      start: at('10:00'),
+      end: at('11:00'),
+      units: 3,
       unitPriceMinor: 75_000,
-      totalMinor: 225_000, // 3 people × the entered price per person
+      totalMinor: 225_000, // 3 ATVs × the entered price per ATV
       pickupInfo: 'Otel A',
-      lines: [{ categoryCode: 'ADULT', quantity: 3 }],
     });
     expect(moved.version).toBeGreaterThan(0);
-    expect([await seats(a.nine), await seats(a.ten)]).toEqual([0, 3]);
-    expect(await heldUnits(a.poolId)).toBe(3);
+    expect([await usedAt(a.poolId, '09:00'), await usedAt(a.poolId, '10:00')]).toEqual([0, 3]);
 
-    // Guest details and the price change alone. A typed total drops the price per person and then stays as it is.
-    const edited = await ok(await patch(op.jar, b.id, { leadGuestPhone: '+90 500 000 00 01', totalMinor: 250_000 }));
-    expect(edited).toMatchObject({
-      leadGuestPhone: '+90 500 000 00 01',
-      unitPriceMinor: null,
-      totalMinor: 250_000,
-      seats: 3,
-    });
-    const resized = await ok(await patch(op.jar, b.id, { sessionId: a.ten, lines: adults(2) }));
-    expect(resized).toMatchObject({ seats: 2, totalMinor: 250_000 });
-    // A new price per person sent with new lines is multiplied by the new count, not the old one.
-    const repriced = await ok(
-      await patch(op.jar, b.id, { sessionId: a.ten, lines: adults(3), unitPriceMinor: 120_000 }),
-    );
-    expect(repriced).toMatchObject({ seats: 3, unitPriceMinor: 120_000, totalMinor: 360_000 });
-    // Totals computed from a price per person must fit: 422 instead of a database error, nothing changes.
-    const huge = await patch(op.jar, b.id, { sessionId: a.ten, lines: adults(11), unitPriceMinor: 100_000_000 });
-    expect(huge.status).toBe(422);
-    expect(await reasonOf(huge)).toBe('TOTAL_TOO_LARGE');
-    expect(await ok(await call(getBooking, op.jar, { id: b.id }))).toMatchObject({ seats: 3, totalMinor: 360_000 });
-    // A total typed next to a price per person stays as typed through later changes.
-    const typed = await ok(await patch(op.jar, b.id, { unitPriceMinor: 120_000, totalMinor: 300_000 }));
-    expect(typed).toMatchObject({ unitPriceMinor: null, totalMinor: 300_000 });
-    expect(await ok(await patch(op.jar, b.id, { sessionId: a.nine, lines: adults(2) }))).toMatchObject({
-      seats: 2,
+    // Only the resource count, or only the time: the rest stays as it is.
+    expect(await ok(await patch(op.jar, b.id, { units: 4 }))).toMatchObject({ start: at('10:00'), units: 4 });
+    expect(await ok(await patch(op.jar, b.id, { start: at('11:00') }))).toMatchObject({
+      start: at('11:00'),
+      units: 4,
       totalMinor: 300_000,
     });
+    // People change directly (informational).
+    expect(await ok(await patch(op.jar, b.id, { participants: 7 }))).toMatchObject({ participants: 7, units: 4 });
+
+    // Guest details and the price change alone. A typed total drops the price per resource and then stays as it is.
+    const edited = await ok(await patch(op.jar, b.id, { leadGuestPhone: '+90 500 000 00 01', totalMinor: 250_000 }));
+    expect(edited).toMatchObject({ leadGuestPhone: '+90 500 000 00 01', unitPriceMinor: null, totalMinor: 250_000 });
+    expect(await ok(await patch(op.jar, b.id, { units: 2 }))).toMatchObject({ units: 2, totalMinor: 250_000 });
+    // A new price per resource sent with a new count is multiplied by the new count, not the old one.
+    const repriced = await ok(await patch(op.jar, b.id, { units: 3, unitPriceMinor: 120_000 }));
+    expect(repriced).toMatchObject({ units: 3, unitPriceMinor: 120_000, totalMinor: 360_000 });
+    // Totals computed from a price per resource must fit: 422 instead of a database error, nothing changes.
+    const huge = await patch(op.jar, b.id, { units: 11, unitPriceMinor: 100_000_000 });
+    expect(huge.status).toBe(422);
+    expect(await reasonOf(huge)).toBe('TOTAL_TOO_LARGE');
+    expect(await ok(await call(getBooking, op.jar, { id: b.id }))).toMatchObject({ units: 3, totalMinor: 360_000 });
     const priceAudit = await db().auditLog.findFirstOrThrow({
       where: { targetId: b.id, action: 'booking.price_changed', organizationId: op.organizationId },
     });
     expect(priceAudit.changes).toMatchObject({ unitPriceMinor: null, totalMinor: 250_000 });
   });
 
-  it('changes nothing when the new slot does not fit, and resizes within a full session', async () => {
-    const op = await org('PROVIDER');
-    const a = await balloon(op.jar, { cap: 4 });
-    const b = await staffBook(op.jar, { activityId: a.activityId, sessionId: a.nine, lines: adults(4) });
-    await staffBook(op.jar, { activityId: a.activityId, sessionId: a.ten, lines: adults(3) });
-    const tooBig = await patch(op.jar, b.id, { sessionId: a.ten, lines: adults(2) });
+  it('changes nothing when the new time does not fit, and resizes within a full time', async () => {
+    const op = await organization();
+    const a = await activity(op.jar, { units: 4 });
+    const b = await staffBook(op.jar, slot(a.activityId, at('09:00'), 4));
+    await staffBook(op.jar, slot(a.activityId, at('10:00'), 3));
+    const tooBig = await patch(op.jar, b.id, { start: at('10:00'), units: 2 });
     expect(tooBig.status).toBe(409);
-    expect([await seats(a.nine), await seats(a.ten)]).toEqual([4, 3]);
-    expect((await ok(await call(getBooking, op.jar, { id: b.id }))).start).toBe(`${day}T09:00`);
-    // Its own places count: 4 → 3 in the full session works, and back to 4 too.
-    await ok(await patch(op.jar, b.id, { sessionId: a.nine, lines: adults(3) }));
-    await ok(await patch(op.jar, b.id, { sessionId: a.nine, lines: adults(4) }));
-    expect(await seats(a.nine)).toBe(4);
+    expect([await usedAt(a.poolId, '09:00'), await usedAt(a.poolId, '10:00')]).toEqual([4, 3]);
+    expect((await ok(await call(getBooking, op.jar, { id: b.id }))).start).toBe(at('09:00'));
+    expect(await reasonOf(await patch(op.jar, b.id, { start: at('09:30') }))).toBe('NOT_A_START_TIME');
+    // Its own resources count: 4 → 3 at the full time works, and back to 4 too.
+    await ok(await patch(op.jar, b.id, { units: 3 }));
+    await ok(await patch(op.jar, b.id, { units: 4 }));
+    expect(await usedAt(a.poolId, '09:00')).toBe(4);
   });
 
   it('applies agency changes to pending requests and keeps their hold deadline', async () => {
-    const op = await org('PROVIDER');
-    const agency = await org('AGENCY');
-    const a = await balloon(op.jar);
-    const b = await agencyBook(agency.jar, op.organizationId, {
-      activityId: a.activityId,
-      sessionId: a.nine,
-      lines: adults(2),
-    });
+    const op = await organization();
+    const agency = await organization('AGENCY');
+    const a = await activity(op.jar);
+    const b = await requestBooking(agency.jar, op.organizationId, slot(a.activityId, at('09:00'), 2));
     const hold = (await db().booking.findUniqueOrThrow({ where: { id: b.id } })).holdExpiresAt;
     expect((await patch(agency.jar, b.id, { totalMinor: 1 })).status).toBe(403);
     expect((await patch(agency.jar, b.id, { unitPriceMinor: 1 })).status).toBe(403);
     // a pending request is priced when it is confirmed, not before
     expect(await reasonOf(await patch(op.jar, b.id, { unitPriceMinor: 1 }))).toBe('PRICE_ON_CONFIRM');
-    const changed = await ok(
-      await patch(agency.jar, b.id, { sessionId: a.ten, lines: adults(1), agencyReference: 'R2' }),
-    );
-    expect(changed).toMatchObject({ status: 'PENDING', start: `${day}T10:00`, seats: 1, agencyReference: 'R2' });
+    const changed = await ok(await patch(agency.jar, b.id, { start: at('10:00'), units: 1, agencyReference: 'R2' }));
+    expect(changed).toMatchObject({ status: 'PENDING', start: at('10:00'), units: 1, agencyReference: 'R2' });
     expect((await db().booking.findUniqueOrThrow({ where: { id: b.id } })).holdExpiresAt).toEqual(hold);
-    expect([await seats(a.nine), await seats(a.ten)]).toEqual([0, 1]);
+    expect([await usedAt(a.poolId, '09:00'), await usedAt(a.poolId, '10:00')]).toEqual([0, 1]);
   });
 
   it('turns an agency change of a confirmed booking into a request: approve moves it, reject keeps it', async () => {
-    const op = await org('PROVIDER');
-    const agency = await org('AGENCY');
-    const a = await balloon(op.jar, { cap: 3 });
-    const b = await agencyBook(agency.jar, op.organizationId, {
-      activityId: a.activityId,
-      sessionId: a.nine,
-      lines: adults(2),
-    });
+    const op = await organization();
+    const agency = await organization('AGENCY');
+    const a = await activity(op.jar, { units: 3 });
+    const b = await requestBooking(agency.jar, op.organizationId, slot(a.activityId, at('09:00'), 2));
     await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
 
-    // Same session 2 → 3 with only 1 seat left: its own 2 seats count, only the difference is held.
-    const quote = await ok(
-      await call(postQuoteChange, agency.jar, { id: b.id, body: { sessionId: a.nine, lines: adults(3) } }),
-    );
-    expect(quote).toMatchObject({ seats: 3 });
-    const requested = await ok(await patch(agency.jar, b.id, { sessionId: a.nine, lines: adults(3) }));
+    // Same time 2 → 3 with only 1 ATV left: its own 2 count, only the difference is held.
+    const quote = await ok(await call(postQuoteChange, agency.jar, { id: b.id, body: { units: 3 } }));
+    expect(quote).toEqual({ start: at('09:00'), end: at('10:00'), units: 3 });
+    const requested = await ok(await patch(agency.jar, b.id, { units: 3 }));
     expect(requested).toMatchObject({
       status: 'CONFIRMED',
-      seats: 2,
+      units: 2,
       totalMinor: 200_000, // the agency sees its confirmed price; the change carries none
-      pendingChange: { start: `${day}T09:00`, seats: 3 },
+      pendingChange: { start: at('09:00'), units: 3 },
     });
-    expect(await seats(a.nine)).toBe(3);
-    expect(await heldUnits(a.poolId)).toBe(3);
-    const again = await patch(agency.jar, b.id, { sessionId: a.ten, lines: adults(1) });
-    expect(await reasonOf(again)).toBe('CHANGE_PENDING');
+    expect(await usedAt(a.poolId, '09:00')).toBe(3);
+    expect(await reasonOf(await patch(agency.jar, b.id, { start: at('10:00') }))).toBe('CHANGE_PENDING');
     const pending = await ok(await call(listBookings, op.jar, { query: `from=${day}&to=${day}&needsDecision=true` }));
     expect(pending.data.map((x: { id: string }) => x.id)).toEqual([b.id]);
 
-    // Without a new price, the price per person follows the new count.
+    // Without a new price, the price per resource follows the new count.
     const approved = await ok(await call(postApproveChange, op.jar, { id: b.id, body: {} }));
-    expect(approved).toMatchObject({ status: 'CONFIRMED', seats: 3, totalMinor: 300_000, pendingChange: null });
-    expect(await seats(a.nine)).toBe(3);
-    expect(await heldUnits(a.poolId)).toBe(3);
+    expect(approved).toMatchObject({ status: 'CONFIRMED', units: 3, totalMinor: 300_000, pendingChange: null });
+    expect(await usedAt(a.poolId, '09:00')).toBe(3);
 
-    // Move to 10:00 → held next to the current places; rejected → the booking stays at 09:00.
-    await ok(await patch(agency.jar, b.id, { sessionId: a.ten, lines: adults(2) }));
-    expect([await seats(a.nine), await seats(a.ten)]).toEqual([3, 2]);
-    expect(await heldUnits(a.poolId)).toBe(5);
+    // Move to 10:00 → held next to the current resources; rejected → the booking stays at 09:00.
+    await ok(await patch(agency.jar, b.id, { start: at('10:00'), units: 2 }));
+    expect([await usedAt(a.poolId, '09:00'), await usedAt(a.poolId, '10:00')]).toEqual([3, 2]);
     const rejected = await ok(await call(postRejectChange, op.jar, { id: b.id, body: { reason: 'Saat dolu' } }));
-    expect(rejected).toMatchObject({ start: `${day}T09:00`, seats: 3, pendingChange: null });
-    expect([await seats(a.nine), await seats(a.ten)]).toEqual([3, 0]);
-    expect(await heldUnits(a.poolId)).toBe(3);
-
-    // A change request filed before ADR-0014 (lines with a unit price) can still be approved.
-    await ok(await patch(agency.jar, b.id, { sessionId: a.nine, lines: adults(2) }));
-    const legacy = await db().bookingChange.findFirstOrThrow({ where: { bookingId: b.id, status: 'PENDING' } });
-    await db().bookingChange.update({
-      where: { id: legacy.id },
-      data: {
-        lines: [{ categoryCode: 'ADULT', categoryName: 'Yetişkin', quantity: 2, capacityWeight: 1, unitPriceMinor: 1 }],
-      },
-    });
-    expect(await ok(await call(postApproveChange, op.jar, { id: b.id, body: {} }))).toMatchObject({
-      seats: 2,
-      totalMinor: 200_000,
-      pendingChange: null,
-    });
+    expect(rejected).toMatchObject({ start: at('09:00'), units: 3, pendingChange: null });
+    expect([await usedAt(a.poolId, '09:00'), await usedAt(a.poolId, '10:00')]).toEqual([3, 0]);
 
     // A booking priced by total needs a new price to approve a change; the entered price applies.
     await ok(await patch(op.jar, b.id, { totalMinor: 270_000 }));
-    await ok(await patch(agency.jar, b.id, { sessionId: a.nine, lines: adults(3) }));
+    await ok(await patch(agency.jar, b.id, { units: 2 }));
     expect(await reasonOf(await call(postApproveChange, op.jar, { id: b.id, body: {} }))).toBe('PRICE_REQUIRED');
     const priced = await ok(await call(postApproveChange, op.jar, { id: b.id, body: { totalMinor: 190_000 } }));
-    expect(priced).toMatchObject({ seats: 3, unitPriceMinor: null, totalMinor: 190_000, pendingChange: null });
+    expect(priced).toMatchObject({ units: 2, unitPriceMinor: null, totalMinor: 190_000, pendingChange: null });
   });
 
   it('releases change holds on withdraw, expiry and cancellation', async () => {
-    const op = await org('PROVIDER');
-    const agency = await org('AGENCY');
-    const a = await balloon(op.jar);
-    const b = await agencyBook(agency.jar, op.organizationId, {
-      activityId: a.activityId,
-      sessionId: a.nine,
-      lines: adults(2),
-    });
+    const op = await organization();
+    const agency = await organization('AGENCY');
+    const a = await activity(op.jar);
+    const b = await requestBooking(agency.jar, op.organizationId, slot(a.activityId, at('09:00'), 2));
     await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
-    const move = { sessionId: a.ten, lines: adults(2) };
+    const move = { start: at('10:00') };
 
     await ok(await patch(agency.jar, b.id, move));
+    expect(await usedAt(a.poolId, '10:00')).toBe(2);
     await ok(await call(postWithdrawChange, agency.jar, { id: b.id, body: {} }));
-    expect(await seats(a.ten)).toBe(0);
+    expect(await usedAt(a.poolId, '10:00')).toBe(0);
 
     await ok(await patch(agency.jar, b.id, move));
     await db().bookingChange.updateMany({
@@ -316,25 +195,20 @@ describe('booking lifecycle', () => {
     expect(await reasonOf(await call(postApproveChange, op.jar, { id: b.id, body: {} }))).toBe('HOLD_EXPIRED');
     await expireHeldBookings();
     expect(await db().bookingChange.count({ where: { bookingId: b.id, status: 'EXPIRED' } })).toBe(1);
-    expect([await seats(a.nine), await seats(a.ten)]).toEqual([2, 0]);
+    expect([await usedAt(a.poolId, '09:00'), await usedAt(a.poolId, '10:00')]).toEqual([2, 0]);
 
     await ok(await patch(agency.jar, b.id, move));
     await ok(await call(postCancel, op.jar, { id: b.id, body: { reason: 'Organizasyon iptali' } }));
-    expect([await seats(a.nine), await seats(a.ten)]).toEqual([0, 0]);
-    expect(await heldUnits(a.poolId)).toBe(0);
+    expect([await usedAt(a.poolId, '09:00'), await usedAt(a.poolId, '10:00')]).toEqual([0, 0]);
     expect(await db().bookingChange.count({ where: { bookingId: b.id, status: 'PENDING' } })).toBe(0);
   });
 
   it('marks outcomes only after the start, by provider staff, and keeps a history per organization', async () => {
-    const op = await org('PROVIDER');
-    const agency = await org('AGENCY');
-    const other = await org('AGENCY');
-    const a = await balloon(op.jar);
-    const b = await agencyBook(agency.jar, op.organizationId, {
-      activityId: a.activityId,
-      sessionId: a.nine,
-      lines: adults(1),
-    });
+    const op = await organization();
+    const agency = await organization('AGENCY');
+    const other = await organization('AGENCY');
+    const a = await activity(op.jar);
+    const b = await requestBooking(agency.jar, op.organizationId, slot(a.activityId, at('09:00')));
     await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
     expect(await reasonOf(await call(postComplete, op.jar, { id: b.id, body: {} }))).toBe('NOT_STARTED');
     expect((await call(postComplete, agency.jar, { id: b.id, body: {} })).status).toBe(403);
@@ -352,41 +226,193 @@ describe('booking lifecycle', () => {
     expect((await call(getHistory, other.jar, { id: b.id })).status).toBe(404);
   });
 
-  it('follow-ups: change hold ends at the booking start, no approval after the start, no-show frees places', async () => {
-    const op = await org('PROVIDER');
-    const agency = await org('AGENCY');
-    const a = await balloon(op.jar);
-    const b = await agencyBook(agency.jar, op.organizationId, {
-      activityId: a.activityId,
-      sessionId: a.nine,
-      lines: adults(2),
-    });
+  it('ends a change hold at the booking start, refuses approval after the start, and a no-show frees resources', async () => {
+    const op = await organization();
+    const agency = await organization('AGENCY');
+    const a = await activity(op.jar);
+    const b = await requestBooking(agency.jar, op.organizationId, slot(a.activityId, at('09:00'), 2));
     await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
-    expect(await reasonOf(await patch(op.jar, b.id, { participants: 5 }))).toBe('PARTICIPANTS_FROM_LINES');
 
-    await ok(await patch(agency.jar, b.id, { sessionId: a.ten, lines: adults(2) }));
+    await ok(await patch(agency.jar, b.id, { start: at('10:00') }));
     const row = await db().booking.findUniqueOrThrow({ where: { id: b.id } });
     const change = await db().bookingChange.findFirstOrThrow({ where: { bookingId: b.id, status: 'PENDING' } });
     expect(change.holdExpiresAt.getTime()).toBeLessThanOrEqual(row.startsAt.getTime());
 
-    // The booking starts while the request is open: it can no longer be moved; outcomes release a no-show's places.
+    // The booking starts while the request is open: it can no longer be moved; a no-show releases its resources.
     await db().booking.update({ where: { id: b.id }, data: { startsAt: new Date(Date.now() - 60_000) } });
     expect(await reasonOf(await call(postApproveChange, op.jar, { id: b.id, body: {} }))).toBe('BOOKING_STARTED');
     await ok(await call(postNoShow, op.jar, { id: b.id, body: {} }));
-    expect([await seats(a.nine), await seats(a.ten)]).toEqual([0, 0]);
-    expect(await heldUnits(a.poolId)).toBe(0);
+    expect([await usedAt(a.poolId, '09:00'), await usedAt(a.poolId, '10:00')]).toEqual([0, 0]);
   });
 
-  it('never oversells when several bookings move into the same session at once', async () => {
-    const op = await org('PROVIDER');
-    const a = await balloon(op.jar, { cap: 4 });
-    const bookings = await Promise.all(
-      [0, 1, 2].map(() => staffBook(op.jar, { activityId: a.activityId, sessionId: a.nine, lines: adults(1) })),
-    );
-    await staffBook(op.jar, { activityId: a.activityId, sessionId: a.ten, lines: adults(1) });
-    // 3 free seats at 10:00; three bookings try to move there with 2 people each → exactly one fits.
-    const results = await Promise.all(bookings.map((b) => patch(op.jar, b.id, { sessionId: a.ten, lines: adults(2) })));
+  it('never oversells when several bookings move into the same time at once', async () => {
+    const op = await organization();
+    const a = await activity(op.jar, { units: 4 });
+    const bookings = await Promise.all([0, 1, 2].map(() => staffBook(op.jar, slot(a.activityId, at('09:00')))));
+    await staffBook(op.jar, slot(a.activityId, at('10:00')));
+    // 3 free ATVs at 10:00; three bookings try to move there with 2 each → exactly one fits.
+    const results = await Promise.all(bookings.map((b) => patch(op.jar, b.id, { start: at('10:00'), units: 2 })));
     expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409]);
-    expect([await seats(a.nine), await seats(a.ten)]).toEqual([2, 3]);
+    expect([await usedAt(a.poolId, '09:00'), await usedAt(a.poolId, '10:00')]).toEqual([2, 3]);
+  });
+
+  it('keeps a booking’s interval when only its count changes or a request is approved after the duration changed', async () => {
+    const op = await organization();
+    const agency = await organization('AGENCY');
+    const a = await activity(op.jar, { units: 6 });
+    const own = await staffBook(op.jar, slot(a.activityId, at('09:00'), 2));
+    const requested = await requestBooking(agency.jar, op.organizationId, slot(a.activityId, at('12:00'), 1));
+    await ok(await call(postConfirm, op.jar, { id: requested.id, body: { unitPriceMinor: 100_000 } }));
+    await ok(await patch(agency.jar, requested.id, { start: at('13:00'), end: at('14:00') }));
+
+    // The provider makes the tour 30 minutes and opens it at 09:15: 09:00 is no longer a start time.
+    await ok(
+      await call(patchActivity, op.jar, {
+        id: a.activityId,
+        method: 'PATCH',
+        body: {
+          durationMinutes: 30,
+          openingHours: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, open: '09:15', close: '19:00' })),
+        },
+      }),
+    );
+    // A new count only: the booking keeps 09:00–10:00, and its allocation follows.
+    expect(await ok(await patch(op.jar, own.id, { units: 3 }))).toMatchObject({
+      start: at('09:00'),
+      end: at('10:00'),
+      units: 3,
+    });
+    expect(await usedAt(a.poolId, '09:45')).toBe(3);
+    // Sending the same start again is not a move either; an end confirms the saved interval.
+    expect(await ok(await patch(op.jar, own.id, { start: at('09:00'), end: at('10:00'), units: 2 }))).toMatchObject({
+      end: at('10:00'),
+    });
+    // A different end with the same start, or an end without a start, is refused instead of silently ignored.
+    const wrongEnd = await patch(op.jar, own.id, { start: at('09:00'), end: at('11:00'), units: 3 });
+    expect(wrongEnd.status).toBe(409);
+    expect(await wrongEnd.json()).toMatchObject({ reason: 'SLOT_CHANGED', end: at('10:00') });
+    const endOnly = await patch(op.jar, own.id, { end: at('11:00') });
+    expect(endOnly.status).toBe(422);
+    expect(await ok(await call(getBooking, op.jar, { id: own.id }))).toMatchObject({ end: at('10:00'), units: 2 });
+    // Approving applies the interval the agency asked for (13:00–14:00), not today's 30 minutes.
+    expect(await ok(await call(postApproveChange, op.jar, { id: requested.id, body: {} }))).toMatchObject({
+      start: at('13:00'),
+      end: at('14:00'),
+    });
+    // A write that was shown the old end is refused instead of booking another interval.
+    const stale = await book(op.jar, { ...slot(a.activityId, at('15:15')), end: at('16:15') });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ reason: 'SLOT_CHANGED', end: at('15:45') });
+    expect((await book(op.jar, { ...slot(a.activityId, at('15:15')), end: at('15:45') })).status).toBe(201);
+  });
+
+  it('handles bookings priced per person before ADR-0015', async () => {
+    const op = await organization();
+    const a = await activity(op.jar, { units: 5 });
+    const b = await staffBook(op.jar, { ...slot(a.activityId, at('09:00'), 1, 4), unitPriceMinor: 50_000 });
+    // Make it what such a booking looks like: no resource count, priced per person, no allocation.
+    await db().booking.update({ where: { id: b.id }, data: { units: 0, unitPriceMinor: 50_000, totalMinor: 200_000 } });
+    await db().resourceAllocation.deleteMany({ where: { bookingId: b.id } });
+
+    // Guest details (the same people count sent along) change; the billed people count does not change alone.
+    expect(await ok(await patch(op.jar, b.id, { leadGuestPhone: '+90 500 000 00 09', participants: 4 }))).toMatchObject(
+      {
+        leadGuestPhone: '+90 500 000 00 09',
+        totalMinor: 200_000,
+      },
+    );
+    expect(await reasonOf(await patch(op.jar, b.id, { participants: 6 }))).toBe('PARTICIPANTS_BILLED');
+    expect(await reasonOf(await patch(op.jar, b.id, { start: at('10:00') }))).toBe('UNITS_REQUIRED');
+    // Moving it to a resource count keeps the agreed total; the per-person rate is not reused per resource.
+    expect(await ok(await patch(op.jar, b.id, { units: 2, participants: 6 }))).toMatchObject({
+      units: 2,
+      participants: 6,
+      unitPriceMinor: null,
+      totalMinor: 200_000,
+    });
+  });
+
+  it('files no change request when an agency repeats the saved start and count', async () => {
+    const op = await organization();
+    const agency = await organization('AGENCY');
+    const a = await activity(op.jar, { units: 3 });
+    const b = await requestBooking(agency.jar, op.organizationId, slot(a.activityId, at('09:00'), 2));
+    await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
+    expect(await ok(await patch(agency.jar, b.id, { start: at('09:00') }))).toMatchObject({ pendingChange: null });
+    expect(await ok(await patch(agency.jar, b.id, { start: at('09:00'), end: at('10:00'), units: 2 }))).toMatchObject({
+      pendingChange: null,
+    });
+    expect(await db().bookingChange.count({ where: { bookingId: b.id } })).toBe(0);
+    expect(await ok(await patch(agency.jar, b.id, { units: 3 }))).toMatchObject({ pendingChange: { units: 3 } });
+  });
+
+  it('lends an older hold that covers more than the saved interval to a same-start decrease', async () => {
+    const op = await organization();
+    const agency = await organization('AGENCY');
+    const a = await activity(op.jar, { units: 2 });
+    const b = await requestBooking(agency.jar, op.organizationId, slot(a.activityId, at('09:00'), 2));
+    await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
+    // Older bookings could hold their resources with preparation time around the booking: 08:45–10:15.
+    await db().resourceAllocation.updateMany({
+      where: { bookingId: b.id },
+      data: { startsAt: wallTimeToUtc(at('08:45'), TIME_ZONE)!, endsAt: wallTimeToUtc(at('10:15'), TIME_ZONE)! },
+    });
+    expect(await ok(await call(postQuoteChange, agency.jar, { id: b.id, body: { units: 1 } }))).toMatchObject({
+      start: at('09:00'),
+      end: at('10:00'),
+      units: 1,
+    });
+    expect(await ok(await patch(agency.jar, b.id, { units: 1 }))).toMatchObject({ pendingChange: { units: 1 } });
+    // Nothing is held in addition; rejecting leaves the original hold.
+    expect(await db().resourceAllocation.count({ where: { bookingId: b.id, changeId: { not: null } } })).toBe(0);
+    await ok(await call(postRejectChange, op.jar, { id: b.id, body: { reason: 'Hayır' } }));
+    expect(await usedAt(a.poolId, '08:50')).toBe(2);
+    expect(await usedAt(a.poolId, '10:10')).toBe(2);
+  });
+
+  it('keeps the billed people count of a per-person booking until its conversion request is approved', async () => {
+    const op = await organization();
+    const agency = await organization('AGENCY');
+    const a = await activity(op.jar, { units: 5 });
+    const legacy = async () => {
+      const b = await requestBooking(agency.jar, op.organizationId, slot(a.activityId, at('09:00'), 1, 4));
+      await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 50_000 } }));
+      await db().booking.update({
+        where: { id: b.id },
+        data: { units: 0, unitPriceMinor: 50_000, totalMinor: 200_000 },
+      });
+      await db().resourceAllocation.deleteMany({ where: { bookingId: b.id } });
+      return b.id as string;
+    };
+    const unchanged = { units: 0, participants: 4, unitPriceMinor: 50_000, totalMinor: 200_000 };
+
+    // Pending, rejected and withdrawn requests leave the billed count; other guest details apply at once.
+    const rejected = await legacy();
+    expect(
+      await ok(await patch(agency.jar, rejected, { units: 2, participants: 6, leadGuestName: 'Yeni Ad' })),
+    ).toMatchObject({ ...unchanged, leadGuestName: 'Yeni Ad', pendingChange: { units: 2, participants: 6 } });
+    expect(await ok(await call(postRejectChange, op.jar, { id: rejected, body: { reason: 'Hayır' } }))).toMatchObject(
+      unchanged,
+    );
+    const withdrawn = await legacy();
+    await ok(await patch(agency.jar, withdrawn, { units: 2, participants: 6 }));
+    expect(await ok(await call(postWithdrawChange, agency.jar, { id: withdrawn }))).toMatchObject(unchanged);
+
+    // A legacy booking priced by a typed total (no rate) needs a new price, like any typed total.
+    const typed = await legacy();
+    await db().booking.update({ where: { id: typed }, data: { unitPriceMinor: null } });
+    await ok(await patch(agency.jar, typed, { units: 2, participants: 6 }));
+    expect(await reasonOf(await call(postApproveChange, op.jar, { id: typed, body: {} }))).toBe('PRICE_REQUIRED');
+
+    // Approved without a new price: the new counts apply together and the agreed total stays.
+    const approved = await legacy();
+    await ok(await patch(agency.jar, approved, { units: 2, participants: 6 }));
+    expect(await ok(await call(postApproveChange, op.jar, { id: approved, body: {} }))).toMatchObject({
+      units: 2,
+      participants: 6,
+      unitPriceMinor: null,
+      totalMinor: 200_000,
+      pendingChange: null,
+    });
   });
 });

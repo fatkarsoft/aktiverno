@@ -1,6 +1,6 @@
 import { BankNote01, Bell01, CalendarCheck01, Hourglass03, Users01 } from '@untitledui/icons';
 import { getTranslations } from 'next-intl/server';
-import { BookingRows, Kpi, Panel, SessionsToday, WeekStrip } from '@/features/dashboard/dashboard-parts';
+import { BookingRows, Kpi, Panel, WeekStrip } from '@/features/dashboard/dashboard-parts';
 import { requireWorkspace } from '@/features/organizations/workspace';
 import { formatLira } from '@/features/shared/money';
 import { getDashboard } from '@/modules/reservations';
@@ -56,25 +56,16 @@ export default async function HomePage() {
               }
             />
           </div>
-          <div className="grid gap-6 xl:grid-cols-5">
-            <div className="xl:col-span-3">
-              <Panel title={th('sessionsTitle')}>
-                <SessionsToday sessions={board.sessions} />
-              </Panel>
-            </div>
-            <div className="xl:col-span-2">
-              <Panel
-                title={th('nextTitle')}
-                action={
-                  <Button size="sm" color="link-color" href="/bookings">
-                    {th('allBookings')}
-                  </Button>
-                }
-              >
-                <BookingRows bookings={board.next} isAgency={false} empty={th('nextEmpty')} />
-              </Panel>
-            </div>
-          </div>
+          <Panel
+            title={th('nextTitle')}
+            action={
+              <Button size="sm" color="link-color" href="/bookings">
+                {th('allBookings')}
+              </Button>
+            }
+          >
+            <BookingRows bookings={board.next} isAgency={false} empty={th('nextEmpty')} />
+          </Panel>
           <Panel
             title={th('weekTitle')}
             action={

@@ -1,18 +1,4 @@
-// catalog module (ARCHITECTURE.md §3, ADR-0011): activities, participant categories and booking policy defaults.
-
-enum BookingMode {
-  SESSION
-  RENTAL
-
-  @@map("booking_mode")
-}
-
-enum BookingUnit {
-  PARTICIPANT
-  RESOURCE
-
-  @@map("booking_unit")
-}
+// catalog module (ARCHITECTURE.md §3, ADR-0016): activities and booking policy defaults.
 
 enum ActivityStatus {
   DRAFT
@@ -22,71 +8,25 @@ enum ActivityStatus {
   @@map("activity_status")
 }
 
-enum ConfirmationMode {
-  AUTO
-  MANUAL
-
-  @@map("confirmation_mode")
-}
-
-/// Bookable activity (FR-CAT-02). Turkish-only texts (ADR-0012). Null cut-offs use the organization defaults (Q-05).
+/// Bookable activity (FR-CAT-02, ADR-0016): booked by resource count (e.g. ATVs) for `durationMinutes` at the start
+/// times its opening hours give (every duration from the opening time). Turkish-only texts (ADR-0012). The pool it sells
+/// belongs to `reservations` (`activity_pool`).
 model Activity {
-  id                         String                @id @db.Uuid
-  organizationId             String                @map("organization_id")
-  type                       String
-  name                       String
-  description                String?
-  bookingMode                BookingMode           @map("booking_mode")
-  bookingUnit                BookingUnit           @map("booking_unit")
-  /// SESSION: length of a session. RENTAL: unused (the customer chooses the range).
-  durationMinutes            Int?                  @map("duration_minutes")
-  preparationMinutes         Int                   @default(0) @map("preparation_minutes")
-  bufferMinutes              Int                   @default(0) @map("buffer_minutes")
-  /// RENTAL rules: duration limits, start-time step and opening hours `[{ "weekday": 1-7, "open": "09:00", "close": "18:00" }]`.
-  rentalMinMinutes           Int?                  @map("rental_min_minutes")
-  rentalMaxMinutes           Int?                  @map("rental_max_minutes")
-  rentalStepMinutes          Int?                  @map("rental_step_minutes")
-  openingHours               Json?                 @map("opening_hours")
-  minParticipants            Int?                  @map("min_participants")
-  maxParticipantsPerBooking  Int?                  @map("max_participants_per_booking")
-  /// SESSION + PARTICIPANT: optional cap per session independent of resources (BR-CAP-03).
-  sessionCapacity            Int?                  @map("session_capacity")
-  /// RESOURCE unit: informational maximum riders per resource (e.g. 2 per ATV).
-  maxParticipantsPerResource Int?                  @map("max_participants_per_resource")
-  meetingPoint               String?               @map("meeting_point")
-  requirements               String?
-  confirmationMode           ConfirmationMode      @default(AUTO) @map("confirmation_mode")
-  bookingCutoffMinutes       Int?                  @map("booking_cutoff_minutes")
-  cancellationCutoffMinutes  Int?                  @map("cancellation_cutoff_minutes")
-  /// Recorded only, not enforced or charged (Q-06).
-  cancellationPolicy         String?               @map("cancellation_policy")
-  cancellationFeePercent     Int?                  @map("cancellation_fee_percent")
-  status                     ActivityStatus        @default(DRAFT)
-  version                    Int                   @default(0)
-  createdAt                  DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt                  DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
-  participantCategories      ParticipantCategory[]
+  id              String         @id @db.Uuid
+  organizationId  String         @map("organization_id")
+  type            String
+  name            String
+  description     String?
+  durationMinutes Int            @default(60) @map("duration_minutes")
+  /// `[{ "weekday": 1-7, "open": "09:00", "close": "18:00" }]`, several ranges per weekday allowed.
+  openingHours    Json           @default("[]") @map("opening_hours")
+  status          ActivityStatus @default(DRAFT)
+  version         Int            @default(0)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([organizationId, status])
   @@map("activity")
-}
-
-/// FR-CAT-03: e.g. Adult / Child / Infant with a capacity weight (0 = takes no seat).
-model ParticipantCategory {
-  id             String   @id @db.Uuid
-  organizationId String   @map("organization_id")
-  activityId     String   @map("activity_id") @db.Uuid
-  activity       Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
-  code           String
-  name           String
-  capacityWeight Int      @map("capacity_weight")
-  minAge         Int?     @map("min_age")
-  maxAge         Int?     @map("max_age")
-  sortOrder      Int      @default(0) @map("sort_order")
-
-  @@unique([activityId, code])
-  @@index([organizationId])
-  @@map("participant_category")
 }
 
 /// Organization-wide booking policy defaults, editable by users with `activity:manage` (Q-05).

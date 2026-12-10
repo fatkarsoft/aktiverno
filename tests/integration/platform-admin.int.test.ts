@@ -1,8 +1,4 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
-import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/route';
-import { POST as postStatus } from '@/app/api/v1/activities/[id]/status/route';
-import { POST as postActivity } from '@/app/api/v1/activities/route';
 import { GET as getAudit } from '@/app/api/v1/admin/audit/route';
 import {
   DELETE as endSupport,
@@ -26,6 +22,7 @@ import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime } from '@/shared/zoned-time';
 import { call, createOrganization, PASSWORD, platformAdmin, verifiedUser, type TestUser } from './api-client';
 import { authRequest, CookieJar, restoreAuth, uniqueEmail, useTestAuth } from './auth-helpers';
+import { activity } from './fixtures';
 
 /** SPR-011 (without subscriptions): user management, audit viewer, support access. */
 describe('platform administration', () => {
@@ -39,7 +36,6 @@ describe('platform administration', () => {
     await restoreAuth();
   });
 
-  type Jar = Parameters<typeof call>[1];
   const ok = async (response: Response, status = 200) => {
     if (response.status !== status) throw new Error(`${response.status}: ${await response.text()}`);
     return status === 204 ? null : response.json();
@@ -174,14 +170,14 @@ describe('platform administration', () => {
   it('reads bookings only under an open, audited, time-limited support access', async () => {
     const op = await org('PROVIDER', 'Destek Org');
     const tomorrow = addDays(utcToWallTime(new Date(), TIME_ZONE).slice(0, 10), 1);
-    const activityId = await balloon(op.jar, tomorrow);
-    const session = await db().activitySession.findFirstOrThrow({ where: { activityId } });
+    const { activityId } = await activity(op.jar, { name: 'Balon' });
     const booking = await ok(
       await call(postBooking, op.jar, {
         body: {
           activityId,
-          sessionId: session.id,
-          lines: [{ categoryCode: 'ADULT', quantity: 2 }],
+          start: `${tomorrow}T09:00`,
+          units: 2,
+          participants: 2,
           leadGuestName: 'Destek Misafir',
           leadGuestPhone: '+90 555 000 00 00',
           unitPriceMinor: 100_000,
@@ -278,29 +274,4 @@ describe('platform administration', () => {
     await db().supportAccess.update({ where: { id: again.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
     expect((await call(supportBookings, admin.jar, { params, query: listQuery })).status).toBe(403);
   });
-
-  async function balloon(jar: Jar, day: string): Promise<string> {
-    const { id } = await ok(
-      await call(postActivity, jar, {
-        body: { type: 'Balon', name: 'Balon', bookingMode: 'SESSION', bookingUnit: 'PARTICIPANT' },
-      }),
-      201,
-    );
-    await ok(
-      await call(patchActivity, jar, {
-        id,
-        method: 'PATCH',
-        body: { durationMinutes: 60, sessionCapacity: 10, maxParticipantsPerBooking: 10 },
-      }),
-    );
-    await ok(await call(postStatus, jar, { id, body: { status: 'ACTIVE' } }));
-    await ok(
-      await call(postSchedule, jar, {
-        id,
-        body: { validFrom: day, validTo: day, weekdays: [1, 2, 3, 4, 5, 6, 7], startTimes: ['09:00'] },
-      }),
-      201,
-    );
-    return id;
-  }
 });

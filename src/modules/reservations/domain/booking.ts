@@ -1,36 +1,7 @@
-import type { RequirementMode } from '@/modules/catalog/contracts/views';
-
 /**
- * Booking rules (FR-BKG, BR-CAP-01…03, ADR-0011). Framework-independent.
- * - `seats` = Σ quantity × capacity weight of participant categories (infants with weight 0 take no seat).
- * - Units needed per required pool (DATABASE_DESIGN.md `activity_resource_requirement`):
- *   PER_PARTICIPANT: seats × quantity; PER_GROUP: ⌈seats / group size⌉ × quantity; PER_BOOKING: quantity;
- *   PER_UNIT: booked units × quantity (activities booked by resource count).
+ * Booking rules (FR-BKG, ADR-0014/0016). Framework-independent. A booking takes `units` resources of the activity's pool
+ * for its slot; the people count is recorded next to it.
  */
-export type Line = { quantity: number; capacityWeight: number };
-
-export const seatsOf = (lines: readonly Line[]) => lines.reduce((sum, l) => sum + l.quantity * l.capacityWeight, 0);
-export const participantsOf = (lines: readonly Line[]) => lines.reduce((sum, l) => sum + l.quantity, 0);
-
-export function unitsNeeded(
-  requirement: { mode: RequirementMode; quantity: number; groupSize: number | null },
-  booked: { seats: number; units: number },
-): number {
-  switch (requirement.mode) {
-    case 'PER_PARTICIPANT':
-      return booked.seats * requirement.quantity;
-    case 'PER_GROUP':
-      return booked.seats === 0 ? 0 : Math.ceil(booked.seats / (requirement.groupSize ?? 1)) * requirement.quantity;
-    case 'PER_BOOKING':
-      return requirement.quantity;
-    case 'PER_UNIT':
-      return booked.units * requirement.quantity;
-  }
-}
-
-/** Participant count within the activity's per-booking limits (either may be unset). */
-export const participantsWithinLimits = (count: number, min: number | null, max: number | null) =>
-  count >= 1 && (min === null || count >= min) && (max === null || count <= max);
 
 /**
  * A typed booking number (ADR-0015), e.g. `1042` or `#1042`; null when the text is not one. Lookups by number are always

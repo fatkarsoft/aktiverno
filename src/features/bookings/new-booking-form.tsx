@@ -7,31 +7,26 @@ import { useRealtime } from '@/features/realtime/realtime-client';
 import { FormAlert } from '@/features/auth/auth-card';
 import { apiRequest, type Problem } from '@/features/organizations/api-client';
 import { formatLira, parseLira } from '@/features/shared/money';
-import type { BookingView, Quote, SessionAvailability, SlotAvailability } from '@/modules/reservations/contracts/views';
+import type { BookingView, Quote, SlotAvailability } from '@/modules/reservations/contracts/views';
 import { Button } from '@/ui/components/base/buttons/button';
 import { Input } from '@/ui/components/base/input/input';
 import { NativeSelect } from '@/ui/components/base/select/select-native';
 import { cx } from '@/ui/utils/cx';
 
-type ActivityOption = {
-  id: string;
-  name: string;
-  bookingMode: 'SESSION' | 'RENTAL';
-  bookingUnit: 'PARTICIPANT' | 'RESOURCE';
-  categories: { code: string; name: string }[];
-};
+type ActivityOption = { id: string; name: string };
 
 const REASONS = [
   'CAPACITY_EXCEEDED',
   'CUTOFF_PASSED',
-  'SESSION_NOT_OPEN',
   'PRICE_REQUIRED',
   'TOTAL_TOO_LARGE',
-  'PARTICIPANTS_REQUIRED',
   'PRICE_ON_CONFIRM',
   'ACTIVITY_NOT_ACTIVE',
-  'RENTAL_RULES',
-  'PARTICIPANTS_OUT_OF_RANGE',
+  'NOT_A_START_TIME',
+  'NO_POOL',
+  'UNITS_REQUIRED',
+  'SLOT_CHANGED',
+  'PARTICIPANTS_BILLED',
   'BEYOND_HORIZON',
   'CHANGE_PENDING',
   'MODIFICATION_CUTOFF_PASSED',
@@ -44,13 +39,12 @@ export type EditTarget = {
   bookingId: string;
   version: number;
   date: string;
-  sessionId?: string;
-  start?: string;
-  end?: string;
-  counts?: Record<string, string>;
-  units?: string;
-  /** People of a booking by resource count (e.g. 5 people on 3 ATVs). */
-  people?: string;
+  /** Start time `HH:mm`. */
+  start: string;
+  /** Resources booked; empty for bookings made per person before ADR-0015 (a new time then needs a count). */
+  units: string;
+  /** People coming (e.g. 5 people on 3 ATVs). */
+  people: string;
   /** The provider's price (ADR-0014), in lira as typed; absent on agency edits and unpriced requests. */
   unitPrice?: string;
   total?: string;
@@ -62,7 +56,7 @@ export type EditTarget = {
 };
 
 /**
- * New booking: activity → time → amounts → availability → guest → price → confirm. Provider staff book their own
+ * New booking: activity → day → start time (with free resources) → resources and people → guest → price → confirm. Provider staff book their own
  * activities at the price they enter (`apiBase` = /api/v1, confirmed at once); agencies send a request without a price
  * (`apiBase` = /api/v1/providers/{id}): the provider prices it when confirming (ADR-0014).
  */
@@ -99,18 +93,14 @@ export function NewBookingForm({
   );
   const activity = activities.find((a) => a.id === activityId);
   const [date, setDate] = useState(edit?.date ?? today);
-  // Async results are stored with the request they answer; a stale answer is simply not shown.
-  const [sessionsFor, setSessionsFor] = useState<{ key: string; data: SessionAvailability[] } | null>(null);
-  const [sessionId, setSessionId] = useState(edit?.sessionId ?? '');
-  // Rentals (ADR-0015): a start time picked from the day's free slots; the end follows from the activity's duration.
+  // A start time picked from the day's free slots (ADR-0015); the end follows from the activity's duration. Async
+  // results are stored with the request they answer; a stale answer is simply not shown.
   const [start, setStart] = useState(edit?.start ?? '');
-  const [end, setEnd] = useState(edit?.end ?? '');
   const [slotsFor, setSlotsFor] = useState<{ key: string; data: SlotAvailability[] } | null>(null);
-  const [counts, setCounts] = useState<Record<string, string>>(edit?.counts ?? {});
-  const [units, setUnits] = useState(edit?.units ?? '1');
+  const [units, setUnits] = useState(edit ? edit.units : '1');
   const [quoteFor, setQuoteFor] = useState<{ key: string; quote: Quote | null; error: string | null } | null>(null);
   const [people, setPeople] = useState(edit?.people ?? '');
-  // The provider's price (ADR-0014): per resource / per person; the total follows unless typed over.
+  // The provider's price (ADR-0014): per resource; the total follows unless typed over.
   const canPrice = !forAgency && (edit ? edit.priceable : true);
   const [unitPrice, setUnitPrice] = useState(edit?.unitPrice ?? '');
   const [total, setTotal] = useState(edit?.total ?? '');
@@ -120,6 +110,9 @@ export function NewBookingForm({
   const [busy, setBusy] = useState(false);
   // One key per form: a double click or a retry after a network error never books twice.
   const idempotencyKey = useRef(crypto.randomUUID());
+  // A create whose outcome is unknown (server error or lost response): the next save resends exactly this request
+  // with the same key, so a booking that was made is returned, even if a fresh quote now says the time is full.
+  const [unsettled, setUnsettled] = useState<string | null>(null);
 
   // Live availability (S9): any availability change of the provider (activities can share resource pools) → refetch
   // times and the price check. While the channel is not live, poll every minute; when it becomes live, catch up once.
@@ -147,96 +140,90 @@ export function NewBookingForm({
     return t('errors.generic');
   };
 
-  // Times of the chosen day (sessions).
-  const sessionsKey = activity?.bookingMode === 'SESSION' && date ? `${activity.id}|${date}` : null;
-  const sessions = sessionsFor && sessionsFor.key === sessionsKey ? sessionsFor.data : null;
-  useEffect(() => {
-    if (!sessionsKey) return;
-    const [id] = sessionsKey.split('|');
-    void apiRequest<{ data: SessionAvailability[] }>(
-      `${apiBase}/activities/${id}/availability/sessions?from=${date}&to=${date}`,
-      { method: 'GET' },
-    ).then((result) => setSessionsFor({ key: sessionsKey, data: result.ok ? result.data.data : [] }));
-  }, [sessionsKey, date, apiBase, availabilityTick]);
-
   // Start times of the chosen day with the vehicles still free (rentals). Times past the sales cut-off are not shown.
   const editingId = edit?.bookingId;
-  const slotsKey = activity?.bookingMode === 'RENTAL' && date ? `${activity.id}|${date}` : null;
+  const slotsKey = activity && date ? `${activity.id}|${date}` : null;
   const daySlots = slotsFor && slotsFor.key === slotsKey ? slotsFor.data : null;
+  // Only the latest request may answer: an older response (same day, before a refresh) arriving last is dropped.
+  const slotsSeq = useRef(0);
   useEffect(() => {
     if (!slotsKey) return;
+    const seq = ++slotsSeq.current;
     const [id] = slotsKey.split('|');
     // Editing: the booking's own vehicles count as free, so its current time and overlapping times stay selectable.
     const own = editingId ? `&bookingId=${editingId}` : '';
     void apiRequest<{ data: SlotAvailability[] }>(`${apiBase}/activities/${id}/availability/slots?date=${date}${own}`, {
       method: 'GET',
-    }).then((result) =>
+    }).then((result) => {
+      if (seq !== slotsSeq.current) return;
       setSlotsFor({
         key: slotsKey,
         data: result.ok ? result.data.data.filter((s) => s.reason !== 'CUTOFF_PASSED') : [],
-      }),
-    );
+      });
+    });
   }, [slotsKey, date, apiBase, availabilityTick, editingId]);
 
+  // Editing: only what differs from the booking is sent (a new count alone keeps the booking's own interval). A change
+  // is complete only with a start and a resource count (bookings made per person before ADR-0015 have none yet).
+  const moved = !edit || date !== edit.date || start !== edit.start;
+  const resized = !edit || units !== edit.units;
+  const slotChanged = moved || resized;
   const slot = useMemo(() => {
-    if (!activity) return null;
-    let amounts: { lines: { categoryCode: string; quantity: number }[] } | { units: number };
-    if (activity.bookingUnit === 'PARTICIPANT') {
-      const lines = activity.categories
-        .map((c) => ({ categoryCode: c.code, quantity: Number(counts[c.code] || 0) }))
-        .filter((l) => l.quantity > 0);
-      if (lines.length === 0) return null;
-      amounts = { lines };
-    } else {
-      if (!(Number(units) > 0)) return null;
-      amounts = { units: Number(units) };
-    }
-    if (activity.bookingMode === 'SESSION') {
-      return sessionId ? { activityId: activity.id, sessionId, ...amounts } : null;
-    }
-    if (!start || !end) return null;
-    const endDate = end === '00:00' ? nextDay(date) : date;
-    return { activityId: activity.id, start: `${date}T${start}`, end: `${endDate}T${end}`, ...amounts };
-  }, [activity, counts, units, sessionId, date, start, end]);
+    if (!activity || !start || !(Number(units) > 0) || !slotChanged) return null;
+    if (!edit) return { activityId: activity.id, start: `${date}T${start}`, units: Number(units) };
+    return { ...(moved ? { start: `${date}T${start}` } : {}), units: Number(units) };
+  }, [activity, date, start, units, slotChanged, moved, edit]);
 
-  // Total shown while only the unit price is typed: unit × resources (by resource count) or × people.
-  const priceCount =
-    activity?.bookingUnit === 'RESOURCE'
-      ? Number(units) || 0
-      : Object.values(counts).reduce((sum, v) => sum + (Number(v) || 0), 0);
+  // Total shown while only the unit price is typed: unit × resources; a booking still priced per person (made before
+  // ADR-0015, no resource count) counts people until it gets a resource count.
+  const perPerson = !!edit && edit.units === '' && !(Number(units) > 0);
+  const priceCount = perPerson ? Number(people) || 0 : Number(units) || 0;
   const unitMinorShown = parseLira(unitPrice);
   const computedTotal =
     unitMinorShown !== null && !Number.isNaN(unitMinorShown) ? formatLira(unitMinorShown * priceCount) : '';
 
-  // Live price and feasibility.
+  // Live feasibility.
+  const quoteSeq = useRef(0);
   const quoteKey = slot ? JSON.stringify(slot) : null;
-  // Editing: the slot is sent (and re-planned) only when it differs from the booking's current one.
-  const [initialSlotKey] = useState(quoteKey);
-  const slotChanged = !edit || quoteKey !== initialSlotKey;
   const quoteUrl = edit ? `/api/v1/bookings/${edit.bookingId}/quote-change` : `${apiBase}/bookings/quote`;
   const quote = quoteFor && quoteFor.key === quoteKey ? quoteFor.quote : null;
   const quoteError = quoteFor && quoteFor.key === quoteKey ? quoteFor.error : null;
   useEffect(() => {
     // Editing guest details only: nothing to re-plan or re-price.
-    if (!quoteKey || !slotChanged) return;
+    if (!quoteKey) return;
     const timer = setTimeout(() => {
+      const seq = ++quoteSeq.current;
       const body = JSON.parse(quoteKey) as Record<string, unknown>;
-      if (edit) delete body.activityId;
-      void apiRequest<Quote>(quoteUrl, { method: 'POST', body, headers }).then((result) =>
+      void apiRequest<Quote>(quoteUrl, { method: 'POST', body, headers }).then((result) => {
+        // Only the latest quote request may answer (a refresh or a refused save makes earlier ones stale).
+        if (seq !== quoteSeq.current) return;
         setQuoteFor({
           key: quoteKey,
           quote: result.ok ? result.data : null,
           error: result.ok ? null : messageFor(result.problem),
-        }),
-      );
+        });
+      });
     }, 250);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- headers and messages are derived from stable props
   }, [quoteKey, availabilityTick]);
 
+  // The interval the user was shown is out of date (the duration changed): drop that quote and fetch the day and a
+  // new quote, so the next save sends the end that is shown then.
+  const failWith = (problem: Problem) => {
+    if ((problem as { reason?: string }).reason === 'SLOT_CHANGED') {
+      quoteSeq.current += 1; // a quote already on its way carries the refused end
+      setQuoteFor(null);
+      setAvailabilityTick((n) => n + 1);
+    }
+    setError(messageFor(problem));
+  };
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!slot) return;
+    if (!edit && unsettled) return void create(unsettled);
+    if (slotChanged && !(Number(units) > 0)) return setError(t('errors.UNITS_REQUIRED'));
+    if (slotChanged && !quote) return;
     const unitMinor = unitPrice.trim() ? parseLira(unitPrice) : null;
     const totalMinor = totalTyped && total.trim() ? parseLira(total) : null;
     if ((unitMinor !== null && Number.isNaN(unitMinor)) || (totalMinor !== null && Number.isNaN(totalMinor))) {
@@ -244,9 +231,8 @@ export function NewBookingForm({
     }
     const priceFields = { unitPriceMinor: unitMinor, totalMinor };
     if (canPrice && unitMinor === null && totalMinor === null) return setError(t('errors.priceRequired'));
-    const byResource = activity?.bookingUnit === 'RESOURCE';
     const peopleCount = Number(people);
-    if (byResource && !(peopleCount > 0)) return setError(t('errors.peopleRequired'));
+    if (!(peopleCount > 0)) return setError(t('errors.peopleRequired'));
     setBusy(true);
     setError(null);
     const guestFields = {
@@ -255,46 +241,67 @@ export function NewBookingForm({
       pickupInfo: guest.pickup.trim() || null,
       notes: guest.notes.trim() || null,
       ...(forAgency ? { agencyReference: guest.reference.trim() || null } : {}),
-      ...(byResource ? { participants: peopleCount } : {}),
+      participants: peopleCount,
     };
     const priceChanged = unitPrice !== (edit?.unitPrice ?? '') || (totalTyped ? total : '') !== (edit?.total ?? '');
     try {
+      // The end the user was shown: the server refuses the write if the duration changed meanwhile (SLOT_CHANGED).
+      const slotFields = slot && quote ? { ...slot, ...('start' in slot ? { end: quote.end } : {}) } : {};
       if (edit) {
-        const { activityId: _activity, ...slotFields } = slot;
         const result = await apiRequest<BookingView>(`/api/v1/bookings/${edit.bookingId}`, {
           method: 'PATCH',
           headers,
           body: {
             expectedVersion: edit.version,
             ...guestFields,
-            ...(slotChanged ? slotFields : {}),
-            // The price is sent only when edited: otherwise a price per resource / per person follows the new count.
+            ...slotFields,
+            // The price is sent only when edited: otherwise a price per resource follows the new count.
             ...(canPrice && priceChanged ? priceFields : {}),
           },
         });
-        if (!result.ok) return setError(messageFor(result.problem));
+        if (!result.ok) return failWith(result.problem);
         router.push(`/bookings/${edit.bookingId}`);
         router.refresh();
         return;
       }
+      await create(JSON.stringify({ ...slotFields, ...guestFields, ...(canPrice ? priceFields : {}) }), true);
+    } catch {
+      setError(t('errors.generic'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const create = async (payload: string, nested = false) => {
+    if (!nested) {
+      setBusy(true);
+      setError(null);
+    }
+    // Until an answer settles it, this exact request is what a retry sends (see `unsettled`).
+    setUnsettled(payload);
+    try {
       const response = await fetch(`${apiBase}/bookings`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'idempotency-key': idempotencyKey.current, ...headers },
-        body: JSON.stringify({ ...slot, ...guestFields, ...(canPrice ? priceFields : {}) }),
+        body: payload,
       });
       const body: unknown = await response.json();
       if (!response.ok) {
         // Only a definite refusal (4xx) proves nothing was booked; then a retry with other values needs a new key.
-        // After a server error the booking may exist: keep the key so a retry returns it instead of booking twice.
-        if (response.status < 500) idempotencyKey.current = crypto.randomUUID();
-        return setError(messageFor({ ...(body as object), status: response.status }));
+        // After a server error the booking may exist: keep the key and the request so a retry returns it.
+        if (response.status < 500) {
+          idempotencyKey.current = crypto.randomUUID();
+          setUnsettled(null);
+        }
+        return failWith({ ...(body as object), status: response.status } as Problem);
       }
+      setUnsettled(null);
       router.push(`/bookings/${(body as BookingView).id}`);
       router.refresh();
     } catch {
       setError(t('errors.generic'));
     } finally {
-      setBusy(false);
+      if (!nested) setBusy(false);
     }
   };
 
@@ -315,10 +322,7 @@ export function NewBookingForm({
             value={activityId}
             onChange={(event) => {
               setActivityId(event.target.value);
-              setCounts({});
-              setSessionId('');
               setStart('');
-              setEnd('');
             }}
             options={activities.map((a) => ({ value: a.id, label: a.name }))}
             disabled={!!edit}
@@ -330,15 +334,13 @@ export function NewBookingForm({
               value={date}
               onChange={(value) => {
                 setDate(value);
-                setSessionId('');
                 setStart('');
-                setEnd('');
               }}
               isRequired
               hideRequiredIndicator
             />
           </div>
-          {activity?.bookingMode === 'RENTAL' && (
+          {activity && (
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium text-secondary">{t('time')}</span>
               {daySlots === null ? (
@@ -351,16 +353,13 @@ export function NewBookingForm({
                     const startTime = s.start.slice(11);
                     const selected = start === startTime;
                     const wanted = Number(units) || 1;
-                    const enough = s.remaining === null || s.remaining >= wanted;
+                    const enough = s.remaining >= wanted;
                     return (
                       <button
                         key={s.start}
                         type="button"
                         disabled={!s.bookable || (!enough && !selected)}
-                        onClick={() => {
-                          setStart(startTime);
-                          setEnd(s.end.slice(11));
-                        }}
+                        onClick={() => setStart(startTime)}
                         className={cx(
                           'flex flex-col items-start rounded-lg border px-3 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50',
                           selected
@@ -374,11 +373,9 @@ export function NewBookingForm({
                         <span className="text-xs text-tertiary">
                           {!s.bookable
                             ? t(`unavailable.${s.reason ?? 'FULL'}`)
-                            : s.remaining === null
-                              ? t('open')
-                              : enough
-                                ? t('vehiclesLeft', { count: s.remaining })
-                                : t('notEnough', { count: s.remaining })}
+                            : enough
+                              ? t('vehiclesLeft', { count: s.remaining })
+                              : t('notEnough', { count: s.remaining })}
                         </span>
                       </button>
                     );
@@ -387,65 +384,14 @@ export function NewBookingForm({
               )}
             </div>
           )}
-          {activity?.bookingMode === 'SESSION' && (
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-secondary">{t('time')}</span>
-              {sessions === null ? (
-                <span className="text-sm text-tertiary">{t('loading')}</span>
-              ) : sessions.length === 0 ? (
-                <span className="text-sm text-tertiary">{t('noTimes')}</span>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {sessions.map((s) => (
-                    <button
-                      key={s.sessionId}
-                      type="button"
-                      disabled={!s.bookable}
-                      onClick={() => setSessionId(s.sessionId)}
-                      className={cx(
-                        'flex flex-col items-start rounded-lg border px-3 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50',
-                        sessionId === s.sessionId
-                          ? 'border-brand bg-brand-primary text-brand-secondary'
-                          : 'border-secondary hover:bg-primary_hover',
-                      )}
-                    >
-                      <span className="font-semibold tabular-nums">{s.start.slice(11)}</span>
-                      <span className="text-xs text-tertiary">
-                        {s.bookable
-                          ? s.remaining === null
-                            ? t('open')
-                            : t('left', { count: s.remaining })
-                          : t(`unavailable.${s.reason ?? 'FULL'}`)}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </section>
 
         <section className={section}>
           <h2 className="text-md font-semibold text-primary">{t('what')}</h2>
-          {activity?.bookingUnit === 'PARTICIPANT' ? (
-            <div className="grid gap-4 sm:grid-cols-3">
-              {activity.categories.map((c) => (
-                <Input
-                  key={c.code}
-                  label={c.name}
-                  type="number"
-                  value={counts[c.code] ?? ''}
-                  placeholder="0"
-                  onChange={(v) => setCounts((current) => ({ ...current, [c.code]: v }))}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Input label={t('units')} type="number" value={units} onChange={setUnits} />
-              <Input label={t('people')} type="number" value={people} placeholder="0" onChange={setPeople} />
-            </div>
-          )}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input label={t('units')} type="number" value={units} onChange={setUnits} />
+            <Input label={t('people')} type="number" value={people} placeholder="0" onChange={setPeople} />
+          </div>
         </section>
 
         <section className={section}>
@@ -500,20 +446,16 @@ export function NewBookingForm({
           {quoteError && <FormAlert>{quoteError}</FormAlert>}
           {quote && (
             <div className="flex flex-col gap-1 rounded-lg bg-secondary_subtle px-4 py-3 text-sm text-secondary">
-              {quote.lines.map((l) => (
-                <span key={l.categoryCode ?? 'unit'}>
-                  {l.categoryName ? `${l.quantity} × ${l.categoryName}` : `${l.quantity} ${t('perUnit')}`}
-                </span>
-              ))}
-              {activity?.bookingUnit === 'RESOURCE' && Number(people) > 0 && (
-                <span>{t('peopleCount', { count: Number(people) })}</span>
-              )}
+              <span className="tabular-nums">
+                {quote.start.slice(11)}–{quote.end.slice(11)} · {quote.units} {t('perUnit')}
+              </span>
+              {Number(people) > 0 && <span>{t('peopleCount', { count: Number(people) })}</span>}
             </div>
           )}
           {canPrice && (quote || !slotChanged) && (
             <div className="flex flex-col gap-4">
               <Input
-                label={activity?.bookingUnit === 'RESOURCE' ? t('unitPriceResource') : t('unitPricePerson')}
+                label={perPerson ? t('unitPricePerson') : t('unitPriceResource')}
                 inputMode="decimal"
                 placeholder="0"
                 value={unitPrice}
@@ -524,7 +466,7 @@ export function NewBookingForm({
               />
               <Input
                 label={t('total')}
-                hint={totalTyped ? t('totalTypedHint') : t('totalHint')}
+                hint={totalTyped ? t('totalTypedHint') : perPerson ? t('totalHintPerson') : t('totalHint')}
                 inputMode="decimal"
                 value={totalTyped ? total : computedTotal}
                 onChange={(value) => {
@@ -543,7 +485,13 @@ export function NewBookingForm({
           <Button color="secondary" size="lg" href={backHref}>
             {t('cancel')}
           </Button>
-          <Button type="submit" size="lg" isLoading={busy} isDisabled={slotChanged && !quote} showTextWhileLoading>
+          <Button
+            type="submit"
+            size="lg"
+            isLoading={busy}
+            isDisabled={slotChanged && !quote && !(unsettled && !edit)}
+            showTextWhileLoading
+          >
             {edit
               ? edit.needsApproval && slotChanged
                 ? t('submitChangeRequest')
@@ -557,9 +505,3 @@ export function NewBookingForm({
     </form>
   );
 }
-
-const nextDay = (date: string) => {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-};

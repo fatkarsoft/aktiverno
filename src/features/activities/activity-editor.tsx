@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, CalendarDate, CheckCircle, Plus, Trash01 } from '@untitledui/icons';
+import { ArrowLeft, CheckCircle, Plus, Trash01 } from '@untitledui/icons';
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { FormAlert } from '@/features/auth/auth-card';
@@ -14,7 +14,6 @@ import { Input } from '@/ui/components/base/input/input';
 import { NativeSelect } from '@/ui/components/base/select/select-native';
 import { useActivityAction } from './use-activity-action';
 
-const num = (value: string) => (value.trim() === '' ? null : Number(value));
 const str = (value: number | null | undefined) => (value == null ? '' : String(value));
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -58,17 +57,9 @@ export function ActivityEditor({
             {t(`status.${a.status}`)}
           </Badge>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-tertiary">
-            {a.type}
-            {a.durationMinutes ? ` · ${t('durationLabel', { minutes: a.durationMinutes })}` : ''}
-          </p>
-          {a.bookingMode === 'SESSION' && (
-            <Button size="sm" color="secondary" iconLeading={CalendarDate} href={`/activities/${a.id}/sessions`}>
-              {t('sessions.open')}
-            </Button>
-          )}
-        </div>
+        <p className="text-sm text-tertiary">
+          {a.type} · {t('durationLabel', { minutes: a.durationMinutes })}
+        </p>
       </div>
       {/* Wide screens: settings on the left; status, checks and resources on the right (owner request 2026-12-09).
           The side column comes first in the DOM so narrow screens show the status panel on top. */}
@@ -194,7 +185,7 @@ function DetailsForm({ url, headers, activity: a, canManage }: FormProps) {
       type: v.type.trim(),
       name: v.name.trim(),
       description: v.description.trim() || null,
-      durationMinutes: num(v.duration),
+      durationMinutes: Number(v.duration),
       openingHours: [...hours].sort((x, y) => x.weekday - y.weekday || x.open.localeCompare(y.open)),
     };
     if (await action.run(() => apiRequest(url, { method: 'PATCH', body, headers }))) setSaved(true);
@@ -289,7 +280,7 @@ function DetailsForm({ url, headers, activity: a, canManage }: FormProps) {
   );
 }
 
-/** The pool the activity sells (ADR-0015): one resource per booked unit, so only the pool is chosen. */
+/** The pool the activity sells (ADR-0016): one resource per booked unit, so only the pool is chosen. */
 function PoolForm({
   url,
   headers,
@@ -299,18 +290,14 @@ function PoolForm({
 }: FormProps & { detail: ActivityDetail; pools: PoolView[] }) {
   const t = useTranslations('activities.requirements');
   const action = useActivityAction();
-  const current = detail.requirements.find((r) => r.mode === 'PER_UNIT')?.poolId ?? '';
+  const current = detail.pool?.poolId ?? '';
   const usable = pools.filter((p) => !p.archived || p.id === current);
   const [poolId, setPoolId] = useState(current);
   const [saved, setSaved] = useState(false);
   const save = async () => {
     setSaved(false);
     const ok = await action.run(() =>
-      apiRequest(`${url}/resource-requirements`, {
-        method: 'PUT',
-        headers,
-        body: { requirements: poolId ? [{ poolId, mode: 'PER_UNIT', quantity: 1 }] : [] },
-      }),
+      apiRequest(`${url}/pool`, { method: 'PUT', headers, body: { poolId: poolId || null } }),
     );
     if (ok) setSaved(true);
   };

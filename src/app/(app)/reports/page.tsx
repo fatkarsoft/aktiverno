@@ -62,11 +62,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   // "Who entered" only makes sense when the caller sees more than their own entries.
   const salesGroups = REPORT_GROUPS.filter((g) => g !== 'staff' || canAll);
   const groupParam = one(query.groupBy);
+  // Occupancy is per pool (ADR-0016): no grouping.
   const groupBy =
     tab === 'occupancy'
-      ? groupParam === 'activity'
-        ? 'activity'
-        : 'day'
+      ? null
       : (salesGroups.find((g) => g === groupParam) ?? (to > addDays(from, 62) ? 'month' : 'day'));
   const groupLabel = (g: string) =>
     g === 'party' ? t(isProvider ? 'groups.partyProvider' : 'groups.partyAgency') : t(`groups.${g as 'day'}`);
@@ -88,14 +87,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         to={to}
         presets={presets}
         groupBy={groupBy}
-        groups={(tab === 'occupancy' ? (['day', 'activity'] as const) : salesGroups).map((g) => ({
+        groups={(tab === 'occupancy' ? [] : salesGroups).map((g) => ({
           value: g,
           label: groupLabel(g),
         }))}
       />
       {clipped && <p className="text-sm text-warning-primary">{t('rangeTooLong', { days: maxDays })}</p>}
       {tab === 'occupancy' ? (
-        <OccupancyView report={await occupancyReport(active, { from, to, groupBy: groupBy as 'day' | 'activity' })} />
+        <OccupancyView report={await occupancyReport(active, { from, to })} />
       ) : (
         <>
           <SalesReport report={await bookingReport(active, { from, to, groupBy: groupBy as 'day' })} />

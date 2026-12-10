@@ -1,25 +1,21 @@
 import { z } from 'zod';
-import { Prisma } from '@/generated/prisma/client';
 import { inTransaction, type TransactionClient } from '@/infrastructure/database/client';
 import { auditTrail } from '@/modules/audit';
-import { readActivityForBooking, type ActivityView } from '@/modules/catalog';
+import { readActivityForBooking } from '@/modules/catalog';
 import { userNames, type AuthenticatedContext } from '@/modules/identity';
 import { authorize, authorizeForKind, type OrganizationContext } from '@/modules/organizations';
 import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime } from '@/shared/zoned-time';
-import { occupancy } from '../domain/availability';
 import { agencyMayCancel, enteredPrice, holdExpiry } from '../domain/booking';
 import {
   audit,
   bookingError,
-  changeLines,
   createBookingSchema,
   discardPendingChange,
+  invalid,
   lockBooking,
-  lockBookingSessions,
-  lockSessions,
   notInState,
   plan,
   checkedTotal,
@@ -32,7 +28,6 @@ import {
   releaseChange,
   RollbackWith,
   type BookingView,
-  type ChangeLine,
   type Credit,
   type LockedBooking,
   type Plan,
@@ -43,9 +38,9 @@ import {
 /**
  * Booking lifecycle after creation (S8, BR-BKG-05/06/08). Owner decisions 2026-12-09:
  * - Staff modify any pending or confirmed booking directly. Prices are the provider's (ADR-0014): a booking priced per
- *   resource / per person follows the new count unless a new price is given; one priced by total keeps its total. The
+ *   resource follows the new count unless a new price is given; one priced by total keeps its total. The
  *   old places are released and the new ones taken in one transaction: if they do not fit, nothing changes (BR-BKG-06).
- * - Agencies change guest details directly. A change of time or amounts on a pending request is applied (it stays
+ * - Agencies change guest details directly. A change of start time or resource count on a pending request is applied (it stays
  *   pending); on a confirmed booking it becomes a change request: the new places are held next to the current ones for
  *   24 h (or until the cut-off) and the provider approves (the booking moves) or rejects (it stays as it was).
  * - Only staff mark bookings completed or no-show, after the start. No automatic completion.
@@ -57,25 +52,49 @@ export const modifyBookingSchema = createBookingSchema
   .extend({ expectedVersion: z.number().int().min(0).optional() })
   .strict();
 export type ModifyInput = z.infer<typeof modifyBookingSchema>;
-export const changeSlotSchema = modifyBookingSchema.pick({
-  sessionId: true,
-  start: true,
-  end: true,
-  lines: true,
-  units: true,
-});
+export const changeSlotSchema = modifyBookingSchema.pick({ start: true, end: true, units: true });
 
-const slotKeys = ['sessionId', 'start', 'end', 'lines', 'units'] as const;
-const changesSlot = (input: Partial<Record<(typeof slotKeys)[number], unknown>>) =>
-  slotKeys.some((k) => input[k] !== undefined);
-const slotOf = (booking: LockedBooking, input: Partial<SlotInput>): SlotInput => ({
-  activityId: booking.activityId,
-  ...(input.sessionId !== undefined ? { sessionId: input.sessionId } : {}),
-  ...(input.start !== undefined ? { start: input.start } : {}),
-  ...(input.end !== undefined ? { end: input.end } : {}),
-  ...(input.lines !== undefined ? { lines: input.lines } : {}),
-  ...(input.units !== undefined ? { units: input.units } : {}),
-});
+/**
+ * A new start time and/or resource count; what is not sent stays as it is, and the same start or count sent again is no
+ * change (it neither re-plans nor files a change request). A supplied end is checked either way (`checkEnd`).
+ */
+const changesSlot = (booking: LockedBooking, input: { start?: string; units?: number }) =>
+  (input.start !== undefined && input.start !== utcToWallTime(booking.startsAt, TIME_ZONE)) ||
+  (input.units !== undefined && input.units !== booking.units);
+
+/**
+ * `end` only confirms the interval the caller was shown: it needs a start, and when the start stays it must be the
+ * booking's saved end (a move checks it against the new start's slot in `plan`).
+ */
+const checkEnd = (booking: LockedBooking, input: { start?: string; end?: string }) => {
+  if (input.end === undefined) return;
+  if (input.start === undefined) throw invalid('/end', 'START_REQUIRED', 'Send the start together with the end.');
+  const saved = utcToWallTime(booking.endsAt, TIME_ZONE);
+  if (input.start === utcToWallTime(booking.startsAt, TIME_ZONE) && input.end !== saved) {
+    throw bookingError('CONFLICT', 'This booking’s times changed. Check the time again.', 'SLOT_CHANGED', {
+      end: saved,
+    });
+  }
+};
+/**
+ * The slot to plan for a change. A booking whose start stays (a new resource count only, or the same start sent again)
+ * keeps the interval it has (`keep`), even if the activity's hours or duration changed since it was made.
+ */
+const slotOf = (booking: LockedBooking, input: { start?: string; end?: string; units?: number }) => {
+  checkEnd(booking, input);
+  const units = input.units ?? booking.units;
+  // Bookings made per person before ADR-0015 have no resource count: a change needs one.
+  if (units < 1) throw invalid('/units', 'UNITS_REQUIRED', 'Enter how many to book.');
+  const current = utcToWallTime(booking.startsAt, TIME_ZONE);
+  const moves = input.start !== undefined && input.start !== current;
+  const slot: SlotInput = {
+    activityId: booking.activityId,
+    start: input.start ?? current,
+    units,
+    ...(moves && input.end !== undefined ? { end: input.end } : {}),
+  };
+  return { slot, keep: moves ? undefined : { startsAt: booking.startsAt, endsAt: booking.endsAt } };
+};
 
 const precondition = (booking: LockedBooking, expectedVersion: number | undefined) => {
   if (expectedVersion !== undefined && booking.version !== expectedVersion) {
@@ -99,48 +118,30 @@ async function applySlot(
   booking: LockedBooking,
   p: Plan,
   opts: {
-    lines?: ChangeLine[];
     /** A price the provider entered with this change; otherwise see `priceAfter`. */
     price?: Price | null;
     participants?: number;
     holdExpiresAt?: Date | null;
   },
 ) {
-  const lines =
-    opts.lines ??
-    p.lines.map((l) => ({
-      categoryCode: l.categoryCode,
-      categoryName: l.categoryName,
-      quantity: l.quantity,
-      capacityWeight: l.capacityWeight,
-    }));
-  const participants = p.participants || (opts.participants ?? booking.participants);
+  const participants = opts.participants ?? booking.participants;
   const price = checkedTotal(opts.price ?? priceAfter(booking, { units: p.units, participants }));
-  await tx.bookingLine.deleteMany({ where: { bookingId: booking.id } });
-  await tx.bookingLine.createMany({ data: lines.map((l) => ({ id: uuidv7(), bookingId: booking.id, ...l })) });
-  if (p.allocations.length > 0) {
-    await tx.resourceAllocation.createMany({
-      data: p.allocations.map((a) => ({
-        id: uuidv7(),
-        organizationId: booking.organizationId,
-        bookingId: booking.id,
-        poolId: a.poolId,
-        quantity: a.quantity,
-        startsAt: new Date(p.range.start),
-        endsAt: new Date(p.range.end),
-      })),
-    });
-  }
-  if (p.session && p.seats > 0) {
-    await tx.activitySession.update({ where: { id: p.session.id }, data: { bookedSeats: { increment: p.seats } } });
-  }
+  await tx.resourceAllocation.create({
+    data: {
+      id: uuidv7(),
+      organizationId: booking.organizationId,
+      bookingId: booking.id,
+      poolId: p.poolId,
+      quantity: p.units,
+      startsAt: p.startsAt,
+      endsAt: p.endsAt,
+    },
+  });
   await tx.booking.update({
     where: { id: booking.id },
     data: {
-      sessionId: p.session?.id ?? null,
       startsAt: p.startsAt,
       endsAt: p.endsAt,
-      seats: p.seats,
       units: p.units,
       participants,
       unitPriceMinor: price.unitPriceMinor,
@@ -154,20 +155,24 @@ async function applySlot(
 type Price = { unitPriceMinor: number | null; totalMinor: number | null };
 
 /**
- * The price after a new count when the provider entered none (ADR-0014): a price per resource / per person follows the
- * count; a total stays as it was; an unpriced agency request stays unpriced.
+ * The price after a new count when the provider entered none (ADR-0014): a price per resource follows the count; a total
+ * stays as it was; an unpriced agency request stays unpriced.
  */
-const priceAfter = (booking: LockedBooking, counts: { units: number; participants: number }): Price =>
-  booking.unitPriceMinor !== null && booking.totalMinor !== null
+const priceAfter = (booking: LockedBooking, counts: { units: number; participants: number }): Price => {
+  // A booking priced per person before ADR-0015 moving to a resource count: the per-person rate is not a rate per
+  // resource, so the agreed total stays as a typed total until the provider enters a new price.
+  if (booking.units === 0 && counts.units > 0) return { unitPriceMinor: null, totalMinor: booking.totalMinor };
+  return booking.unitPriceMinor !== null && booking.totalMinor !== null
     ? { unitPriceMinor: booking.unitPriceMinor, totalMinor: booking.unitPriceMinor * priceBasis(counts) }
     : { unitPriceMinor: booking.unitPriceMinor, totalMinor: booking.totalMinor };
+};
 
 const priceTouched = (input: { unitPriceMinor?: unknown; totalMinor?: unknown }) =>
   input.unitPriceMinor !== undefined || input.totalMinor !== undefined;
 
-const guestData = (input: ModifyInput, byAgency: boolean, booking: LockedBooking) => ({
-  // People count of bookings by resource count (informational); bookings by people derive it from their lines.
-  ...(input.participants !== undefined && booking.units > 0 ? { participants: input.participants } : {}),
+const guestData = (input: ModifyInput, byAgency: boolean) => ({
+  // People count: informational, no rule between people and resources.
+  ...(input.participants !== undefined ? { participants: input.participants } : {}),
   ...(input.leadGuestName !== undefined ? { leadGuestName: input.leadGuestName } : {}),
   ...(input.leadGuestPhone !== undefined ? { leadGuestPhone: input.leadGuestPhone } : {}),
   ...(input.pickupInfo !== undefined ? { pickupInfo: input.pickupInfo ?? null } : {}),
@@ -176,24 +181,17 @@ const guestData = (input: ModifyInput, byAgency: boolean, booking: LockedBooking
   ...(byAgency && input.agencyReference !== undefined ? { agencyReference: input.agencyReference ?? null } : {}),
 });
 
-/** Seats and same-range units the booking holds now, credited to its own change request. */
-async function creditOf(tx: TransactionClient, booking: LockedBooking, activity: ActivityView): Promise<Credit> {
-  const range = occupancy(
-    booking.startsAt.getTime(),
-    booking.endsAt.getTime(),
-    activity.preparationMinutes,
-    activity.bufferMinutes,
-  );
+/** The booking's own current holds (not those of a change request), lent to its change request where they cover it. */
+async function creditOf(tx: TransactionClient, booking: LockedBooking): Promise<Credit> {
   const own = await tx.resourceAllocation.findMany({
     where: { bookingId: booking.id, changeId: null, releasedAt: null },
   });
-  const perPool = new Map<string, number>();
-  for (const a of own) {
-    if (a.startsAt.getTime() === range.start && a.endsAt.getTime() === range.end) {
-      perPool.set(a.poolId, (perPool.get(a.poolId) ?? 0) + a.quantity);
-    }
-  }
-  return { sessionId: booking.sessionId, seats: booking.seats, range, perPool };
+  return own.map((a) => ({
+    poolId: a.poolId,
+    start: a.startsAt.getTime(),
+    end: a.endsAt.getTime(),
+    quantity: a.quantity,
+  }));
 }
 
 type Path = 'APPLY' | 'REQUEST';
@@ -209,7 +207,7 @@ async function planChange(
   tx: TransactionClient,
   orgCtx: OrganizationContext,
   booking: LockedBooking,
-  input: Partial<SlotInput>,
+  input: { start?: string; end?: string; units?: number },
   now: Date,
 ) {
   const activity = await readActivityForBooking(tx, booking.organizationId, booking.activityId);
@@ -220,12 +218,7 @@ async function planChange(
   if (orgCtx.organization.kind === 'AGENCY') {
     if (
       booking.status === 'CONFIRMED' &&
-      !agencyMayCancel(
-        'CONFIRMED',
-        now.getTime(),
-        booking.startsAt.getTime(),
-        activity.effectiveCancellationCutoffMinutes,
-      )
+      !agencyMayCancel('CONFIRMED', now.getTime(), booking.startsAt.getTime(), activity.cancellationCutoffMinutes)
     ) {
       throw bookingError(
         'INVALID_STATE_TRANSITION',
@@ -237,23 +230,17 @@ async function planChange(
   if (booking.status === 'PENDING' && (!booking.holdExpiresAt || booking.holdExpiresAt <= now)) {
     throw bookingError('INVALID_STATE_TRANSITION', 'The hold has expired.', 'HOLD_EXPIRED');
   }
-  const slot = slotOf(booking, input);
+  const { slot, keep } = slotOf(booking, input);
   if (path === 'APPLY') {
-    await lockSessions(tx, [booking.sessionId, slot.sessionId]);
     await release(tx, booking, now);
-    return { path, activity, p: await plan(tx, booking.organizationId, slot) };
+    return { path, activity, p: await plan(tx, booking.organizationId, slot, undefined, keep) };
   }
-  await lockSessions(tx, [booking.sessionId, slot.sessionId]);
-  return {
-    path,
-    activity,
-    p: await plan(tx, booking.organizationId, slot, await creditOf(tx, booking, activity)),
-  };
+  return { path, activity, p: await plan(tx, booking.organizationId, slot, await creditOf(tx, booking), keep) };
 }
 
 /**
- * Modify a booking (`booking:update`). Guest details change directly. A new time or new amounts (all slot fields sent
- * together) are applied at once, except an agency's change of a confirmed booking, which becomes a change request.
+ * Modify a booking (`booking:update`). Guest details and the people count change directly. A new start time and/or
+ * resource count is applied at once, except an agency's change of a confirmed booking, which becomes a change request.
  * `expectedVersion` guards against overwriting a change made meanwhile (412 VERSION_MISMATCH).
  */
 export async function modifyBooking(
@@ -272,13 +259,21 @@ export async function modifyBooking(
     precondition(booking, input.expectedVersion);
     const now = new Date();
     assertOpen(booking, now);
-    if (input.participants !== undefined && booking.units === 0 && !changesSlot(input)) {
-      throw new AppError('VALIDATION_FAILED', 'The number of people follows the participant lines.', {
-        errors: [{ pointer: '/participants', code: 'PARTICIPANTS_FROM_LINES' }],
-        extensions: { reason: 'PARTICIPANTS_FROM_LINES' },
-      });
+    // On bookings priced per person before ADR-0015 the people count is what is billed: it changes only together with a
+    // move to a resource count (which keeps the agreed total), never on its own.
+    if (
+      booking.units === 0 &&
+      input.participants !== undefined &&
+      input.participants !== booking.participants &&
+      input.units === undefined
+    ) {
+      throw invalid(
+        '/participants',
+        'PARTICIPANTS_BILLED',
+        'This booking is priced per person; enter a resource count.',
+      );
     }
-    const guest = guestData(input, byAgency, booking);
+    const guest = guestData(input, byAgency);
     const fields = Object.keys(guest);
     // A new price (staff only): an agency request is priced when it is confirmed, not before. It is multiplied by the
     // counts the booking ends up with: the current ones here, the planned ones for a new slot (below).
@@ -291,7 +286,8 @@ export async function modifyBooking(
       if (!entered) throw priceRequired();
       return checkedTotal(entered);
     };
-    if (!changesSlot(input)) {
+    checkEnd(booking, input);
+    if (!changesSlot(booking, input)) {
       const price = priceFor({ units: booking.units, participants: input.participants ?? booking.participants });
       if (fields.length === 0 && !price) return;
       await tx.booking.update({
@@ -306,25 +302,20 @@ export async function modifyBooking(
       return;
     }
     const { path, activity, p } = await planChange(tx, orgCtx, booking, input, now);
-    const price = priceFor({
-      units: p.units,
-      participants: p.participants || (input.participants ?? booking.participants),
-    });
+    const participants = input.participants ?? booking.participants;
+    const price = priceFor({ units: p.units, participants });
     if (path === 'APPLY') {
       const holdExpiresAt =
         booking.status === 'PENDING'
           ? new Date(
-              Math.min(
-                booking.holdExpiresAt!.getTime(),
-                p.startsAt.getTime() - activity.effectiveBookingCutoffMinutes * 60_000,
-              ),
+              Math.min(booking.holdExpiresAt!.getTime(), p.startsAt.getTime() - activity.bookingCutoffMinutes * 60_000),
             )
           : undefined;
       await applySlot(tx, booking, p, { price, participants: input.participants, holdExpiresAt });
       if (fields.length > 0) await tx.booking.update({ where: { id: bookingId }, data: guest });
       await audit(tx, orgCtx, booking, 'booking.modified', bookingId, {
-        from: { start: utcToWallTime(booking.startsAt, TIME_ZONE), seats: booking.seats, units: booking.units },
-        to: { start: utcToWallTime(p.startsAt, TIME_ZONE), seats: p.seats, units: p.units },
+        from: { start: utcToWallTime(booking.startsAt, TIME_ZONE), units: booking.units },
+        to: { start: utcToWallTime(p.startsAt, TIME_ZONE), units: p.units },
         ...(price ?? {}),
         ...(fields.length ? { fields } : {}),
       });
@@ -335,16 +326,10 @@ export async function modifyBooking(
     // The request lapses at the latest when the current booking starts: a started booking cannot be moved (BR-BKG-06).
     const holdExpiresAt = new Date(
       Math.min(
-        holdExpiry(now.getTime(), p.startsAt.getTime(), activity.effectiveBookingCutoffMinutes),
+        holdExpiry(now.getTime(), p.startsAt.getTime(), activity.bookingCutoffMinutes),
         booking.startsAt.getTime(),
       ),
     );
-    const lines: ChangeLine[] = p.lines.map((l) => ({
-      categoryCode: l.categoryCode,
-      categoryName: l.categoryName,
-      quantity: l.quantity,
-      capacityWeight: l.capacityWeight,
-    }));
     await tx.bookingChange.create({
       data: {
         id: changeId,
@@ -352,43 +337,41 @@ export async function modifyBooking(
         organizationId: booking.organizationId,
         agencyOrganizationId: booking.agencyOrganizationId!,
         status: 'PENDING',
-        sessionId: p.session?.id ?? null,
         startsAt: p.startsAt,
         endsAt: p.endsAt,
-        seats: p.seats,
         units: p.units,
-        participants: p.participants || (input.participants ?? booking.participants),
-        heldSeats: p.heldSeats,
-        lines: lines as unknown as Prisma.InputJsonValue,
+        participants,
         holdExpiresAt,
         createdByUserId: orgCtx.user.id,
       },
     });
-    if (p.extraAllocations.length > 0) {
-      await tx.resourceAllocation.createMany({
-        data: p.extraAllocations.map((a) => ({
+    if (p.extraUnits > 0) {
+      await tx.resourceAllocation.create({
+        data: {
           id: uuidv7(),
           organizationId: booking.organizationId,
           bookingId,
           changeId,
-          poolId: a.poolId,
-          quantity: a.quantity,
-          startsAt: new Date(p.range.start),
-          endsAt: new Date(p.range.end),
-        })),
+          poolId: p.poolId,
+          quantity: p.extraUnits,
+          startsAt: p.startsAt,
+          endsAt: p.endsAt,
+        },
       });
     }
-    if (p.session && p.heldSeats > 0) {
-      await tx.activitySession.update({
-        where: { id: p.session.id },
-        data: { bookedSeats: { increment: p.heldSeats } },
-      });
-    }
-    await tx.booking.update({ where: { id: bookingId }, data: { ...guest, version: { increment: 1 } } });
+    // Guest details apply at once; the people count of a booking priced per person (units 0) is billed, so it waits on
+    // the change request and is applied with the new resource count on approval.
+    await tx.booking.update({
+      where: { id: bookingId },
+      data: {
+        ...guest,
+        ...(booking.units === 0 ? { participants: booking.participants } : {}),
+        version: { increment: 1 },
+      },
+    });
     await audit(tx, orgCtx, booking, 'booking.change_requested', bookingId, {
       changeId,
       start: utcToWallTime(p.startsAt, TIME_ZONE),
-      seats: p.seats,
       units: p.units,
       holdExpiresAt: holdExpiresAt.toISOString(),
       ...(fields.length ? { fields } : {}),
@@ -441,32 +424,26 @@ export async function approveBookingChange(
     if (change.holdExpiresAt <= now) {
       throw bookingError('INVALID_STATE_TRANSITION', 'The change request has expired.', 'HOLD_EXPIRED');
     }
-    const activity = await readActivityForBooking(tx, booking.organizationId, booking.activityId);
-    await lockSessions(tx, [booking.sessionId, change.sessionId]);
     await release(tx, booking, now);
     await releaseChange(tx, change, now);
-    // Only the line fields of today's model (requests filed before ADR-0014 also carried a unit price).
-    const lines = changeLines(change).map(({ categoryCode, categoryName, quantity, capacityWeight }) => ({
-      categoryCode,
-      categoryName,
-      quantity,
-      capacityWeight,
-    }));
     const slot: SlotInput = {
       activityId: booking.activityId,
-      ...(activity.bookingMode === 'SESSION'
-        ? { sessionId: change.sessionId! }
-        : { start: utcToWallTime(change.startsAt, TIME_ZONE), end: utcToWallTime(change.endsAt, TIME_ZONE) }),
-      ...(activity.bookingUnit === 'PARTICIPANT'
-        ? { lines: lines.map((l) => ({ categoryCode: l.categoryCode!, quantity: l.quantity })) }
-        : { units: change.units }),
+      start: utcToWallTime(change.startsAt, TIME_ZONE),
+      units: change.units,
     };
-    const p = await plan(tx, booking.organizationId, slot);
-    const counts = { units: p.units, participants: p.participants || change.participants };
+    // The interval the agency asked for, as it was held (not recomputed from today's duration or hours).
+    const p = await plan(tx, booking.organizationId, slot, undefined, {
+      startsAt: change.startsAt,
+      endsAt: change.endsAt,
+    });
+    const counts = { units: p.units, participants: change.participants };
     const price =
-      enteredPrice(input, priceBasis(counts)) ?? (booking.unitPriceMinor !== null ? priceAfter(booking, counts) : null);
+      enteredPrice(input, priceBasis(counts)) ??
+      // A rate follows the new count (a per-person rate moving to a resource count keeps its agreed total, see
+      // `priceAfter`); a typed total, legacy or not, needs a new price.
+      (booking.unitPriceMinor !== null ? priceAfter(booking, counts) : null);
     if (!price) throw priceRequired();
-    await applySlot(tx, booking, p, { lines, price, participants: change.participants });
+    await applySlot(tx, booking, p, { price, participants: change.participants });
     await tx.bookingChange.update({ where: { id: change.id }, data: { status: 'APPROVED', decidedAt: now } });
     await audit(tx, orgCtx, booking, 'booking.change_approved', bookingId, {
       changeId: change.id,
@@ -486,7 +463,6 @@ export async function rejectBookingChange(
   const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:cancel');
   await inTransaction(async (tx) => {
     const booking = await lockBooking(tx, orgCtx, bookingId);
-    await lockBookingSessions(tx, booking);
     const change = await discardPendingChange(tx, bookingId, 'REJECTED', reason, new Date());
     if (!change) throw noPendingChange();
     await tx.booking.update({ where: { id: bookingId }, data: { version: { increment: 1 } } });
@@ -500,7 +476,6 @@ export async function withdrawBookingChange(ctx: AuthenticatedContext, bookingId
   const orgCtx = await authorizeForKind(ctx, 'AGENCY', 'booking:update');
   await inTransaction(async (tx) => {
     const booking = await lockBooking(tx, orgCtx, bookingId);
-    await lockBookingSessions(tx, booking);
     const change = await discardPendingChange(tx, bookingId, 'WITHDRAWN', null, new Date());
     if (!change) throw noPendingChange();
     await tx.booking.update({ where: { id: bookingId }, data: { version: { increment: 1 } } });
@@ -523,7 +498,6 @@ export async function markBookingOutcome(
     if (booking.startsAt > now) {
       throw bookingError('INVALID_STATE_TRANSITION', 'This booking has not started yet.', 'NOT_STARTED');
     }
-    await lockBookingSessions(tx, booking);
     await discardPendingChange(tx, bookingId, 'WITHDRAWN', 'BOOKING_CLOSED', now);
     // Nobody came: the resources are free for the rest of the slot. A completed booking keeps them until its end.
     if (outcome === 'NO_SHOW') await release(tx, booking, now);
