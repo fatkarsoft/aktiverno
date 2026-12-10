@@ -1,10 +1,10 @@
 # Agent Handoff
 
 ## Last Agent
-Claude Code (Claude Opus 5.5) — 2026-12-10, S15 planning: mobile app (ADR-0017)
+OpenAI Codex — 2026-12-10, SPR-015-T001 Android emulator and M0 verification
 
 ## Current Branch
-`docs/mobile-app-plan` (based on `main` `7d623f8`, after PR #41). Docs only.
+`fix/mobile-emulator-e2e` (based on `main` `ddf2656`). No review-bot commits were present in the startup log.
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -16,33 +16,41 @@ Claude Code (Claude Opus 5.5) — 2026-12-10, S15 planning: mobile app (ADR-0017
   tell the owner explicitly each time. The agent cannot reach the owner's local PostgreSQL.
 
 ## Current Task
-SPR-015-T001 (M0 spike, ADR-0017) on `feat/mobile-spike`:
+SPR-015-T001 (M0 spike, ADR-0017) is complete locally on `fix/mobile-emulator-e2e`:
 - `mobile/`: Expo SDK 58 app (own pnpm project), HeroUI Native + Uniwind with the web tokens (`src/global.css`), Inter,
   Better Auth Expo client (session cookie in SecureStore), `/me` routing (provider/agency → today's bookings; platform
   admin → "web panel" screen; no membership → message), today's bookings list (pull, focus and foreground refresh).
 - Server: `@better-auth/expo` plugin, trusted origins `aktiverno://` (+ `exp://` outside production), `/api/v1` writes
   accept `expo-origin` when no `Origin` is present (SECURITY.md §1).
 - Root tooling ignores `mobile/` (tsconfig, ESLint, Docker); Prettier formats it. CI job `mobile`: typecheck + export.
-- Verified here: `pnpm check` ✓ (157 unit incl. `mobile-theme.test.ts`), `pnpm test:integration` ✓ (18 files, 111),
-  `pnpm build` ✓; in `mobile/`: `tsc --noEmit` ✓, `expo export --platform ios --platform android` ✓ (EXPO_OFFLINE=1;
-  the sandbox cannot reach api.expo.dev). Not verified: running on a device.
+- Verified on 2026-12-10: `pnpm check` ✓ (34 files / 157 unit tests, including `mobile-theme.test.ts`),
+  `pnpm test:integration` ✓ (18 files / 111 tests), and `pnpm build` ✓. In `mobile/`, `pnpm typecheck` ✓ and
+  `pnpm export` ✓ for iOS and Android. The first root check/integration attempt exposed a stale generated Prisma client;
+  `pnpm db:generate` refreshed Prisma Client 7.10.1, after which both passed. `.prettierignore` now excludes only the
+  git-ignored `mobile/e2e-results/` and Expo-generated `mobile/expo-env.d.ts`.
 
 - Fix after the owner's first device run (2026-12-10): signing out on the bookings screen left the screen in place and the
   next request showed "Bir şeyler ters gitti". Signed-in screens now sit in `src/app/(app)` whose layout returns to
   sign-in when the session ends; a 401 refreshes the session; problems map `reason` then `code`; development builds log
   `[api]`/`[auth]` status codes to the Metro terminal. Server sign-out with `expo-origin` checked: 200.
 
-- Android E2E (owner request 2026-12-10): `mobile/scripts/android-e2e.ps1` (AVD `ArabamPlus_E2E_API35`, adb reverse
-  3030/8081, debug APK via `expo prebuild` + Gradle, `com.aktiverno.app`, Maestro flows `mobile/.maestro/` 01–05:
-  smoke, wrong password, agency, provider, admin web-only), results in `mobile/e2e-results/<timestamp>/`. The agent
-  cannot type into terminals on the owner's computer (computer-use tier), so the owner starts the script and the agent
-  reads the results through the connected folder. The script was not parsed or run in the cloud workspace (no
-  PowerShell there). The app has no create/update/delete screens yet, so there are no CRUD flows.
+- Android E2E: `powershell -ExecutionPolicy Bypass -File mobile\scripts\android-e2e.ps1` on AVD
+  `ArabamPlus_E2E_API35` passed all five Expo Go 58.0.6/Maestro flows in 4m10s (5/5, 0 failures): smoke, wrong
+  password, agency session persistence/sign-out, provider bookings/sign-out and platform-admin web-only. Evidence:
+  `mobile/e2e-results/20261210-190417/summary.md` and `maestro-report.xml` (local, git-ignored). The runner now installs
+  Expo Go through a reused Metro server, discovers `%USERPROFILE%\.maestro\bin\maestro.bat`, avoids toggling Expo Go's
+  development menu when reopening, taps the unobstructed portion of sign-out, and exits non-zero on failure. PowerShell
+  parser ✓. The app has no create/update/delete screens yet, so there are no CRUD flows.
+- Visual emulator comparison confirmed the UI_GUIDELINES §5 purple primary button, semantic borders, warning status
+  chip and Inter font. The mobile theme contract passed 2/2 tests.
+- Pubb React Native proof: a temporary `@pubb/sdk` 0.3.0 probe on Expo Go/Hermes connected and subscribed to the public
+  `notifications` channel (`state=connecting` → `connected`; `subscribed socket=yes`). Evidence:
+  `mobile/e2e-results/20261210-191259-pubb-probe/logcat-react.txt` (local, git-ignored). The temporary probe code and
+  dependency were removed after verification; realtime remains a refetch hint.
 
 ## Next Action
-Owner runs the app on the iPhone (Expo Go) and an Android emulator (mobile/README.md); fix what shows up, record the
-results in ADR-0017, then SPR-015-T002 (M1). Owner after pulling: `pnpm install` (root: `@better-auth/expo`), restart
-`pnpm dev`; `cd mobile && pnpm install && pnpm start`.
+Open the SPR-015-T001 PR, wait for `verify`, `docker` and `mobile`, resolve or answer review findings, and merge when
+green with no open P1/security finding. Then ask the owner before starting SPR-015-T002; do not start it implicitly.
 
 ## Last Completed Task
 SPR-013-T005 (ADR-0016) merged as PR #41 (`7d623f8`): review rounds 2–4 fixed (legacy headcount held until approval,

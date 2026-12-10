@@ -1,4 +1,4 @@
-# Opens the app signed out. Expo Go (APP_ID host.exp.exponent): restart it and open the project URL; our own build:
+# Opens the app signed out. Expo Go (APP_ID host.exp.exponent): restart the project opened by the E2E script; our own build:
 # launch with a cleared state. A session left by an earlier flow is ended through the app's sign-out.
 appId: ${APP_ID}
 ---
@@ -7,7 +7,19 @@ appId: ${APP_ID}
       true: ${APP_ID == 'host.exp.exponent'}
     commands:
       - stopApp
-      - openLink: ${APP_URL}
+      # Relaunching Expo Go normally opens its home screen. Send the project deep link only from that screen: sending
+      # the same link to an already running experience opens Expo Go's developer menu instead of the app.
+      - launchApp
+      - runFlow:
+          when:
+            visible: 'Expo Go'
+          commands:
+            - openLink: ${APP_URL}
+      - runFlow:
+          when:
+            visible: 'Close'
+          commands:
+            - tapOn: 'Close'
 - runFlow:
     when:
       true: ${APP_ID != 'host.exp.exponent'}
@@ -24,6 +36,18 @@ appId: ${APP_ID}
     commands:
       - tapOn:
           id: sign-out
+          # Expo Go's floating developer button overlaps the upper-right of this button on the emulator.
+          point: '10%,90%'
+      # Expo Go can surface its delayed developer menu on the first interaction after reopening a project. If that
+      # consumed the sign-out tap, close the menu and retry the app action once.
+      - runFlow:
+          when:
+            visible: 'Close'
+          commands:
+            - tapOn: 'Close'
+            - tapOn:
+                id: sign-out
+                point: '10%,90%'
 - extendedWaitUntil:
     visible: 'Hesabınıza giriş yapın'
     timeout: 20000

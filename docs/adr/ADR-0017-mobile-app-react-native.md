@@ -42,8 +42,10 @@ The backend is already API-first (REST + OpenAPI, ADR-0004); all business rules 
   events (the same events as the booking emails). New table for device push tokens (per user and device, removed on
   sign-out or when Expo reports the token invalid). **No personal data in notifications** (no guest name or phone):
   e.g. "Yeni talep #1042"; the app loads the details after sign-in. Push is a hint, never the source of truth.
-- **Realtime**: Pubb support in React Native is not verified. Until it is, the app refetches when it comes to the
-  foreground, on pull-to-refresh and when a push notification arrives (ADR-0010 still governs the web).
+- **Realtime**: `@pubb/sdk` 0.3.0 was verified in Expo Go on Hermes during M0: it connected to Pubb and subscribed to
+  the public `notifications` channel. Realtime remains a hint rather than a source of truth, so the app still refetches
+  when it comes to the foreground, on pull-to-refresh and when a push notification arrives (ADR-0010 governs both
+  clients).
 - **Routing by who signs in** (owner, 2026-12-10), from `GET /api/v1/me` exactly as on the web: the active
   organization's kind decides the tabs (provider: today's bookings, new booking, approvals with the permission;
   agency: providers and free times, requests, own bookings), permissions decide what is shown, and a user without membership sees the same "no organization" message. A user
@@ -88,5 +90,21 @@ Results are recorded in this ADR (Consequences) and TECHNOLOGY_DECISIONS.md (TD-
   compares all 21 colors in light and dark with `src/ui/styles/theme.css` and fails on any difference.
 - Server: Better Auth Expo plugin, trusted origins `aktiverno://` (+ `exp://` outside production), `/api/v1` writes
   accept `expo-origin` (SECURITY.md §1); `tests/integration/mobile-auth.int.test.ts`.
-- Verified in the cloud workspace: `tsc` and `expo export` for iOS and Android. Still open: the owner's iPhone (Expo
-  Go) and an Android emulator; Pubb in React Native.
+- Device authentication: the owner verified sign-in and sign-out on an iPhone with Expo Go. The Android API 35 AVD
+  then passed all five Maestro flows with Expo Go 58.0.6: smoke/sign-in, wrong password, agency session persistence and
+  sign-out, provider bookings and sign-out, and the platform-admin web-only route. The final report is
+  `mobile/e2e-results/20261210-190417/maestro-report.xml` (5/5, 0 failures); the directory is local and git-ignored.
+- The Android runner now installs the matching Expo Go through a reused Metro server when necessary, discovers a
+  user-local Maestro installation, opens the experience without accidentally toggling Expo Go's development menu,
+  and returns a non-zero exit code when any step fails. Expo Go's floating development control can cover part of the
+  sign-out button; the flow taps an unobstructed part of the same control. This overlay is not present in app builds.
+- Visual comparison on the emulator confirmed the purple primary action, semantic field/card borders, warning booking
+  status, and Inter font against `docs/UI_GUIDELINES.md` §5. Screens use semantic theme classes; the 21-token light and
+  dark comparison remains enforced by `src/ui/styles/mobile-theme.test.ts`.
+- Pubb probe: `@pubb/sdk` 0.3.0 connected under Expo Go/Hermes and subscribed to the public `notifications` channel
+  (`state=connecting` → `connected`, `subscribed socket=yes`). The probe dependency and code were removed after the
+  test; the local evidence is `mobile/e2e-results/20261210-191259-pubb-probe/logcat-react.txt`.
+- The broader physical-device matrix in the original M0 checklist (older iPhone, Samsung and lower-end Android), form
+  controls and push cannot be exercised by the current read-only spike screens. They remain release-device checks for
+  the corresponding screen and push milestones; SPR-015-T001's owner-iPhone plus Android-emulator acceptance scope is
+  complete.

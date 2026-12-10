@@ -6,7 +6,18 @@ appId: ${APP_ID}
     when:
       true: ${APP_ID == 'host.exp.exponent'}
     commands:
-      - openLink: ${APP_URL}
+      # Reopen the project only when Expo Go returned to its home screen.
+      - launchApp
+      - runFlow:
+          when:
+            visible: 'Expo Go'
+          commands:
+            - openLink: ${APP_URL}
+      - runFlow:
+          when:
+            visible: 'Close'
+          commands:
+            - tapOn: 'Close'
 - runFlow:
     when:
       true: ${APP_ID != 'host.exp.exponent'}

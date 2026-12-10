@@ -9,5 +9,7 @@ dist
 mobile/node_modules
 mobile/.expo
 mobile/dist
+mobile/e2e-results
+mobile/expo-env.d.ts
 mobile/pnpm-lock.yaml
 mobile/src/uniwind-types.d.ts

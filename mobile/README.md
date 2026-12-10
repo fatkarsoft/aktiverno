@@ -34,10 +34,11 @@ powershell -ExecutionPolicy Bypass -File mobile\scripts\android-e2e.ps1
 
 In VS Code: Terminal → Run Task → "Android E2E (mobile)". The script starts the AVD if needed (`-Avd`, `-Device`, `-Sdk`;
 defaults `ArabamPlus_E2E_API35`, `emulator-5554`, `%LOCALAPPDATA%\Android\Sdk`) and checks the web server on port
-3030. It forwards ports 3030 and 8081 with `adb reverse`, starts Metro, installs Expo Go on the emulator when missing,
-opens the app in it (`exp://127.0.0.1:8081`) and runs the Maestro flows in `.maestro/`. Nothing native is compiled.
+3030. It forwards ports 3030 and 8081 with `adb reverse`, starts or reuses Metro, asks that Metro server to install
+the matching Expo Go when it is missing, opens the app (`exp://127.0.0.1:8081`) and runs the Maestro flows in
+`.maestro/`. Maestro may be on `PATH` or at `%USERPROFILE%\.maestro\bin\maestro.bat`. Nothing native is compiled.
 Everything is written to `mobile/e2e-results/<timestamp>/` (`summary.md`, step logs, `logcat*.txt`, screenshots,
-Maestro report).
+Maestro report). The script exits non-zero when a setup step or Maestro flow fails.
 
 `-Mode apk` builds a debug APK of our own instead (`com.aktiverno.app`, needed later for push notifications). On
 Windows that needs a one-time setup, because the native builds exceed the 260-character path limit
