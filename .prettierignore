@@ -6,3 +6,8 @@ coverage
 docs
 *.md
 dist
+mobile/node_modules
+mobile/.expo
+mobile/dist
+mobile/pnpm-lock.yaml
+mobile/src/uniwind-types.d.ts

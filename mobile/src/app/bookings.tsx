@@ -1,0 +1,101 @@
+import { useFocusEffect } from 'expo-router';
+import { Button, Card, Spinner, Text } from 'heroui-native';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, FlatList, RefreshControl, View } from 'react-native';
+import { BookingStatusChip } from '@/components/booking-status-chip';
+import { Screen } from '@/components/screen';
+import { errorMessage, tr } from '@/i18n/tr';
+import { api } from '@/lib/api';
+import { todayInIstanbul } from '@/lib/config';
+import { activeMembership, useSession } from '@/lib/session';
+import type { Booking, BookingPage } from '@/lib/types';
+
+const timeOf = (wall: string) => wall.slice(11, 16);
+
+/**
+ * Today's bookings (M0 spike, SPR-015-T001): the provider's bookings or the agency's own, from `GET /api/v1/bookings`.
+ * Refreshes on pull, on focus and when the app returns to the foreground (no realtime yet, ADR-0017).
+ */
+export default function Bookings() {
+  const { me, signOut } = useSession();
+  const membership = me ? activeMembership(me) : undefined;
+  const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    const day = todayInIstanbul();
+    const result = await api<BookingPage>(`/bookings?from=${day}&to=${day}&limit=100`);
+    if (result.ok) {
+      setBookings([...result.data.data].sort((a, b) => a.start.localeCompare(b.start)));
+      setError(null);
+    } else setError(errorMessage(result.problem.reason));
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => state === 'active' && void load());
+    return () => subscription.remove();
+  }, [load]);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  const isAgency = membership?.kind === 'AGENCY';
+  return (
+    <Screen>
+      <View className="flex-row items-center justify-between py-4">
+        <View className="flex-1 gap-0.5">
+          <Text type="h4">{isAgency ? tr.bookings.agencyTitle : tr.bookings.title}</Text>
+          <Text className="text-muted">{membership?.name}</Text>
+        </View>
+        <Button size="sm" variant="ghost" onPress={() => void signOut()}>
+          {tr.signOut}
+        </Button>
+      </View>
+      {bookings === null && !error ? (
+        <View className="flex-1 items-center justify-center">
+          <Spinner />
+        </View>
+      ) : (
+        <FlatList
+          data={bookings ?? []}
+          keyExtractor={(b) => b.id}
+          contentContainerClassName="gap-3 pb-8"
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+          ListHeaderComponent={error ? <Text className="text-danger">{error}</Text> : undefined}
+          ListEmptyComponent={
+            error ? undefined : <Text className="py-8 text-center text-muted">{tr.bookings.empty}</Text>
+          }
+          renderItem={({ item }) => (
+            <Card>
+              <Card.Header className="flex-row items-center justify-between">
+                <Text className="font-semibold">
+                  {timeOf(item.start)}–{timeOf(item.end)}
+                </Text>
+                <BookingStatusChip status={item.status} />
+              </Card.Header>
+              <Card.Body className="gap-1">
+                <Card.Title>
+                  #{item.number} · {item.activityName}
+                </Card.Title>
+                <Card.Description>
+                  {item.leadGuestName} · {item.units > 0 ? `${tr.bookings.vehicles(item.units)}, ` : ''}
+                  {tr.bookings.people(item.participants)}
+                </Card.Description>
+                <Card.Description>{isAgency ? item.providerName : (item.agencyName ?? '')}</Card.Description>
+              </Card.Body>
+            </Card>
+          )}
+        />
+      )}
+    </Screen>
+  );
+}

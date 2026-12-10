@@ -91,7 +91,7 @@ The mobile app (React Native, Expo, HeroUI Native + Uniwind) must look like the 
 variables (`mobile/global.css`, `@layer theme` → `@variant light` / `@variant dark`) take the values of the web's
 Untitled UI tokens below; the web theme (`src/ui/styles/theme.css`) is the source, and a unit test checks that every row
 resolves to the same color in both. Screens use HeroUI's semantic classes (`bg-accent`, `text-muted`, …), never raw
-colors. Palette names (`neutral`, `red`, `yellow`, `green`) are Tailwind v4's defaults on both sides; `brand` is the
+colors. Secondary buttons use HeroUI's `outline` variant (white with the field border, like Untitled UI's secondary). Palette names (`neutral`, `red`, `yellow`, `green`) are Tailwind v4's defaults on both sides; `brand` is the
 Untitled UI purple from `theme.css`.
 
 | HeroUI Native variable | Web token | Light | Dark |
@@ -103,7 +103,7 @@ Untitled UI purple from `theme.css`.
 | `--surface-tertiary` | `bg-tertiary` | neutral-100 | neutral-800 |
 | `--overlay` (sheets, dialogs) | `bg-primary_alt` | white | neutral-900 |
 | `--muted` (secondary text) | `text-tertiary` | neutral-600 | neutral-400 |
-| `--default` (secondary button) | `bg-primary` + `border-primary` | white | neutral-950 |
+| `--default` (chips, secondary fills) | `bg-tertiary` | neutral-100 | neutral-800 |
 | `--accent` (primary button) | `bg-brand-solid` | brand-600 `#7F56D9` | brand-600 |
 | `--accent-foreground` | `text-white` | white | white |
 | `--focus` | `focus-ring` | brand-500 | brand-500 |
