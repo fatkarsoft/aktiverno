@@ -20,6 +20,7 @@ Mobile app plan (owner 2026-12-10): ADR-0017 (React Native + Expo, HeroUI Native
 UI_GUIDELINES §5 (HeroUI theme variable ↔ Untitled UI token mapping), ROADMAP S15, TASKS SPR-015-T001…T007, TD-034,
 AGENTS.md approved technologies. Owner decisions: users = provider staff, provider managers, agency sales (no guest
 app); first release = today's bookings, booking form, approvals, push; online only; production launch (S14) on hold.
+No platform administration in the app (owner, 2026-12-10): admins without membership see a "use the web panel" screen.
 
 ## Next Action
 Merge the plan PR, then SPR-015-T001 (M0 spike): set up `mobile/` as a pnpm workspace, verify the licences (Uniwind,
