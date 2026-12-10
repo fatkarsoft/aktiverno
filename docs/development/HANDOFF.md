@@ -1,10 +1,10 @@
 # Agent Handoff
 
 ## Last Agent
-OpenAI Codex — 2026-12-10, SPR-015-T001 Android emulator and M0 verification
+OpenAI Codex — SPR-015-T002 mobile navigation. The owner confirmed Turkish for the current release and catalogue-based support for future languages.
 
 ## Current Branch
-`main` at PR #52 squash commit `408fcff`. No review-bot commits were present in the startup log.
+`feat/mobile-navigation` from `5b83778`. No review-bot commits in the last ten commits at startup.
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -16,6 +16,9 @@ OpenAI Codex — 2026-12-10, SPR-015-T001 Android emulator and M0 verification
   tell the owner explicitly each time. The agent cannot reach the owner's local PostgreSQL.
 
 ## Current Task
+SPR-015-T002 implements permission-based tabs, native icons, Turkish catalogue selection and generated response types. Local checks: `pnpm mobile:api --check`, `pnpm --dir mobile typecheck`, `pnpm --dir mobile export`, `pnpm check` and `pnpm exec vitest run tests/spikes/mobile-navigation.test.ts` (3/3) passed. Final `pnpm check` passed 160/160; `pnpm test:integration` passed 111/111; `pnpm build` passed. `mobile/scripts/android-e2e.ps1 -Mode expo-go` passed all five Maestro flows including permission-based navigation, session persistence, sign-out and admin routing on Android API 35. Evidence: `mobile/e2e-results/20261210-201135/` (summary.md, maestro.log, check.log, test-integration.log, build.log). No database migration. The first CI verify run found that Vitest tried to resolve Expo in the root-only install. The unit project now uses the root tsconfig explicitly; local `pnpm check` passed again (160/160).
+
+## Previous Task
 SPR-015-T001 (M0 spike, ADR-0017) is complete and merged as PR #52 (`408fcff`):
 - `mobile/`: Expo SDK 58 app (own pnpm project), HeroUI Native + Uniwind with the web tokens (`src/global.css`), Inter,
   Better Auth Expo client (session cookie in SecureStore), `/me` routing (provider/agency → today's bookings; platform
@@ -49,7 +52,7 @@ SPR-015-T001 (M0 spike, ADR-0017) is complete and merged as PR #52 (`408fcff`):
   dependency were removed after verification; realtime remains a refetch hint.
 
 ## Next Action
-Ask the owner before starting SPR-015-T002; do not start it implicitly. PR #52 CI `verify`, `docker` and `mobile` all
+Complete PR #54 review and merge once CI is green and no P1/security finding remains. PR #52 CI `verify`, `docker` and `mobile` all
 passed. Inkspect's one P3 documentation-clarity finding was fixed in `43d8c19`, answered and resolved; no P1 or
 security finding remained. Inkspect's final review was complete even though its external check reported the known
 `action_required`/"review incomplete" status.

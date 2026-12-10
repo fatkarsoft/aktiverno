@@ -74,6 +74,52 @@ const organizationSchema = z.object({
   contactPhone: z.string().nullable(),
 });
 
+const bookingPageSchema = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      number: z.int(),
+      status: z.enum(['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
+      activityId: z.string(),
+      activityName: z.string(),
+      start: z.string(),
+      end: z.string(),
+      units: z.int(),
+      participants: z.int(),
+      leadGuestName: z.string(),
+      leadGuestPhone: z.string(),
+      pickupInfo: z.string().nullable(),
+      notes: z.string().nullable(),
+      agencyReference: z.string().nullable(),
+      currency: z.string(),
+      unitPriceMinor: z.int().nullable(),
+      totalMinor: z.int().nullable(),
+      createdAt: z.string(),
+      cancelReason: z.string().nullable(),
+      cancelledAt: z.string().nullable(),
+      cancelSource: z.enum(['PROVIDER_CANCELLED', 'PROVIDER_REJECTED', 'AGENCY_CANCELLED', 'HOLD_EXPIRED']).nullable(),
+      providerId: z.string(),
+      providerName: z.string(),
+      agencyId: z.string().nullable(),
+      agencyName: z.string().nullable(),
+      holdExpiresAt: z.string().nullable(),
+      version: z.int(),
+      pendingChange: z
+        .object({
+          id: z.string(),
+          start: z.string(),
+          end: z.string(),
+          units: z.int(),
+          participants: z.int(),
+          holdExpiresAt: z.string(),
+          createdAt: z.string(),
+        })
+        .nullable(),
+    }),
+  ),
+  nextCursor: z.string().nullable(),
+});
+
 const jsonSchema = (schema: z.ZodType, io: 'input' | 'output' = 'output') => {
   const { $schema: _dialect, ...rest } = z.toJSONSchema(schema, { target: 'draft-2020-12', io });
   return rest;
@@ -633,7 +679,10 @@ export function buildOpenApiDocument(serverUrl = '/') {
             { name: 'cursor', in: 'query', required: false, schema: { type: 'string' } },
           ],
           responses: {
-            '200': { description: '`{ data: Booking[], nextCursor: string | null }`.' },
+            '200': {
+              description: 'A page of bookings.',
+              content: { 'application/json': { schema: jsonSchema(bookingPageSchema) } },
+            },
             '422': problemResponse('Invalid range or CURSOR_INVALID.'),
           },
         },

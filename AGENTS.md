@@ -17,7 +17,7 @@ to authorized sales partners (travel agencies, hotels). Preventing overbooking u
 
 - Talk to the product owner in **Turkish**.
 - Source code, technical docs, DB definitions, API contracts, commit messages: **English**.
-- The application UI supports Turkish and English.
+- The current web and mobile UI language is Turkish. Keep user-facing text in locale catalogues so additional languages can be added later (ADR-0012, ADR-0017).
 
 ## 3. Approved Technologies (do not replace without explicit owner approval)
 

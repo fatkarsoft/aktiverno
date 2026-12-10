@@ -11,6 +11,14 @@ export const tr = {
   },
   signOut: 'Çıkış yap',
   retry: 'Tekrar dene',
+  tabs: {
+    bookings: 'Rezervasyonlar',
+    newBooking: 'Yeni rezervasyon',
+    approvals: 'Onaylar',
+    providers: 'Organizasyonlar',
+    requests: 'Taleplerim',
+  },
+  upcoming: 'Bu özellik sonraki sürümde kullanıma açılacak.',
   bookings: {
     title: 'Bugünün rezervasyonları',
     agencyTitle: 'Bugünkü rezervasyonlarım',
@@ -37,6 +45,9 @@ export const tr = {
   errors: {
     generic: 'Bir şeyler ters gitti. Lütfen tekrar deneyin.',
     NETWORK: 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.',
+    FORBIDDEN: 'Bu işlem için yetkiniz yok.',
+    VALIDATION_FAILED: 'Girdiğiniz bilgileri kontrol edin.',
+    SERVICE_UNAVAILABLE: 'Hizmete şu anda ulaşılamıyor.',
     INVALID_EMAIL_OR_PASSWORD: 'E-posta veya şifre hatalı.',
     EMAIL_NOT_VERIFIED: 'E-posta adresiniz henüz doğrulanmadı. Gelen kutunuzu kontrol edin.',
     ACCOUNT_DISABLED: 'Bu hesap engellenmiş.',
@@ -45,9 +56,3 @@ export const tr = {
     UNAUTHENTICATED: 'Oturumunuz sona erdi. Lütfen tekrar giriş yapın.',
   } as Record<string, string>,
 };
-
-export const errorMessage = (code: string | undefined) => (code && tr.errors[code]) || tr.errors.generic!;
-
-/** Message for an API problem: its `reason` when the app knows it, otherwise its `code` (e.g. UNAUTHENTICATED). */
-export const problemMessage = (problem: { reason?: string; code?: string } | null | undefined) =>
-  errorMessage(problem?.reason && tr.errors[problem.reason] ? problem.reason : problem?.code);

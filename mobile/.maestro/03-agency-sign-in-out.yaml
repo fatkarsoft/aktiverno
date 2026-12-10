@@ -13,6 +13,17 @@ tags: [smoke]
     timeout: 20000
 - assertNotVisible: 'Bir şeyler ters gitti. Lütfen tekrar deneyin.'
 - takeScreenshot: 03-agency-bookings
+- assertNotVisible:
+    id: tab-approvals
+- tapOn:
+    id: tab-providers
+- assertVisible:
+    id: message-title
+- tapOn:
+    id: tab-requests
+- assertVisible: 'Bu özellik sonraki sürümde kullanıma açılacak.'
+- tapOn:
+    id: tab-bookings
 # Returning to the app keeps the session (no new sign-in).
 - runFlow: subflows/open-again.yaml
 - extendedWaitUntil:

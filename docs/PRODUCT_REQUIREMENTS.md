@@ -11,7 +11,7 @@ Partners see live availability of their partnered operators and create, modify a
 Multiple partners book the same operator's capacity concurrently; overbooking must be impossible. [APPROVED]
 
 Business model: subscription-based, commission-free B2B SaaS. [APPROVED]
-Markets: Turkey first, international. Languages: Turkish and English. [APPROVED]
+Markets: Turkey first, international. The current release uses Turkish. Locale catalogues support adding languages when needed (ADR-0012).
 
 ## 2. Actors
 
@@ -58,7 +58,7 @@ All areas live in one repository and one deployable application during MVP. [PRO
 13. Booking calendar and list with filters.
 14. Basic reporting: bookings and revenue by date, activity and partner (on-screen + CSV export).
 15. Audit log for business-critical operations.
-16. Turkish / English UI, light/dark mode, responsive.
+16. Turkish UI with localizable text, light/dark mode, responsive.
 17. Live availability refresh: Pubb realtime notifications trigger client refetch; polling as fallback (ADR-0010).
 18. Email notifications for invitations and booking state changes (provider PENDING TD-009).
 
@@ -79,7 +79,7 @@ multi-branch resource sharing between organizations · dynamic pricing / yield m
 | Performance | p95 < 300 ms for availability and booking creation at MVP load (assumed ≤ 200 orgs, ≤ 50 concurrent booking requests per operator). [ASSUMPTION] |
 | Security | OWASP ASVS L2 as guideline; secure cookies; rate limiting; audit logs. |
 | Privacy | KVKK and GDPR: data minimization, retention policy, data subject requests (see SECURITY.md). |
-| i18n | tr-TR and en; dates, numbers and currency formatted per locale; time zone per organization. |
+| i18n | Turkish catalogue and locale-aware formatting. Current defaults are Europe/Istanbul and TRY (ADR-0012). |
 | Accessibility | WCAG 2.1 AA target (React Aria based components). |
 | Observability | Structured JSON logs with request ID and organization ID; health endpoints. |
 | Portability | Docker images; deployable on a Linux VPS; no vendor lock-in for core data. |

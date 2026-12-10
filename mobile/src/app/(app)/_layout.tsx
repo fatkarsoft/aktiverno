@@ -1,12 +1,12 @@
 import { Redirect, Stack } from 'expo-router';
 import { Spinner } from 'heroui-native';
 import { Screen } from '@/components/screen';
-import { useSession } from '@/lib/session';
+import { destinationOf, useSession } from '@/lib/session';
 
 /** Signed-in screens: leaving the session (sign-out, expired or revoked session) returns to the sign-in screen. */
 export default function SignedInLayout() {
-  const { signedIn, loading } = useSession();
-  if (!signedIn && loading) {
+  const { signedIn, loading, me } = useSession();
+  if (loading) {
     return (
       <Screen className="items-center justify-center">
         <Spinner />
@@ -14,5 +14,19 @@ export default function SignedInLayout() {
     );
   }
   if (!signedIn) return <Redirect href="/sign-in" />;
-  return <Stack screenOptions={{ headerShown: false }} />;
+  if (!me) return <Redirect href="/" />;
+  const destination = destinationOf(me);
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={destination === 'provider' || destination === 'agency'}>
+        <Stack.Screen name="(tabs)" />
+      </Stack.Protected>
+      <Stack.Protected guard={destination === 'web-only'}>
+        <Stack.Screen name="web-only" />
+      </Stack.Protected>
+      <Stack.Protected guard={destination === 'no-organization'}>
+        <Stack.Screen name="no-organization" />
+      </Stack.Protected>
+    </Stack>
+  );
 }

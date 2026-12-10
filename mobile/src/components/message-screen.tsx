@@ -1,7 +1,7 @@
 import { Button, Text } from 'heroui-native';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { tr } from '@/i18n/tr';
+import { messages } from '@/i18n';
 import { useSession } from '@/lib/session';
 import { Screen } from './screen';
 
@@ -19,7 +19,7 @@ export function MessageScreen({ title, body, children }: { title: string; body: 
       <View className="gap-3">
         {children}
         <Button testID="sign-out" variant="outline" onPress={() => void signOut()}>
-          {tr.signOut}
+          {messages.signOut}
         </Button>
       </View>
     </Screen>

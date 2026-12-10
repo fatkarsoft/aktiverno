@@ -26,6 +26,10 @@ pnpm export      # bundle for iOS and Android (as CI does)
 
 The theme test runs with the web's unit tests (`pnpm test` in the root): `src/ui/styles/mobile-theme.test.ts`.
 
+Run `pnpm mobile:api` at the repository root after changing a mobile endpoint's OpenAPI response. CI checks the committed types with `pnpm mobile:api --check`. Screens import the active catalogue from `src/i18n/index.ts`. Turkish is the current locale.
+
+Workspace tabs use the active membership and effective permissions from `/me`. Bookings opens first. Provider staff with creation or approval access get the respective tabs. Agencies can access their requests and browse organizations with availability access. The new booking, approval, directory and request screens reserve routes for subsequent milestones.
+
 ## Android emulator end-to-end run
 
 ```text

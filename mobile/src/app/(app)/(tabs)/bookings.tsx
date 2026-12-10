@@ -4,11 +4,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, FlatList, RefreshControl, View } from 'react-native';
 import { BookingStatusChip } from '@/components/booking-status-chip';
 import { Screen } from '@/components/screen';
-import { problemMessage, tr } from '@/i18n/tr';
-import { api } from '@/lib/api';
+import { problemMessage, messages } from '@/i18n';
+import { readApi } from '@/lib/api';
 import { todayInIstanbul } from '@/lib/config';
 import { activeMembership, useSession } from '@/lib/session';
-import type { Booking, BookingPage } from '@/lib/types';
+import type { Booking } from '@/lib/types';
 
 const timeOf = (wall: string) => wall.slice(11, 16);
 
@@ -25,7 +25,7 @@ export default function Bookings() {
 
   const load = useCallback(async () => {
     const day = todayInIstanbul();
-    const result = await api<BookingPage>(`/bookings?from=${day}&to=${day}&limit=100`);
+    const result = await readApi('/bookings', new URLSearchParams({ from: day, to: day, limit: '100' }));
     if (result.ok) {
       setBookings([...result.data.data].sort((a, b) => a.start.localeCompare(b.start)));
       setError(null);
@@ -54,12 +54,12 @@ export default function Bookings() {
       <View className="flex-row items-center justify-between py-4">
         <View className="flex-1 gap-0.5">
           <Text testID="bookings-title" type="h4">
-            {isAgency ? tr.bookings.agencyTitle : tr.bookings.title}
+            {isAgency ? messages.bookings.agencyTitle : messages.bookings.title}
           </Text>
           <Text className="text-muted">{membership?.name}</Text>
         </View>
         <Button testID="sign-out" size="sm" variant="ghost" onPress={() => void signOut()}>
-          {tr.signOut}
+          {messages.signOut}
         </Button>
       </View>
       {bookings === null && !error ? (
@@ -74,7 +74,7 @@ export default function Bookings() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
           ListHeaderComponent={error ? <Text className="text-danger">{error}</Text> : undefined}
           ListEmptyComponent={
-            error ? undefined : <Text className="py-8 text-center text-muted">{tr.bookings.empty}</Text>
+            error ? undefined : <Text className="py-8 text-center text-muted">{messages.bookings.empty}</Text>
           }
           renderItem={({ item }) => (
             <Card testID={`booking-${item.number}`}>
@@ -89,8 +89,8 @@ export default function Bookings() {
                   #{item.number} · {item.activityName}
                 </Card.Title>
                 <Card.Description>
-                  {item.leadGuestName} · {item.units > 0 ? `${tr.bookings.vehicles(item.units)}, ` : ''}
-                  {tr.bookings.people(item.participants)}
+                  {item.leadGuestName} · {item.units > 0 ? `${messages.bookings.vehicles(item.units)}, ` : ''}
+                  {messages.bookings.people(item.participants)}
                 </Card.Description>
                 <Card.Description>{isAgency ? item.providerName : (item.agencyName ?? '')}</Card.Description>
               </Card.Body>

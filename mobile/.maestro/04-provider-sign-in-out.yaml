@@ -13,5 +13,16 @@ tags: [smoke]
     timeout: 20000
 - assertNotVisible: 'Bir şeyler ters gitti. Lütfen tekrar deneyin.'
 - takeScreenshot: 04-provider-bookings
+- assertNotVisible:
+    id: tab-providers
+- tapOn:
+    id: tab-newBooking
+- assertVisible:
+    id: message-title
+- tapOn:
+    id: tab-approvals
+- assertVisible: 'Bu özellik sonraki sürümde kullanıma açılacak.'
+- tapOn:
+    id: tab-bookings
 - runFlow: subflows/sign-out.yaml
 - takeScreenshot: 04-provider-signed-out
