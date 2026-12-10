@@ -38,5 +38,7 @@ Starts the AVD if needed (`-Avd`, `-Device`, `-Sdk` parameters; defaults: `Araba
 `com.aktiverno.app`, and runs the Maestro flows in `.maestro/` when Maestro is installed. Everything is written to
 `mobile/e2e-results/<timestamp>/` (`summary.md`, step logs, `logcat*.txt`, screenshots, Maestro report).
 `-SkipBuild` reuses the last APK. The APK is built in a copy of `mobile/` under `C:\akt` (`-BuildRoot`), because
-Windows' 260-character path limit breaks the native builds under longer paths. In VS Code the same run is the task
+Windows' 260-character path limit breaks the native builds under longer paths. One-time setup on Windows (docs.expo.dev/troubleshooting/windows-long-paths): `LongPathsEnabled=1` (administrator
+PowerShell, then restart) and CMake 3.31.6 in Android Studio (SDK Tools, Show Package Details); the script passes
+`-Pandroid.cmakeVersion=3.31.6` to Gradle. In VS Code the same run is the task
 "Android E2E (mobile)" (Terminal → Run Task).

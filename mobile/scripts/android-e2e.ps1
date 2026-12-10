@@ -19,6 +19,7 @@ param(
   [int]$ApiPort = 3030,
   [int]$MetroPort = 8081,
   [string]$BuildRoot = "$env:SystemDrive\akt",
+  [string]$CmakeVersion = '3.31.6',
   [switch]$SkipBuild
 )
 
@@ -124,6 +125,16 @@ try {
   # in a copy of mobile\ under a short real path ($BuildRoot). A drive letter (subst) does not work: Node resolves it
   # back to the long path and Gradle then sees two roots. Sources are mirrored on every run; node_modules and the
   # generated android\ folder stay there between runs.
+  # Even the short copy exceeds 260 characters in the codegen builds (gesture handler, safe area), so long paths have
+  # to work: Windows LongPathsEnabled=1 plus CMake 3.31.6 from the Android SDK (its Ninja 1.12 supports long paths;
+  # the default CMake 3.22.1 ships Ninja 1.10). See docs.expo.dev/troubleshooting/windows-long-paths.
+  $longPaths = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -ErrorAction SilentlyContinue).LongPathsEnabled
+  $cmakeDir = Join-Path $Sdk "cmake\$CmakeVersion"
+  if (-not $SkipBuild) {
+    if ($longPaths -ne 1) { Write-Step 'long paths' 'FAILED' 'LongPathsEnabled is not 1 (enable it as administrator and restart Windows)'; throw 'long paths' }
+    if (-not (Test-Path (Join-Path $cmakeDir 'bin\ninja.exe'))) { Write-Step 'cmake' 'FAILED' "CMake $CmakeVersion missing in $Sdk\cmake (Android Studio > SDK Tools > CMake, Show Package Details)"; throw 'cmake' }
+    Write-Step 'long paths' 'OK' "LongPathsEnabled=1, CMake $CmakeVersion"
+  }
   $buildMobile = Join-Path $BuildRoot 'mobile'
   $apk = Join-Path $buildMobile 'android\app\build\outputs\apk\debug\app-debug.apk'
   if (-not $SkipBuild) {
@@ -136,7 +147,11 @@ try {
     # Only the emulator's CPU type (x86_64 on a PC emulator): a fraction of the native build time.
     $abi = "$(Adb @('shell', 'getprop', 'ro.product.cpu.abi'))".Trim()
     $gradle = Join-Path $buildMobile 'android\gradlew.bat'
-    $gradleArgs = @('assembleDebug', '--console=plain', "-PreactNativeArchitectures=$abi")
+    # Native caches from a build with the old CMake keep its paths: start them over.
+    foreach ($cache in @('android\app\.cxx', 'android\app\build')) {
+      Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $buildMobile $cache)
+    }
+    $gradleArgs = @('assembleDebug', '--console=plain', "-PreactNativeArchitectures=$abi", "-Pandroid.cmakeVersion=$CmakeVersion")
     if ((Invoke-Logged 'gradle-assembleDebug' $gradle $gradleArgs (Join-Path $buildMobile 'android')) -ne 0) { Write-Step 'gradle assembleDebug' 'FAILED' "abi $abi, see gradle-assembleDebug.log"; throw 'gradle' }
   }
   if (-not (Test-Path $apk)) { Write-Step 'apk' 'FAILED' "not found: $apk"; throw 'apk' }
