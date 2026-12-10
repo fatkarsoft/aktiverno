@@ -39,7 +39,7 @@ All ADRs (0001–0010) are `Proposed`.
 2026-12-10: M2 local production build and mobile exports passed; M1 local production build and Android/iOS exports passed. Previous M0 PR #52 CI `verify`, `docker` and `mobile` ✓; local `pnpm build` ✓; mobile `pnpm export` ✓ for iOS and Android.
 
 ## Last verified test status
-2026-12-10: M2 Android Expo Go 5/5 on two runs including completion/no-show, 162 unit and 111 integration tests passed. M1 Android Expo Go Maestro 5/5 ✓; mobile typecheck and generated response check ✓; root `pnpm check` ✓ (35 files / 160 tests); PostgreSQL integration 18 files / 111 tests ✓.
+2026-12-10: M3 Android creation verified for both organization kinds, 168 unit and 111 integration tests passed. M2 Android Expo Go 5/5 on two runs including completion/no-show, 162 unit and 111 integration tests passed. M1 Android Expo Go Maestro 5/5 ✓; mobile typecheck and generated response check ✓; root `pnpm check` ✓ (35 files / 160 tests); PostgreSQL integration 18 files / 111 tests ✓.
 
 ## Next recommended action
-Verify M3 provider and agency writes on Android and complete the PR review.
+M3 verified on Android and in PostgreSQL. Next: SPR-015-T005, provider approval and rejection of agency booking and change requests.
