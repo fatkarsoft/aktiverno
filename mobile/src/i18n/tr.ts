@@ -57,7 +57,7 @@ export const tr = {
     requestTitle: 'Yeni randevu talebi',
     counts: 'Araç ve kişi sayılarını kontrol edin.',
     guestError: 'Misafir adını ve telefon numarasını kontrol edin.',
-    amount: 'Geçerli bir toplam fiyat girin.',
+    amount: 'Toplam fiyatı 1250 veya 1250,50 biçiminde girin.',
     uncertain: 'İşlemin sonucu alınamadı. Aynı işlemi güvenle tekrar deneyebilirsiniz.',
     readOnly: 'Bu hesapla randevu talebi gönderemezsiniz.',
     dayLabel: (day: string) => day.split('-').reverse().join('.'),

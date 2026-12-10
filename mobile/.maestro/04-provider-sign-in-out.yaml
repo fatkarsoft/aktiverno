@@ -33,6 +33,7 @@ tags: [smoke]
     id: tab-providers
 - tapOn:
     id: tab-newBooking
+    retryTapIfNoChange: true
 - assertVisible:
     id: booking-form-title
 - runFlow:

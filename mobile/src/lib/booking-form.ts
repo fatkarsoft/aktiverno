@@ -18,7 +18,7 @@ export function shiftDay(day: string, delta: number) {
 
 function priceMinor(value: string) {
   const raw = value.trim();
-  const grouped = /^[1-9]\d{0,2}(\.\d{3})+(,\d{1,2})?$/.test(raw);
+  const grouped = /^[1-9]\d{0,2}(\.\d{3})+,\d{1,2}$/.test(raw);
   const normalized = (grouped ? raw.replaceAll('.', '') : raw).replace(',', '.');
   if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return NaN;
   return Math.round(Number(normalized) * 100);
@@ -38,7 +38,13 @@ export function bookingPayload(activityId: string, slot: Slot, fields: GuestFiel
     return { ok: false as const, error: 'counts' as const };
   const name = fields.name.trim(),
     phone = fields.phone.trim();
-  if (name.length < 2 || name.length > 120 || phone.replace(/\D/g, '').length < 5 || !/^[+0-9 ()-]{5,40}$/.test(phone))
+  if (
+    name.length < 2 ||
+    name.length > 120 ||
+    phone.replace(/\D/g, '').length < 5 ||
+    phone.length > 40 ||
+    !/^\+?[0-9 ()-]+$/.test(phone)
+  )
     return { ok: false as const, error: 'guestError' as const };
   const totalMinor = priceMinor(fields.total);
   if (!agency && (!Number.isSafeInteger(totalMinor) || totalMinor > 1_000_000_000))

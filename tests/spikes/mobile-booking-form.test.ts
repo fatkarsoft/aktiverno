@@ -29,9 +29,11 @@ it('rejects invalid capacity, guest, people and price inputs', () => {
     { people: '0' },
     { phone: 'wrong' },
     { phone: '-----' },
+    { phone: '12+345' },
     { total: '' },
     { total: '-1' },
     { total: '0.500' },
+    { total: '1.250' },
     { total: '01.250' },
     { total: '10000001' },
   ])
@@ -45,5 +47,12 @@ it('lets the server evaluate capacity that changed after selection', () => {
   expect(bookingPayload('id', { ...slot, remaining: 1 }, fields, false)).toMatchObject({
     ok: true,
     body: { units: 2 },
+  });
+});
+
+it('accepts decimal entry and a formatted international guest number', () => {
+  expect(bookingPayload('id', slot, { ...fields, total: '1.25', phone: '+90 (555) 000-0000' }, false)).toMatchObject({
+    ok: true,
+    body: { totalMinor: 125 },
   });
 });
