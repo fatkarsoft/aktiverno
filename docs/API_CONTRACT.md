@@ -52,6 +52,8 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 |---|---|---|---|
 | `GET /me` | `{ user, memberships[], activeOrganizationId, permissions[] }` (Sprint 3) | U | – |
 | `POST /me/active-organization` | Switch active organization `{ organizationId }` → 204; non-member → 404 | U | membership |
+| `POST /me/devices` | Mobile app (ADR-0017): register this phone for push `{ token: ExponentPushToken[…], platform: ios\|android }` → 204, bound to the current session (same token again: moved/updated); other tokens → 422 | U | signed in |
+| `DELETE /me/devices` | Stop push to the phone of the current session → 204 (signing out does the same) | U | signed in |
 | `GET /organizations` | My organizations (created by the platform admin, ADR-0012) | U | – |
 | `GET/PATCH /organization` | Active organization profile (GET: any member, incl. own roles/permissions); PATCH cannot change `kind` (422) | O/P | PATCH: `organization:update` |
 | `GET /organization/support-accesses?[cursor][&limit]` | Who from Aktiverno opened support access, when and why, newest first, paged `{data, nextCursor}` (ADR-0013, S11) | O/P | `audit:read` |

@@ -12,6 +12,7 @@ describe('OpenAPI document', () => {
       '/api/health/ready',
       '/api/v1/me',
       '/api/v1/me/active-organization',
+      '/api/v1/me/devices',
       '/api/v1/organizations',
       '/api/v1/admin/organizations',
       '/api/v1/admin/organizations/{id}',

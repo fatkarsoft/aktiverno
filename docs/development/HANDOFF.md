@@ -5,7 +5,7 @@ Claude Code (Opus 5.5), 2026-12-11, continuing SPR-015-T005 after OpenAI Codex r
 Codex — SPR-015-T005 mobile provider decisions). The owner confirmed Turkish for the current release and catalogue-based support for future languages.
 
 ## Current Branch
-`feat/mobile-approvals` from merged PR #56 (`a969ea4`). No review-bot commits in the last ten commits at startup.
+`feat/mobile-push` from `main` `847a793` (PR #57 merged).
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -18,6 +18,21 @@ Codex — SPR-015-T005 mobile provider decisions). The owner confirmed Turkish f
 
 ## Current Task
 SPR-015-T005: provider decision queue for pending agency bookings and requested changes. Approval and rejection follow effective permissions. All four decision endpoints accept an optional expectedVersion and verify it after locking the tenant-scoped booking. Mobile submits the reviewed version; existing callers can omit it. No new packages or database migration. Device verification uses a separately migrated and seeded local database.
+
+## M5 checkpoint (2026-12-11, Claude Code) — SPR-015-T006 IN_PROGRESS
+- Server: `push_device` (identity; migration `20261210223551_push_devices`, cascades with user and session),
+  `POST/DELETE /api/v1/me/devices`, `AuthenticatedContext.sessionId`, `src/infrastructure/push/push.ts`
+  (`expo-server-sdk` 8.0.0; test seam `setPushSenderForTests`), booking-notification handler pushes after the emails
+  (best effort, `DeviceNotRegistered` tokens deleted), `bookingPush` = email subject (number only). Optional
+  `EXPO_ACCESS_TOKEN`.
+- App: `expo-notifications` (loaded only outside Expo Go) + `expo-device`; `src/lib/push.ts` registers once per session
+  after `/me`, `DELETE` before sign-out, notification tap → `/booking/[id]`; app.json plugin with channel `bookings`.
+- Checks: `pnpm check` ✓ (172 unit), `pnpm test:integration` ✓ (19 files, 116; `push.int.test.ts` 4), `pnpm build` ✓,
+  `pnpm mobile:api --check` ✓, mobile `tsc` ✓ and `expo export` iOS+Android ✓.
+- Not verified: delivery to a phone. Needs the owner: `npx eas init` in `mobile/`, FCM V1 credentials (Android) and an
+  APNs key (iOS, paid Apple Developer account) in EAS, then a development build. Owner after pulling: `pnpm install`
+  (root: expo-server-sdk), `pnpm db:migrate` + `pnpm db:generate`, `pnpm --dir mobile install`.
+- Still open from M4: the Android run of the approval decisions (fixture requests needed).
 
 ## M4 checkpoint (2026-12-11, Claude Code)
 Codex left PR #57 (`7e75791`) open with an uncommitted change in the owner's clone: the decision queue

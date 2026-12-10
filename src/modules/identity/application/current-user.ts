@@ -21,6 +21,8 @@ export type CurrentUser = {
 export type AuthenticatedContext = RequestContext & {
   user: CurrentUser;
   sessionActiveOrganizationId: string | null;
+  /** The session of this request (set by `authenticate`; absent for contexts built outside a request, e.g. the seed). */
+  sessionId?: string;
   headers: Headers;
 };
 
@@ -32,11 +34,15 @@ export async function getCurrentUser(headers: Headers): Promise<CurrentUser | nu
 /** The signed-in user plus the session's stored active organization (unvalidated). */
 export async function getCurrentSession(
   headers: Headers,
-): Promise<{ user: CurrentUser; activeOrganizationId: string | null } | null> {
+): Promise<{ user: CurrentUser; activeOrganizationId: string | null; sessionId: string } | null> {
   const session = await auth().api.getSession({ headers });
   // Blocking revokes sessions; this also covers a request racing the revocation.
   if (!session || session.user.disabledAt) return null;
-  return { user: toCurrentUser(session.user), activeOrganizationId: session.session.activeOrganizationId ?? null };
+  return {
+    user: toCurrentUser(session.user),
+    activeOrganizationId: session.session.activeOrganizationId ?? null,
+    sessionId: session.session.id,
+  };
 }
 
 function toCurrentUser(user: {
@@ -72,6 +78,7 @@ export async function authenticate(
     locale: 'tr',
     user: session.user,
     sessionActiveOrganizationId: session.activeOrganizationId,
+    sessionId: session.sessionId,
     headers: request.headers,
   };
 }

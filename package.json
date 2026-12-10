@@ -47,6 +47,7 @@
     "@pubb/sdk": "0.3.0",
     "@untitledui/icons": "0.0.23",
     "better-auth": "1.7.30",
+    "expo-server-sdk": "8.0.0",
     "next": "16.5.1",
     "next-intl": "4.16.4",
     "next-themes": "0.4.6",

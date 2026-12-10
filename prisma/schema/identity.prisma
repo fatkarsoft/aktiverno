@@ -20,6 +20,7 @@ model User {
   accounts        Account[]
   memberships     Member[]
   invitationsSent Invitation[]
+  pushDevices     PushDevice[]
 
   @@map("user")
 }
@@ -36,6 +37,7 @@ model Session {
   user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  pushDevices          PushDevice[]
 
   @@index([userId])
   @@map("session")
@@ -72,4 +74,25 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+/// A phone that receives push notifications for a signed-in user (ADR-0017, SPR-015-T006). Bound to the session that
+/// registered it: signing out, revoking or blocking (sessions deleted) removes the device with the session. The Expo
+/// push token is not a credential for our API; it only lets Expo deliver to that app install.
+model PushDevice {
+  id        String   @id
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId String   @map("session_id")
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  /// Expo push token (`ExponentPushToken[...]`); one row per app install.
+  token     String   @unique
+  /// `ios` or `android` (validated at the API).
+  platform  String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([sessionId])
+  @@map("push_device")
 }

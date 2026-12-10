@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { readApi, type Problem } from './api';
 import { authClient } from './auth-client';
+import { unregisterPush } from './push';
 import type { Me, Membership } from './types';
 
 /** Where a signed-in user belongs (ADR-0017): same rules as the web's workspace redirect. */
@@ -21,6 +22,8 @@ type SessionState = {
   loading: boolean;
   me: Me | null;
   problem: Problem | null;
+  /** Identifies the current sign-in (changes when another user signs in on this phone). */
+  sessionId: string | null;
   reload: () => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -53,6 +56,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // The local session is cleared even when the server cannot be reached (the Expo client drops the stored cookie
   // before the request); the signed-in layout then returns to the sign-in screen.
   const signOut = useCallback(async () => {
+    await unregisterPush(); // while the session still exists
     try {
       const result = await authClient.signOut();
       if (result.error && __DEV__) console.warn(`[auth] sign-out → ${result.error.status} ${result.error.code ?? ''}`);
@@ -65,7 +69,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const loading = session.isPending || (signedIn && !me && !problem) || loadingMe;
   return (
-    <SessionContext.Provider value={{ signedIn, loading, me, problem, reload, signOut }}>
+    <SessionContext.Provider
+      value={{ signedIn, loading, me, problem, sessionId: session.data?.session.id ?? null, reload, signOut }}
+    >
       {children}
     </SessionContext.Provider>
   );

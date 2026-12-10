@@ -1,13 +1,16 @@
 import { serverEnv } from '@/config/env';
 import { db } from '@/infrastructure/database/client';
 import { mailer } from '@/infrastructure/email/mailer';
+import { logger } from '@/infrastructure/logging/logger';
+import { pushSender } from '@/infrastructure/push/push';
 import type { OutboxHandler } from '@/infrastructure/outbox/outbox';
 import { channels, realtime } from '@/infrastructure/realtime/realtime';
 import { activityNames } from '@/modules/catalog';
+import { forgetPushTokens, pushTokensOf } from '@/modules/identity';
 import { membersWithPermission, organizationNames } from '@/modules/organizations';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime } from '@/shared/zoned-time';
-import { bookingEmail, formatWallTime, type BookingEmailData } from './booking-emails';
+import { bookingEmail, bookingPush, formatWallTime, type BookingEmailData } from './booking-emails';
 import { CAPACITY_ACTIONS, NOTIFY_EVENT, REALTIME_EVENT } from './booking-events';
 
 /**
@@ -115,7 +118,40 @@ const notifyOtherParty: OutboxHandler = async (event) => {
     const message = bookingEmail(action, audience, { ...base, to: recipient.email });
     if (message) await mailer().send(message);
   }
+  await pushToPhones(
+    recipients.map((r) => r.userId),
+    bookingPush(action, audience, { ...base, to: '' }),
+    booking.id,
+    event.id,
+  );
 };
+
+/**
+ * Push to the recipients' phones (ADR-0017), after the emails. Best effort: a push failure is logged and never fails
+ * the event, so a retry cannot repeat emails that were already sent. Tokens Expo reports as gone are forgotten.
+ */
+async function pushToPhones(
+  userIds: string[],
+  copy: { title: string; body: string } | null,
+  bookingId: string,
+  eventId: string,
+) {
+  if (!copy) return;
+  try {
+    const tokens = await pushTokensOf(userIds);
+    if (tokens.length === 0) return;
+    const results = await pushSender().send(tokens.map((to) => ({ to, ...copy, data: { bookingId } })));
+    await forgetPushTokens(results.filter((r) => r.status === 'invalid-token').map((r) => r.token));
+    const failed = results.filter((r) => r.status === 'error').length;
+    if (failed > 0) logger.warn({ event: 'push.failed', outboxId: eventId, failed }, 'push not accepted by Expo');
+  } catch (error) {
+    // Class name only: SDK errors can echo tokens.
+    logger.warn(
+      { event: 'push.failed', outboxId: eventId, error: error instanceof Error ? error.name : 'UnknownError' },
+      'push failed',
+    );
+  }
+}
 
 export const bookingOutboxHandlers: Record<string, OutboxHandler> = {
   [REALTIME_EVENT]: publishBookingChange,

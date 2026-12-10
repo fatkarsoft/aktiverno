@@ -152,3 +152,16 @@ export function bookingEmail(
       `<p style="color:#667085">${footer}</p>`,
   };
 }
+
+/**
+ * Push text for the same events (ADR-0017): the email subject only, which names the booking by its number. No guest,
+ * activity or organization names: Expo may see push contents. Null = no push for this action.
+ */
+export function bookingPush(
+  action: string,
+  audience: 'PROVIDER' | 'AGENCY',
+  d: BookingEmailData,
+): { title: string; body: string } | null {
+  const copy = action === 'booking.cancelled' ? cancellationCopy(audience, d) : copyFor(action, d);
+  return copy ? { title: 'Aktiverno', body: copy.subject } : null;
+}

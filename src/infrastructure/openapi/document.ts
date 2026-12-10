@@ -10,6 +10,7 @@ import {
   setActiveOrganizationSchema,
   updateOrganizationSchema,
 } from '@/modules/organizations';
+import { registerPushDeviceSchema } from '@/modules/identity';
 import {
   cancelBookingSchema,
   changeSlotSchema,
@@ -209,6 +210,30 @@ export function buildOpenApiDocument(serverUrl = '/') {
             '403': problemResponse('Cross-origin request.'),
             '404': problemResponse('Not a member of that organization (NOT_FOUND).'),
             '422': problemResponse('Invalid body (VALIDATION_FAILED).'),
+          },
+        },
+      },
+      '/api/v1/me/devices': {
+        post: {
+          operationId: 'registerPushDevice',
+          tags: ['identity'],
+          summary: 'Register this phone for push notifications (mobile app, bound to the current session)',
+          requestBody: jsonBody(registerPushDeviceSchema),
+          responses: {
+            '204': { description: 'Registered (the same token again updates it).' },
+            '401': problemResponse('Not signed in.'),
+            '403': problemResponse('Cross-origin request.'),
+            '422': problemResponse('Not an Expo push token or unknown platform (VALIDATION_FAILED).'),
+          },
+        },
+        delete: {
+          operationId: 'unregisterPushDevices',
+          tags: ['identity'],
+          summary: 'Stop push to the phone of the current session (signing out does the same)',
+          responses: {
+            '204': { description: 'Removed.' },
+            '401': problemResponse('Not signed in.'),
+            '403': problemResponse('Cross-origin request.'),
           },
         },
       },

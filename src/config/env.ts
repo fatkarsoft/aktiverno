@@ -30,6 +30,11 @@ const envSchema = z.object({
     (v) => (v === '' ? undefined : v),
     z.url({ protocol: /^https?$/ }).default('https://api.pubb.io'),
   ),
+  /**
+   * Expo push service (ADR-0017). Optional: only needed when "enhanced push security" is turned on for the Expo
+   * project. Server-only — never in NEXT_PUBLIC_* variables or the app.
+   */
+  EXPO_ACCESS_TOKEN: optional(z.string().min(1)),
   /** Public app key; also the prefix of channel signatures. */
   NEXT_PUBLIC_PUBB_APP_KEY: optional(z.string().min(1)),
 });
