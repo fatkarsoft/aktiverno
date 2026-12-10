@@ -21,3 +21,17 @@ export function decisionRequest(
   if (!Number.isSafeInteger(totalMinor) || totalMinor > 1_000_000_000) return { error: 'price' } as const;
   return { action: change ? 'change/approve' : 'confirm', body: { ...version, totalMinor } } as const;
 }
+
+/**
+ * The total a change approval without an entered amount keeps (the server's `priceAfter`, booking-lifecycle.ts):
+ * a booking priced per person moving to a vehicle count keeps its agreed total; otherwise the saved rate times the
+ * requested vehicles (or people). `null` when there is no rate: an amount must be entered.
+ */
+export function blankApprovalTotal(
+  booking: Pick<Booking, 'units' | 'unitPriceMinor' | 'totalMinor' | 'pendingChange'>,
+): number | null {
+  const change = booking.pendingChange;
+  if (!change || booking.unitPriceMinor === null || booking.totalMinor === null) return null;
+  if (booking.units === 0 && change.units > 0) return booking.totalMinor;
+  return booking.unitPriceMinor * (change.units > 0 ? change.units : change.participants);
+}

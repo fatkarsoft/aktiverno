@@ -4,7 +4,7 @@ import { FlatList, KeyboardAvoidingView, Platform, RefreshControl, View } from '
 import { Screen } from '@/components/screen';
 import { messages, problemMessage } from '@/i18n';
 import { api, readApi, type ApiResult } from '@/lib/api';
-import { decisionRequest, type Decision } from '@/lib/approval';
+import { blankApprovalTotal, decisionRequest, type Decision } from '@/lib/approval';
 import { shiftDay } from '@/lib/booking-form';
 import { todayInIstanbul } from '@/lib/config';
 import { useSession } from '@/lib/session';
@@ -46,7 +46,7 @@ type Editor = { id: string; version: number; decision: Decision; value: string }
 
 export default function Approvals() {
   const { me } = useSession();
-  const { data, error, refreshing, refresh, acceptWrite } = useBookingRead(loadQueue);
+  const { data, error, refreshing, refresh, refreshIfFocused, acceptWrite } = useBookingRead(loadQueue);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [validation, setValidation] = useState<string | null>(null);
@@ -92,11 +92,11 @@ export default function Approvals() {
           result.problem.status === 0 || result.problem.status >= 500 ? t.unknown : problemMessage(result.problem),
         );
       }
-      await refresh();
+      await refreshIfFocused();
     } catch {
       setEditor(null);
       setNotice(t.unknown);
-      await refresh();
+      await refreshIfFocused();
     } finally {
       sending.current = false;
       setBusy(false);
@@ -127,6 +127,8 @@ export default function Approvals() {
             const active = editor?.id === b.id && editor.version === b.version ? editor : null;
             const expiry = change?.holdExpiresAt ?? b.holdExpiresAt;
             const disabled = busy || refreshing || !!error;
+            // What a blank amount approves, computed like the server (shown before saving).
+            const blankTotal = change ? blankApprovalTotal(b) : null;
             return (
               <Card testID={'approval-' + b.number}>
                 <Card.Header>
@@ -173,8 +175,10 @@ export default function Approvals() {
                           }}
                         />
                       </TextField>
-                      {active.decision === 'approve' && change && b.unitPriceMinor !== null && (
-                        <Text>{t.preserveRate}</Text>
+                      {active.decision === 'approve' && blankTotal !== null && (
+                        <Text testID="approval-blank-total">
+                          {t.preserveRate(messages.detail.price(blankTotal, b.currency))}
+                        </Text>
                       )}
                       {validation && <Text className="text-danger">{validation}</Text>}
                       <Button testID="approval-save" isDisabled={disabled} onPress={() => void submit(b)}>

@@ -1,7 +1,8 @@
 # Agent Handoff
 
 ## Last Agent
-OpenAI Codex — SPR-015-T005 mobile provider decisions. The owner confirmed Turkish for the current release and catalogue-based support for future languages.
+Claude Code (Opus 5.5), 2026-12-11, continuing SPR-015-T005 after OpenAI Codex ran out of usage (before that: OpenAI
+Codex — SPR-015-T005 mobile provider decisions). The owner confirmed Turkish for the current release and catalogue-based support for future languages.
 
 ## Current Branch
 `feat/mobile-approvals` from merged PR #56 (`a969ea4`). No review-bot commits in the last ten commits at startup.
@@ -17,6 +18,20 @@ OpenAI Codex — SPR-015-T005 mobile provider decisions. The owner confirmed Tur
 
 ## Current Task
 SPR-015-T005: provider decision queue for pending agency bookings and requested changes. Approval and rejection follow effective permissions. All four decision endpoints accept an optional expectedVersion and verify it after locking the tenant-scoped booking. Mobile submits the reviewed version; existing callers can omit it. No new packages or database migration. Device verification uses a separately migrated and seeded local database.
+
+## M4 checkpoint (2026-12-11, Claude Code)
+Codex left PR #57 (`7e75791`) open with an uncommitted change in the owner's clone: the decision queue
+(`needsDecision=true`) now excludes requests whose hold expired (`pendingDecisionFilter`, shared with the start-page
+count) plus a regression assertion. That change is committed here. Inkspect round 1 on #57 (1 × P0, 3 × P2) fixed:
+- P0: no credentials in Maestro flows; `<ROLE>_EMAIL/_PASSWORD` come from `AKTIVERNO_E2E_*` or the local development
+  seed (`pnpm db:seed` refuses production). The seed accounts are local test fixtures, not a provisioned secret.
+- Blank-price change approval shows the total it keeps (`blankApprovalTotal`, mirrors the server's `priceAfter`:
+  rate × requested vehicles/people, per-person → vehicles keeps the agreed total).
+- Decision writes reconcile with a read only while the Approvals screen is focused (`refreshIfFocused`).
+- Booking rejection and change approval are also tested with the current version.
+Checks here: `pnpm check` ✓ (171 unit), `pnpm test:integration` ✓ (18 files, 112), `pnpm --dir mobile typecheck` ✓.
+Not done: the Android run of `mobile/.maestro/approvals/provider-decisions.yaml` (needs four fixture requests, see the
+flow's env: CONFIRM_BOOKING, REJECT_BOOKING, APPROVE_CHANGE, REJECT_CHANGE).
 
 ## M3 checkpoint
 SPR-015-T004 builds on the existing tenant-scoped availability and create APIs. Provider staff enter a total in TRY; agencies browse providers and request a booking without a price. A retry after an uncertain response uses the same idempotency key and body. No dependencies or migrations added. The local default database is missing the earlier 20261210120000 migration. Android fixture verification uses a separately migrated and seeded local database; the original database was left intact. Local `pnpm --dir mobile typecheck`, `pnpm --dir mobile export` (Android/iOS), `pnpm build`, `pnpm check` (166 tests), and `pnpm test:integration` (111 tests) passed. First Android run exposed a byte-array Metro health response on Windows. A subsequent run reached the agency form but Maestro’s keyboard dismissal navigated away. The test now uses the keyboard enter action. PR review follow-up rejects ambiguous leading-zero prices and defers the current capacity decision to the server; `pnpm exec vitest run tests/spikes/mobile-booking-form.test.ts` passed 5/5. Further regressions cover ambiguous decimal input and a misplaced plus in phone numbers; the final focused suite passed 6/6 and `pnpm check` passed 168/168. All five Android scenarios passed across two runs. With the emulator forwarding to the separate fixture API, `mobile/scripts/android-e2e.ps1 -Mode expo-go -ApiPort 3031 -MetroPort 8081 -CreateBookings` passed smoke, wrong password, agency and admin (4/5; first provider tab tap did not navigate). The targeted `maestro test -e CREATE_BOOKINGS=1 ... mobile/.maestro/04-provider-sign-in-out.yaml` passed 1/1 after enabling a conditional tap retry. Evidence: `mobile/e2e-results/20261210-213235/`, `mobile/e2e-results/m3-provider-verification/report.xml`, and `mobile/e2e-results/m3-merge-check.log`. A PostgreSQL read on the two synthetic mobile bookings verified PENDING with no price and CONFIRMED with total_minor 125000. Separate API verification: create 201, same key and payload 200 with the original ID, insufficient capacity 409. The emulator port forwarding was restored.

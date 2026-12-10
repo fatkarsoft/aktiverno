@@ -257,7 +257,18 @@ try {
   }
   if ($maestro) {
     $flows = Join-Path $MobileDir '.maestro'
-    $code = Invoke-Logged 'maestro' $maestro @('--device', $Device, 'test', '-e', "APP_ID=$AppId", '-e', "APP_URL=$appUrl", '-e', "COMPLETE_NUMBER=$CompleteBookingNumber", '-e', "NO_SHOW_NUMBER=$NoShowBookingNumber", '-e', "CREATE_BOOKINGS=$([int]$CreateBookings.IsPresent)", $flows, '--format', 'junit', '--output', (Join-Path $Out 'maestro-report.xml'), '--test-output-dir', (Join-Path $Out 'maestro'))
+    # Sign-in accounts come from the environment (AKTIVERNO_E2E_<ROLE>_EMAIL / _PASSWORD), never from the flows. Unset
+    # ones fall back to the local development seed (`pnpm db:seed`, development only), whose password is the email.
+    $accounts = @()
+    foreach ($role in @(@('PROVIDER', 'organizasyon'), @('AGENCY', 'acente'), @('ADMIN', 'admin'))) {
+      $email = [Environment]::GetEnvironmentVariable("AKTIVERNO_E2E_$($role[0])_EMAIL")
+      if (-not $email) { $email = "$($role[1])@aktiverno.test" }
+      $password = [Environment]::GetEnvironmentVariable("AKTIVERNO_E2E_$($role[0])_PASSWORD")
+      if (-not $password) { $password = $email }
+      $accounts += @('-e', "$($role[0])_EMAIL=$email", '-e', "$($role[0])_PASSWORD=$password")
+    }
+    $maestroArgs = @('--device', $Device, 'test') + $accounts + @('-e', "APP_ID=$AppId", '-e', "APP_URL=$appUrl", '-e', "COMPLETE_NUMBER=$CompleteBookingNumber", '-e', "NO_SHOW_NUMBER=$NoShowBookingNumber", '-e', "CREATE_BOOKINGS=$([int]$CreateBookings.IsPresent)", $flows, '--format', 'junit', '--output', (Join-Path $Out 'maestro-report.xml'), '--test-output-dir', (Join-Path $Out 'maestro'))
+    $code = Invoke-Logged 'maestro' $maestro $maestroArgs
     if ($code -eq 0) { Write-Step 'maestro' 'OK' 'all flows passed (maestro-report.xml)' } else { Write-Step 'maestro' 'FAILED' "exit $code, see maestro.log and maestro\" }
   } else {
     Write-Step 'maestro' 'SKIPPED' 'maestro not on PATH'

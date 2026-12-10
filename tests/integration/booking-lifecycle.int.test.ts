@@ -168,6 +168,26 @@ describe('booking lifecycle', () => {
       await call(postRejectChange, provider.jar, { id: b.id, body: { ...reject, expectedVersion: next.version } }),
     );
     expect(result).toMatchObject({ units: 1, totalMinor: 25000, pendingChange: null });
+
+    // The other two decisions with the current version (separate requests, since the decisions exclude each other).
+    const rejectNow = await requestBooking(agency.jar, provider.organizationId, slot(a.activityId, at('11:00'), 1));
+    expect(
+      await ok(
+        await call(postReject, provider.jar, {
+          id: rejectNow.id,
+          body: { ...reject, expectedVersion: rejectNow.version },
+        }),
+      ),
+    ).toMatchObject({ status: 'CANCELLED' });
+    const approveNow = await ok(await patch(agency.jar, b.id, { units: 2 }));
+    expect(
+      await ok(
+        await call(postApproveChange, provider.jar, {
+          id: b.id,
+          body: { ...price, expectedVersion: approveNow.version },
+        }),
+      ),
+    ).toMatchObject({ units: 2, totalMinor: 25000, pendingChange: null });
   });
 
   it('turns an agency change of a confirmed booking into a request: approve moves it, reject keeps it', async () => {
@@ -231,6 +251,8 @@ describe('booking lifecycle', () => {
       data: { holdExpiresAt: new Date(Date.now() - 1000) },
     });
     expect(await reasonOf(await call(postApproveChange, op.jar, { id: b.id, body: {} }))).toBe('HOLD_EXPIRED');
+    const queue = await ok(await call(listBookings, op.jar, { query: `from=${day}&to=${day}&needsDecision=true` }));
+    expect(queue.data).toEqual([]);
     await expireHeldBookings();
     expect(await db().bookingChange.count({ where: { bookingId: b.id, status: 'EXPIRED' } })).toBe(1);
     expect([await usedAt(a.poolId, '09:00'), await usedAt(a.poolId, '10:00')]).toEqual([2, 0]);

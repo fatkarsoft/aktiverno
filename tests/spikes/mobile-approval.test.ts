@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { decisionRequest } from '../../mobile/src/lib/approval';
+import { blankApprovalTotal, decisionRequest } from '../../mobile/src/lib/approval';
 import { workspaceTabs } from '../../mobile/src/lib/workspace-tabs';
 const pending = {
   status: 'PENDING' as const,
@@ -47,4 +47,11 @@ it('keeps a rate only for a change with an existing rate and rejects incomplete 
   expect(decisionRequest({ ...pending, agencyId: null }, 'approve', '50').error).toBe('NOT_PENDING');
   expect(workspaceTabs('PROVIDER', ['booking:cancel']).approvals).toBe(true);
   expect(workspaceTabs('AGENCY', ['booking:update', 'booking:cancel']).approvals).toBe(false);
+});
+it('shows the total a blank change approval keeps, as the server computes it', () => {
+  const rated = { ...change, units: 2, unitPriceMinor: 100_000, totalMinor: 200_000 };
+  expect(blankApprovalTotal(rated)).toBe(300_000); // 2 -> 3 vehicles at 1,000 TRY
+  expect(blankApprovalTotal({ ...rated, units: 0, totalMinor: 400_000 })).toBe(400_000); // per person -> vehicles
+  expect(blankApprovalTotal({ ...rated, unitPriceMinor: null })).toBeNull(); // typed total: an amount is required
+  expect(blankApprovalTotal({ ...rated, pendingChange: null })).toBeNull();
 });

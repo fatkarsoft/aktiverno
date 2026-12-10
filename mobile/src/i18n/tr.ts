@@ -79,7 +79,7 @@ export const tr = {
     approved: 'Talep onaylandı.',
     rejected: 'Talep reddedildi.',
     holdUntil: 'Karar için son zaman',
-    preserveRate: 'Mevcut fiyatlandırmayı kullanmak için tutarı boş bırakabilirsiniz.',
+    preserveRate: (total: string) => `Tutarı boş bırakırsanız onaylanacak toplam: ${total}`,
     unknown: 'İşlemin sonucu doğrulanamadı. Güncel durumu görmek için listeyi yenileyin.',
   },
   detail: {

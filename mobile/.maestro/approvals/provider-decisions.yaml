@@ -5,8 +5,8 @@ name: Provider decides pending agency bookings and changes
 - runFlow:
     file: ../subflows/sign-in.yaml
     env:
-      EMAIL: organizasyon@aktiverno.test
-      PASSWORD: organizasyon@aktiverno.test
+      EMAIL: ${PROVIDER_EMAIL}
+      PASSWORD: ${PROVIDER_PASSWORD}
 - tapOn:
     id: tab-approvals
     retryTapIfNoChange: true

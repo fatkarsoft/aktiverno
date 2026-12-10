@@ -64,3 +64,6 @@ Maestro report). The script exits non-zero when a setup step or Maestro flow fai
 Windows that needs a one-time setup, because the native builds exceed the 260-character path limit
 (docs.expo.dev/troubleshooting/windows-long-paths): `LongPathsEnabled=1` and CMake 3.31.6 in Android Studio. The APK is
 built in a copy under `C:\akt` (`-BuildRoot`); `-SkipBuild` reuses the last APK.
+
+Sign-in accounts for the flows come from `AKTIVERNO_E2E_<PROVIDER|AGENCY|ADMIN>_EMAIL` / `_PASSWORD`; unset ones use the
+local development seed (`pnpm db:seed`, development only). The flows contain no credentials.

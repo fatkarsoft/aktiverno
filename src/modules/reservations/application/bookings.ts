@@ -751,9 +751,7 @@ export async function listBookingsIn(
       ...(q.activityId ? { activityId: q.activityId } : {}),
       ...(q.partyId ? partyFilter(orgCtx, q.partyId) : {}),
       AND: [
-        ...(q.needsDecision === 'true'
-          ? [{ OR: [{ status: 'PENDING' as const }, { changes: { some: { status: 'PENDING' as const } } }] }]
-          : []),
+        ...(q.needsDecision === 'true' ? [pendingDecisionFilter()] : []),
         ...(q.q
           ? [
               {
@@ -783,17 +781,24 @@ const partyFilter = (orgCtx: OrganizationContext, partyId: string) =>
     ? { organizationId: partyId }
     : { agencyOrganizationId: partyId === 'direct' ? null : partyId };
 
-/** Pending agency requests waiting for this provider, oldest deadline first (for the provider's start page). */
+/** Requests the provider can still decide: pending bookings and pending changes whose hold has not expired. */
+function pendingDecisionFilter(): Prisma.BookingWhereInput {
+  const now = new Date();
+  return {
+    OR: [
+      { status: 'PENDING', holdExpiresAt: { gt: now } },
+      { status: 'CONFIRMED', changes: { some: { status: 'PENDING', holdExpiresAt: { gt: now } } } },
+    ],
+  };
+}
+
+/** Pending agency requests waiting for this provider. */
 export async function countPendingBookings(ctx: AuthenticatedContext): Promise<number> {
   const orgCtx = await authorizeForKind(ctx, 'PROVIDER', 'booking:read');
-  const now = new Date();
   return db().booking.count({
     where: {
       organizationId: orgCtx.organization.organizationId,
-      OR: [
-        { status: 'PENDING', holdExpiresAt: { gt: now } },
-        { status: 'CONFIRMED', changes: { some: { status: 'PENDING', holdExpiresAt: { gt: now } } } },
-      ],
+      ...pendingDecisionFilter(),
     },
   });
 }
