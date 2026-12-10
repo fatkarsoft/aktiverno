@@ -37,7 +37,12 @@ SPR-013-T005 → IN_REVIEW: retire the session / per-person model (ADR-0016).
   notifications, reports, dashboard, platform-admin rewritten; sessions and simple-activities tests removed.
 - Docs: ADR-0016, API_CONTRACT, DATABASE_DESIGN, FUNCTIONAL_REQUIREMENTS, BUSINESS_RULES, ARCHITECTURE, PRODUCT_REQUIREMENTS,
   TESTING_STRATEGY, CHANGELOG.
-- Commands: `pnpm check` ✓ (33 files, 151 unit); `pnpm test:integration` ✓ (17 files, 101 tests); `pnpm build` ✓;
+- PR #41 review (Inkspect 9 × P2/3 × P3, Codex 1 × P2) fixed in the same PR: count-only changes and approvals keep the
+  stored interval (`plan(..., keep)`); optional `end` check → 409 `SLOT_CHANGED`; edit availability shows the saved
+  interval and credits a confirmed agency booking only there; legacy per-person bookings (guest-only edits, no billed
+  people change → `PARTICIPANTS_BILLED`, conversion keeps the total, per-person label in the form); OpenAPI texts;
+  tests with whole-week dates and distinct units/people.
+- Commands: `pnpm check` ✓ (33 files, 151 unit); `pnpm test:integration` ✓ (17 files, 104 tests); `pnpm build` ✓;
   `prisma migrate diff` (DB vs schema) empty after applying the migration to the sandbox dev DB (activities kept their pools).
   Playwright (system Chrome) as atv@ and acente@: start page, activity editor, booking detail, new booking + edit (own
   vehicles counted as free), occupancy report, agency provider page — no page errors.

@@ -25,6 +25,8 @@ const REASONS = [
   'NOT_A_START_TIME',
   'NO_POOL',
   'UNITS_REQUIRED',
+  'SLOT_CHANGED',
+  'PARTICIPANTS_BILLED',
   'BEYOND_HORIZON',
   'CHANGE_PENDING',
   'MODIFICATION_CUTOFF_PASSED',
@@ -154,34 +156,35 @@ export function NewBookingForm({
     );
   }, [slotsKey, date, apiBase, availabilityTick, editingId]);
 
-  const slot = useMemo(
-    () =>
-      activity && start && Number(units) > 0
-        ? { activityId: activity.id, start: `${date}T${start}`, units: Number(units) }
-        : null,
-    [activity, date, start, units],
-  );
+  // Editing: only what differs from the booking is sent (a new count alone keeps the booking's own interval). A change
+  // is complete only with a start and a resource count (bookings made per person before ADR-0015 have none yet).
+  const moved = !edit || date !== edit.date || start !== edit.start;
+  const resized = !edit || units !== edit.units;
+  const slotChanged = moved || resized;
+  const slot = useMemo(() => {
+    if (!activity || !start || !(Number(units) > 0) || !slotChanged) return null;
+    if (!edit) return { activityId: activity.id, start: `${date}T${start}`, units: Number(units) };
+    return { ...(moved ? { start: `${date}T${start}` } : {}), units: Number(units) };
+  }, [activity, date, start, units, slotChanged, moved, edit]);
 
-  // Total shown while only the unit price is typed: unit × resources.
-  const priceCount = Number(units) || 0;
+  // Total shown while only the unit price is typed: unit × resources; a booking still priced per person (made before
+  // ADR-0015, no resource count) counts people until it gets a resource count.
+  const perPerson = !!edit && edit.units === '' && !(Number(units) > 0);
+  const priceCount = perPerson ? Number(people) || 0 : Number(units) || 0;
   const unitMinorShown = parseLira(unitPrice);
   const computedTotal =
     unitMinorShown !== null && !Number.isNaN(unitMinorShown) ? formatLira(unitMinorShown * priceCount) : '';
 
-  // Live price and feasibility.
+  // Live feasibility.
   const quoteKey = slot ? JSON.stringify(slot) : null;
-  // Editing: the slot is sent (and re-planned) only when it differs from the booking's current one.
-  const [initialSlotKey] = useState(quoteKey);
-  const slotChanged = !edit || quoteKey !== initialSlotKey;
   const quoteUrl = edit ? `/api/v1/bookings/${edit.bookingId}/quote-change` : `${apiBase}/bookings/quote`;
   const quote = quoteFor && quoteFor.key === quoteKey ? quoteFor.quote : null;
   const quoteError = quoteFor && quoteFor.key === quoteKey ? quoteFor.error : null;
   useEffect(() => {
     // Editing guest details only: nothing to re-plan or re-price.
-    if (!quoteKey || !slotChanged) return;
+    if (!quoteKey) return;
     const timer = setTimeout(() => {
       const body = JSON.parse(quoteKey) as Record<string, unknown>;
-      if (edit) delete body.activityId;
       void apiRequest<Quote>(quoteUrl, { method: 'POST', body, headers }).then((result) =>
         setQuoteFor({
           key: quoteKey,
@@ -196,7 +199,8 @@ export function NewBookingForm({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!slot) return;
+    if (slotChanged && !(Number(units) > 0)) return setError(t('errors.UNITS_REQUIRED'));
+    if (slotChanged && !quote) return;
     const unitMinor = unitPrice.trim() ? parseLira(unitPrice) : null;
     const totalMinor = totalTyped && total.trim() ? parseLira(total) : null;
     if ((unitMinor !== null && Number.isNaN(unitMinor)) || (totalMinor !== null && Number.isNaN(totalMinor))) {
@@ -218,15 +222,16 @@ export function NewBookingForm({
     };
     const priceChanged = unitPrice !== (edit?.unitPrice ?? '') || (totalTyped ? total : '') !== (edit?.total ?? '');
     try {
+      // The end the user was shown: the server refuses the write if the duration changed meanwhile (SLOT_CHANGED).
+      const slotFields = slot && quote ? { ...slot, ...('start' in slot ? { end: quote.end } : {}) } : {};
       if (edit) {
-        const { activityId: _activity, ...slotFields } = slot;
         const result = await apiRequest<BookingView>(`/api/v1/bookings/${edit.bookingId}`, {
           method: 'PATCH',
           headers,
           body: {
             expectedVersion: edit.version,
             ...guestFields,
-            ...(slotChanged ? slotFields : {}),
+            ...slotFields,
             // The price is sent only when edited: otherwise a price per resource follows the new count.
             ...(canPrice && priceChanged ? priceFields : {}),
           },
@@ -239,7 +244,7 @@ export function NewBookingForm({
       const response = await fetch(`${apiBase}/bookings`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'idempotency-key': idempotencyKey.current, ...headers },
-        body: JSON.stringify({ ...slot, ...guestFields, ...(canPrice ? priceFields : {}) }),
+        body: JSON.stringify({ ...slotFields, ...guestFields, ...(canPrice ? priceFields : {}) }),
       });
       const body: unknown = await response.json();
       if (!response.ok) {
@@ -407,7 +412,7 @@ export function NewBookingForm({
           {canPrice && (quote || !slotChanged) && (
             <div className="flex flex-col gap-4">
               <Input
-                label={t('unitPriceResource')}
+                label={perPerson ? t('unitPricePerson') : t('unitPriceResource')}
                 inputMode="decimal"
                 placeholder="0"
                 value={unitPrice}

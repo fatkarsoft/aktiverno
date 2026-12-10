@@ -693,7 +693,9 @@
         "TOTAL_TOO_LARGE": "Toplam tutar çok büyük (en fazla 10.000.000 TL).",
         "NOT_A_START_TIME": "Bu saat bu aktivitenin randevu saatlerinden biri değil. Listeden bir saat seçin.",
         "NO_POOL": "Bu aktivitenin satılan araç havuzu yok.",
-        "UNITS_REQUIRED": "Araç sayısını girin."
+        "UNITS_REQUIRED": "Araç sayısını girin.",
+        "SLOT_CHANGED": "Aktivitenin süresi az önce değişti. Saati yeniden kontrol edip tekrar deneyin.",
+        "PARTICIPANTS_BILLED": "Bu randevu kişi başı fiyatlandı; kişi sayısını değiştirmek için araç sayısını da girin."
       },
       "agencyReference": "Acente referans no (isteğe bağlı)",
       "submitRequest": "Randevu talebi gönder",

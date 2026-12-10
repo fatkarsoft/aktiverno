@@ -8,6 +8,7 @@ import { POST as postConfirm } from '@/app/api/v1/bookings/[id]/confirm/route';
 import { GET as getHistory } from '@/app/api/v1/bookings/[id]/history/route';
 import { POST as postNoShow } from '@/app/api/v1/bookings/[id]/no-show/route';
 import { POST as postQuoteChange } from '@/app/api/v1/bookings/[id]/quote-change/route';
+import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
 import { GET as getBooking, PATCH as patchBooking } from '@/app/api/v1/bookings/[id]/route';
 import { GET as listBookings } from '@/app/api/v1/bookings/route';
 import { db } from '@/infrastructure/database/client';
@@ -253,5 +254,72 @@ describe('booking lifecycle', () => {
     const results = await Promise.all(bookings.map((b) => patch(op.jar, b.id, { start: at('10:00'), units: 2 })));
     expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409]);
     expect([await usedAt(a.poolId, '09:00'), await usedAt(a.poolId, '10:00')]).toEqual([2, 3]);
+  });
+
+  it('keeps a booking’s interval when only its count changes or a request is approved after the duration changed', async () => {
+    const op = await organization();
+    const agency = await organization('AGENCY');
+    const a = await activity(op.jar, { units: 6 });
+    const own = await staffBook(op.jar, slot(a.activityId, at('09:00'), 2));
+    const requested = await requestBooking(agency.jar, op.organizationId, slot(a.activityId, at('12:00'), 1));
+    await ok(await call(postConfirm, op.jar, { id: requested.id, body: { unitPriceMinor: 100_000 } }));
+    await ok(await patch(agency.jar, requested.id, { start: at('13:00'), end: at('14:00') }));
+
+    // The provider makes the tour 30 minutes and opens it at 09:15: 09:00 is no longer a start time.
+    await ok(
+      await call(patchActivity, op.jar, {
+        id: a.activityId,
+        method: 'PATCH',
+        body: {
+          durationMinutes: 30,
+          openingHours: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, open: '09:15', close: '19:00' })),
+        },
+      }),
+    );
+    // A new count only: the booking keeps 09:00–10:00, and its allocation follows.
+    expect(await ok(await patch(op.jar, own.id, { units: 3 }))).toMatchObject({
+      start: at('09:00'),
+      end: at('10:00'),
+      units: 3,
+    });
+    expect(await usedAt(a.poolId, '09:45')).toBe(3);
+    // Sending the same start again is not a move either.
+    expect(await ok(await patch(op.jar, own.id, { start: at('09:00'), units: 2 }))).toMatchObject({ end: at('10:00') });
+    // Approving applies the interval the agency asked for (13:00–14:00), not today's 30 minutes.
+    expect(await ok(await call(postApproveChange, op.jar, { id: requested.id, body: {} }))).toMatchObject({
+      start: at('13:00'),
+      end: at('14:00'),
+    });
+    // A write that was shown the old end is refused instead of booking another interval.
+    const stale = await book(op.jar, { ...slot(a.activityId, at('15:15')), end: at('16:15') });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ reason: 'SLOT_CHANGED', end: at('15:45') });
+    expect((await book(op.jar, { ...slot(a.activityId, at('15:15')), end: at('15:45') })).status).toBe(201);
+  });
+
+  it('handles bookings priced per person before ADR-0015', async () => {
+    const op = await organization();
+    const a = await activity(op.jar, { units: 5 });
+    const b = await staffBook(op.jar, { ...slot(a.activityId, at('09:00'), 1, 4), unitPriceMinor: 50_000 });
+    // Make it what such a booking looks like: no resource count, priced per person, no allocation.
+    await db().booking.update({ where: { id: b.id }, data: { units: 0, unitPriceMinor: 50_000, totalMinor: 200_000 } });
+    await db().resourceAllocation.deleteMany({ where: { bookingId: b.id } });
+
+    // Guest details (the same people count sent along) change; the billed people count does not change alone.
+    expect(await ok(await patch(op.jar, b.id, { leadGuestPhone: '+90 500 000 00 09', participants: 4 }))).toMatchObject(
+      {
+        leadGuestPhone: '+90 500 000 00 09',
+        totalMinor: 200_000,
+      },
+    );
+    expect(await reasonOf(await patch(op.jar, b.id, { participants: 6 }))).toBe('PARTICIPANTS_BILLED');
+    expect(await reasonOf(await patch(op.jar, b.id, { start: at('10:00') }))).toBe('UNITS_REQUIRED');
+    // Moving it to a resource count keeps the agreed total; the per-person rate is not reused per resource.
+    expect(await ok(await patch(op.jar, b.id, { units: 2, participants: 6 }))).toMatchObject({
+      units: 2,
+      participants: 6,
+      unitPriceMinor: null,
+      totalMinor: 200_000,
+    });
   });
 });

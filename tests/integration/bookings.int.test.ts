@@ -87,8 +87,11 @@ describe('bookings', () => {
     expect(await (await book(op.jar, slot(a.activityId, `${dayAhead(120)}T10:00`))).json()).toMatchObject({
       reason: 'BEYOND_HORIZON',
     });
-    // The end follows from the duration; the retired model's fields are refused.
-    expect((await book(op.jar, { ...slot(a.activityId, at('10:00')), end: at('11:00') })).status).toBe(422);
+    // The end follows from the duration; a different end sent along is refused, the retired model's fields too.
+    expect(await (await book(op.jar, { ...slot(a.activityId, at('10:00')), end: at('12:00') })).json()).toMatchObject({
+      reason: 'SLOT_CHANGED',
+    });
+    expect((await book(op.jar, { ...slot(a.activityId, at('10:00')), sessionId: a.activityId })).status).toBe(422);
     expect((await book(op.jar, { ...slot(a.activityId, at('10:00')), leadGuestPhone: 'call me' })).status).toBe(422);
     const { participants: _people, ...noPeople } = slot(a.activityId, at('10:00'));
     expect((await book(op.jar, noPeople)).status).toBe(422);

@@ -649,10 +649,10 @@ export function buildOpenApiDocument(serverUrl = '/') {
             '201': { description: 'Booking.' },
             '200': { description: 'Same booking (retry with the same Idempotency-Key and body).' },
             '409': problemResponse(
-              'CAPACITY_EXCEEDED, CUTOFF_PASSED, SESSION_NOT_BOOKABLE, or CONFLICT (ACTIVITY_NOT_ACTIVE).',
+              'CAPACITY_EXCEEDED, CUTOFF_PASSED, or CONFLICT (ACTIVITY_NOT_ACTIVE, NO_POOL, SLOT_CHANGED when `end` no longer matches the duration).',
             ),
             '422': problemResponse(
-              'Invalid body, not one of the start times (NOT_A_START_TIME) or IDEMPOTENCY_KEY_REUSED.',
+              'Invalid body, not one of the start times (NOT_A_START_TIME), BEYOND_HORIZON, PRICE_REQUIRED or IDEMPOTENCY_KEY_REUSED.',
             ),
           },
         },

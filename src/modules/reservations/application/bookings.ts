@@ -40,6 +40,11 @@ const slotFields = {
   start: z.string().regex(WALL),
   /** Resources booked, e.g. 3 ATVs. */
   units: z.number().int().min(1).max(1000),
+  /**
+   * The end the caller was shown (from the quote or the start times). Optional; when sent it must still be the end the
+   * activity's duration gives, else 409 `SLOT_CHANGED` (the duration changed meanwhile).
+   */
+  end: z.string().regex(WALL).optional(),
 };
 
 export const quoteSchema = z.object(slotFields).strict();
@@ -181,29 +186,52 @@ export type Credit = { range: { start: number; end: number }; poolId: string | n
 /**
  * Validate the requested slot and amount against the activity, lock what has to be locked and compute everything a
  * booking needs. Throws domain errors; never writes. With a `credit`, only what exceeds it must be free (`extraUnits`).
+ * With `keep`, the interval is taken as it is instead of from today's start times: a booking whose time does not change
+ * (a new resource count only) or an approved change request keeps the interval it was made for, even if the activity's
+ * hours or duration changed since.
  */
-export async function plan(tx: TransactionClient, organizationId: string, input: SlotInput, credit?: Credit) {
+export async function plan(
+  tx: TransactionClient,
+  organizationId: string,
+  input: SlotInput,
+  credit?: Credit,
+  keep?: { startsAt: Date; endsAt: Date },
+) {
   const activity = await readActivityForBooking(tx, organizationId, input.activityId);
   if (activity.status !== 'ACTIVE') {
     throw bookingError('CONFLICT', 'This activity is not on sale.', 'ACTIVITY_NOT_ACTIVE');
   }
-  // When: one of the day's start times; the end follows from the duration.
-  const date = input.start.slice(0, 10);
-  const slot = slotAt(activity.openingHours, isoWeekday(date), activity.durationMinutes, input.start.slice(11));
-  if (!slot) {
-    throw new AppError('VALIDATION_FAILED', 'Choose one of the start times offered.', {
-      errors: [{ pointer: '/start', code: 'NOT_A_START_TIME' }],
-      extensions: { reason: 'NOT_A_START_TIME' },
-    });
+  let startsAt: Date;
+  let endsAt: Date;
+  if (keep) {
+    ({ startsAt, endsAt } = keep);
+  } else {
+    // When: one of the day's start times; the end follows from the duration.
+    const date = input.start.slice(0, 10);
+    const slot = slotAt(activity.openingHours, isoWeekday(date), activity.durationMinutes, input.start.slice(11));
+    if (!slot) {
+      throw new AppError('VALIDATION_FAILED', 'Choose one of the start times offered.', {
+        errors: [{ pointer: '/start', code: 'NOT_A_START_TIME' }],
+        extensions: { reason: 'NOT_A_START_TIME' },
+      });
+    }
+    const start = wallTimeToUtc(input.start, TIME_ZONE);
+    const endWall = slot.end === '24:00' ? `${addDays(date, 1)}T00:00` : `${date}T${slot.end}`;
+    const end = wallTimeToUtc(endWall, TIME_ZONE);
+    if (!start || !end) throw invalid('/start', 'NOT_A_START_TIME', 'This time does not exist on that day.');
+    if (input.end !== undefined && input.end !== endWall) {
+      throw bookingError('CONFLICT', 'The activity’s duration changed. Check the time again.', 'SLOT_CHANGED', {
+        end: endWall,
+      });
+    }
+    if (date > addDays(utcToWallTime(new Date(), TIME_ZONE).slice(0, 10), BOOKING_HORIZON_DAYS)) {
+      throw invalid('/start', 'BEYOND_HORIZON', 'Too far ahead.');
+    }
+    startsAt = start;
+    endsAt = end;
   }
-  const startsAt = wallTimeToUtc(input.start, TIME_ZONE);
-  const endsAt = wallTimeToUtc(slot.end === '24:00' ? `${addDays(date, 1)}T00:00` : `${date}T${slot.end}`, TIME_ZONE);
-  if (!startsAt || !endsAt) throw invalid('/start', 'NOT_A_START_TIME', 'This time does not exist on that day.');
   if (startsAt.getTime() <= Date.now() + activity.bookingCutoffMinutes * 60_000)
     throw bookingError('CUTOFF_PASSED', 'Booking for this time has closed.', 'CUTOFF_PASSED');
-  if (date > addDays(utcToWallTime(new Date(), TIME_ZONE).slice(0, 10), BOOKING_HORIZON_DAYS)) {
-    throw invalid('/start', 'BEYOND_HORIZON', 'Too far ahead.');
-  }
 
   // Resources: lock the activity's pool, recount what is free over the booking, compute the allocation.
   const range = { start: startsAt.getTime(), end: endsAt.getTime() };

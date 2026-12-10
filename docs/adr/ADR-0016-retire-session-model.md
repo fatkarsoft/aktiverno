@@ -27,7 +27,12 @@ writes, and leave an API that accepts things the product no longer offers.
   - `POST /activities` `{type, name}`; `PATCH /activities/{id}` `{type?, name?, description?, durationMinutes?
     (5–1440), openingHours?}`; `PUT /activities/{id}/pool` `{poolId | null}` (replaces `…/resource-requirements`).
   - Bookings, quotes and change requests take `{activityId, start, units}` (+ `participants`, required on create); the
-    end follows from the duration. `start` must be one of the day's start times (422 `NOT_A_START_TIME`).
+    end follows from the duration. `start` must be one of the day's start times (422 `NOT_A_START_TIME`). An optional
+    `end` (the end the caller was shown) must match, else 409 `SLOT_CHANGED` (the duration changed meanwhile).
+  - A booking whose start stays (a new count only) keeps its own interval, and an approved change request applies the
+    interval that was requested and held — even if the activity's hours or duration changed since. Edit availability
+    shows that interval; for an agency's confirmed booking its own resources count only for that interval (as the
+    planner credits them), while staff edits release them before re-planning.
   - Availability: only `GET …/availability/slots?date[&bookingId]` (staff and agencies).
   - Removed: schedules, sessions, participant categories, session and rental availability endpoints, the worker's
     session roll-forward, the sessions page, the "today's sessions" dashboard panel and the time-slot part of the
@@ -38,5 +43,7 @@ writes, and leave an API that accepts things the product no longer offers.
 ## Consequences
 - One model end to end; less code (≈ −3,000 lines) and a smaller API.
 - Bringing per-person or fixed-session activities back would need a new ADR and new tables.
-- Bookings made per person before ADR-0015 lose their category lines (only their counts and prices remain); changing
-  such a booking's time asks for a vehicle count (422 `UNITS_REQUIRED`).
+- Bookings made per person before ADR-0015 lose their category lines (only their counts and prices remain). Their
+  people count is what is billed: it does not change alone (422 `PARTICIPANTS_BILLED`); a change of time needs a resource
+  count (422 `UNITS_REQUIRED`), and moving to a resource count keeps the agreed total (the per-person rate is not reused
+  per resource) until the provider enters a new price.

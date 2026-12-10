@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { GET as slots } from '@/app/api/v1/activities/[id]/availability/slots/route';
+import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
 import { POST as postStatus } from '@/app/api/v1/activities/[id]/status/route';
+import { POST as postConfirm } from '@/app/api/v1/bookings/[id]/confirm/route';
 import { GET as agencySlots } from '@/app/api/v1/providers/[providerId]/activities/[id]/availability/slots/route';
 import { POST as postUnavailability } from '@/app/api/v1/resource-unavailabilities/route';
 import { db } from '@/infrastructure/database/client';
-import { isoWeekday } from '@/modules/reservations';
+import { addDays, isoWeekday } from '@/modules/reservations';
 import { call } from './api-client';
 import { restoreAuth, useTestAuth } from './auth-helpers';
 import { activity, agencyBook, book, dayAhead, ok, organization, slot, type Jar } from './fixtures';
@@ -72,9 +74,10 @@ describe('availability', () => {
     await ok(await book(op.jar, slot(a.activityId, at('09:00'), 2)), 201);
     expect((await read(op.jar, a.activityId))[0]).toMatchObject({ remaining: 0, bookable: false, reason: 'FULL' });
 
-    const past = dayAhead(-7);
+    // Whole weeks from `day`, so the same weekday is open.
+    const past = addDays(day, -14);
     const pastSlots = await read(op.jar, a.activityId, `date=${past}`);
-    expect(pastSlots.every((s) => s.reason === 'CUTOFF_PASSED')).toBe(true);
+    expect(pastSlots.map((s) => s.reason)).toEqual(['CUTOFF_PASSED', 'CUTOFF_PASSED', 'CUTOFF_PASSED']);
     const agencyPast = await call(agencySlots, agency.jar, {
       id: a.activityId,
       params: { providerId: op.organizationId },
@@ -82,11 +85,15 @@ describe('availability', () => {
     });
     expect((await ok(agencyPast)).data).toEqual([]);
 
-    const far = dayAhead(98); // same weekday as `day`, beyond the 90-day horizon
-    expect((await read(op.jar, a.activityId, `date=${far}`)).every((s) => s.reason === 'BEYOND_HORIZON')).toBe(true);
+    const far = addDays(day, 98); // beyond the 90-day horizon
+    expect((await read(op.jar, a.activityId, `date=${far}`)).map((s) => s.reason)).toEqual([
+      'BEYOND_HORIZON',
+      'BEYOND_HORIZON',
+      'BEYOND_HORIZON',
+    ]);
 
     await ok(await call(postStatus, op.jar, { id: a.activityId, body: { status: 'DRAFT' } }));
-    expect((await read(op.jar, a.activityId)).every((s) => s.reason === 'NOT_ACTIVE')).toBe(true);
+    expect((await read(op.jar, a.activityId)).map((s) => s.reason)).toEqual(['NOT_ACTIVE', 'NOT_ACTIVE', 'NOT_ACTIVE']);
     // Agencies only see activities on sale.
     const draft = await call(agencySlots, agency.jar, {
       id: a.activityId,
@@ -120,6 +127,43 @@ describe('availability', () => {
     );
     expect((await editing(agency.jar, own.id, op.organizationId)).status).toBe(404);
     expect((await editing(rival.jar, own.id)).status).toBe(404);
+  });
+
+  it('keeps the edited booking’s own interval, and credits a confirmed agency booking only for that interval', async () => {
+    const op = await organization();
+    const agency = await organization('AGENCY');
+    const a = await activity(op.jar, { units: 1, openingHours: morning });
+    const b = await ok(await agencyBook(agency.jar, op.organizationId, slot(a.activityId, at('09:00'))), 201);
+    await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
+    // The opening moves to 09:30: the grid is 09:30, 10:30; the booking keeps 09:00–10:00.
+    await ok(
+      await call(patchActivity, op.jar, {
+        id: a.activityId,
+        method: 'PATCH',
+        body: { openingHours: [{ weekday: isoWeekday(day), open: '09:30', close: '11:30' }] },
+      }),
+    );
+    const view = (
+      await ok(
+        await call(agencySlots, agency.jar, {
+          id: a.activityId,
+          params: { providerId: op.organizationId },
+          query: `date=${day}&bookingId=${b.id}`,
+        }),
+      )
+    ).data as Slot[];
+    // Its own interval: its ATV counts as free (a new count there is planned with that credit). 09:30 overlaps the
+    // booking, which stays held while a change request waits: no ATV there, as the planner would say.
+    expect(view.map((s) => [s.start, s.end, s.remaining])).toEqual([
+      [at('09:00'), at('10:00'), 1],
+      [at('09:30'), at('10:30'), 0],
+      [at('10:30'), at('11:30'), 1],
+    ]);
+    // Staff release before re-planning: the booking's ATV is free everywhere for them.
+    const staffView = (
+      await ok(await call(slots, op.jar, { id: a.activityId, query: `date=${day}&bookingId=${b.id}` }))
+    ).data as Slot[];
+    expect(staffView.map((s) => s.remaining)).toEqual([1, 1, 1]);
   });
 
   it('is tenant-isolated and validates the date', async () => {

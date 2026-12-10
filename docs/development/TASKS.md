@@ -252,4 +252,4 @@ Decisions: all activities; start times = opening hours stepped by the duration; 
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| SPR-013-T005 | Remove the retired session/participant model (schedules, sessions, categories, session availability, `bookingMode`/`bookingUnit` input) and rewrite its integration tests to the ADR-0015 model (ADR-0016) | IN_REVIEW | `pnpm check` ✓ (151 unit), `pnpm test:integration` ✓ (101, 17 files), `pnpm build` ✓ |
+| SPR-013-T005 | Remove the retired session/participant model (schedules, sessions, categories, session availability, `bookingMode`/`bookingUnit` input) and rewrite its integration tests to the ADR-0015 model (ADR-0016) | IN_REVIEW | `pnpm check` ✓ (151 unit), `pnpm test:integration` ✓ (104, 17 files), `pnpm build` ✓ |

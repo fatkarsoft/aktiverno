@@ -81,22 +81,20 @@ async function slotsOf(
   { date, bookingId }: z.infer<typeof slotDaySchema>,
 ): Promise<SlotAvailability[]> {
   // Editing a booking: only one of this activity that the caller can see (the provider's, or the agency's own).
-  if (bookingId) {
-    const own = await db().booking.findFirst({
-      where: {
-        id: bookingId,
-        organizationId,
-        activityId: activity.id,
-        ...(agencyId ? { agencyOrganizationId: agencyId } : {}),
-      },
-      select: { id: true },
-    });
-    if (!own) throw new AppError('NOT_FOUND', 'Booking not found.');
-  }
-  const slots = daySlots(activity.openingHours, isoWeekday(date), activity.durationMinutes);
-  if (slots.length === 0) return [];
+  const own = bookingId
+    ? await db().booking.findFirst({
+        where: {
+          id: bookingId,
+          organizationId,
+          activityId: activity.id,
+          ...(agencyId ? { agencyOrganizationId: agencyId } : {}),
+        },
+        select: { status: true, startsAt: true, endsAt: true },
+      })
+    : null;
+  if (bookingId && !own) throw new AppError('NOT_FOUND', 'Booking not found.');
   const wall = (time: string) => (time === '24:00' ? `${addDays(date, 1)}T00:00` : `${date}T${time}`);
-  const ranges = slots.map((slot) => ({
+  const ranges = daySlots(activity.openingHours, isoWeekday(date), activity.durationMinutes).map((slot) => ({
     start: wall(slot.start),
     end: wall(slot.end),
     range: {
@@ -104,6 +102,26 @@ async function slotsOf(
       end: wallTimeToUtc(wall(slot.end), TIME_ZONE)!.getTime(),
     },
   }));
+  // The edited booking keeps its own interval when its start stays (a new count only), even if today's hours or
+  // duration give another one at that start: show that interval in place of (or next to) the grid's.
+  const saved =
+    own && utcToWallTime(own.startsAt, TIME_ZONE).slice(0, 10) === date
+      ? {
+          start: utcToWallTime(own.startsAt, TIME_ZONE),
+          end: utcToWallTime(own.endsAt, TIME_ZONE),
+          range: { start: own.startsAt.getTime(), end: own.endsAt.getTime() },
+        }
+      : null;
+  if (saved) {
+    const at = ranges.findIndex((r) => r.start === saved.start);
+    if (at >= 0) ranges[at] = saved;
+    else ranges.splice(ranges.filter((r) => r.start < saved.start).length, 0, saved);
+  }
+  if (ranges.length === 0) return [];
+  // Staff and pending requests release the booking's resources before re-planning, so they count as free everywhere.
+  // An agency's change of a confirmed booking holds the new places next to the current ones: its resources count only
+  // for its own interval (the planner's credit), like any other booking elsewhere.
+  const request = !!agencyId && own?.status === 'CONFIRMED';
   const link = await db().activityPool.findFirst({
     where: { organizationId, activityId: activity.id },
     include: { pool: { select: { quantity: true, archivedAt: true } } },
@@ -115,16 +133,26 @@ async function slotsOf(
           db(),
           organizationId,
           [pool.poolId],
-          new Date(ranges[0]!.range.start),
-          new Date(ranges[ranges.length - 1]!.range.end),
-          bookingId,
+          new Date(Math.min(...ranges.map((r) => r.range.start))),
+          new Date(Math.max(...ranges.map((r) => r.range.end))),
+          request ? undefined : bookingId,
         )
       ).get(pool.poolId) ?? [])
     : [];
   const latest = Date.now() + activity.bookingCutoffMinutes * 60_000;
   const beyondHorizon = date > addDays(utcToWallTime(new Date(), TIME_ZONE).slice(0, 10), BOOKING_HORIZON_DAYS);
+  const ownUnits =
+    request && pool
+      ? ((
+          await db().resourceAllocation.aggregate({
+            where: { bookingId, changeId: null, releasedAt: null, poolId: pool.poolId },
+            _sum: { quantity: true },
+          })
+        )._sum.quantity ?? 0)
+      : 0;
   return ranges.map(({ start, end, range }) => {
-    const remaining = pool ? freeUnits(pool.pool.quantity, busy, range) : 0;
+    const credit = saved && range.start === saved.range.start && range.end === saved.range.end ? ownUnits : 0;
+    const remaining = pool ? freeUnits(pool.pool.quantity, busy, range) + credit : 0;
     const reason: SlotReason | null =
       activity.status !== 'ACTIVE'
         ? 'NOT_ACTIVE'

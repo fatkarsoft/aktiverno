@@ -41,10 +41,10 @@ describe('reports', () => {
 
   /** Balloon: 8 baskets, 60 minutes from 09:00 every day; one basket per person below (1.000 TL each). */
   const balloon = (jar: Jar) => activity(jar, { name: 'Balon', units: 8 });
-  const slot = (activityId: string, day: string, people: number, guest: string) => ({
+  const slot = (activityId: string, day: string, units: number, guest: string, people = units) => ({
     activityId,
     start: `${day}T09:00`,
-    units: people,
+    units,
     participants: people,
     leadGuestName: guest,
     leadGuestPhone: '+90 555 000 00 00',
@@ -58,7 +58,7 @@ describe('reports', () => {
 
     const direct = await ok(
       await call(postBooking, op.jar, {
-        body: { ...slot(b.activityId, d1, 3, '=1+1 Ali'), unitPriceMinor: 100_000 },
+        body: { ...slot(b.activityId, d1, 3, '=1+1 Ali', 5), unitPriceMinor: 100_000 },
       }),
       201,
     );
@@ -83,7 +83,7 @@ describe('reports', () => {
     const byDay = await ok(await report(op.jar, `from=${d1}&to=${d2}&groupBy=day`));
     expect(byDay).toMatchObject({ kind: 'PROVIDER', ownOnly: false, groupBy: 'day' });
     expect(byDay.rows.map((r: { key: string }) => r.key)).toEqual([d1, d2]);
-    expect(byDay.rows[0]).toMatchObject({ confirmedCount: 2, confirmedMinor: 500_000, completedMinor: 0, people: 5 });
+    expect(byDay.rows[0]).toMatchObject({ confirmedCount: 2, confirmedMinor: 500_000, completedMinor: 0, people: 7 });
     expect(byDay.rows[1]).toMatchObject({
       confirmedCount: 0,
       completedCount: 1,
@@ -92,7 +92,7 @@ describe('reports', () => {
       cancelledCount: 1,
       people: 2,
     });
-    expect(byDay.totals).toMatchObject({ confirmedMinor: 500_000, completedMinor: 200_000, people: 7 });
+    expect(byDay.totals).toMatchObject({ confirmedMinor: 500_000, completedMinor: 200_000, people: 9 });
 
     const byParty = await ok(await report(op.jar, `from=${d1}&to=${d2}&groupBy=party`));
     expect(byParty.rows).toEqual(
@@ -130,13 +130,13 @@ describe('reports', () => {
     expect([...new Uint8Array(await csv.clone().arrayBuffer()).slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const text = await csv.text();
     expect(text.startsWith('Gün;')).toBe(true);
-    expect(text).toContain(`${d1};2;5000,00;0;0,00;5000,00;5;5;0;0;0`);
+    expect(text).toContain(`${d1};2;5000,00;0;0,00;5000,00;7;5;0;0;0`);
     expect(text).toContain('TOPLAM;');
     const list = await call(exportBookings, op.jar, { query: `from=${d1}&to=${d2}` });
     const listText = await list.text();
     expect(listText.split('\r\n').filter(Boolean)).toHaveLength(1 + 5);
     expect(listText).toContain(
-      `${direct.number};${d1};${d1} 09:00;${d1} 10:00;Balon;Doğrudan (kendi girişleriniz);'=1+1 Ali;3;3;3000,00;Onaylı;`,
+      `${direct.number};${d1};${d1} 09:00;${d1} 10:00;Balon;Doğrudan (kendi girişleriniz);'=1+1 Ali;5;3;3000,00;Onaylı;`,
     );
     expect(listText).toContain(';Acente talepleri;'); // agency staff names are not shown to the provider
     expect(listText).toContain(`\n${pending.number};`);

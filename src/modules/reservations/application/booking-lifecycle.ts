@@ -52,16 +52,28 @@ export const modifyBookingSchema = createBookingSchema
   .extend({ expectedVersion: z.number().int().min(0).optional() })
   .strict();
 export type ModifyInput = z.infer<typeof modifyBookingSchema>;
-export const changeSlotSchema = modifyBookingSchema.pick({ start: true, units: true });
+export const changeSlotSchema = modifyBookingSchema.pick({ start: true, end: true, units: true });
 
 /** A new start time and/or resource count; what is not sent stays as it is. */
 const changesSlot = (input: { start?: unknown; units?: unknown }) =>
   input.start !== undefined || input.units !== undefined;
-const slotOf = (booking: LockedBooking, input: { start?: string; units?: number }): SlotInput => {
+/**
+ * The slot to plan for a change. A booking whose start stays (a new resource count only, or the same start sent again)
+ * keeps the interval it has (`keep`), even if the activity's hours or duration changed since it was made.
+ */
+const slotOf = (booking: LockedBooking, input: { start?: string; end?: string; units?: number }) => {
   const units = input.units ?? booking.units;
-  // Bookings made per person before ADR-0015 have no resource count: a new time needs one.
+  // Bookings made per person before ADR-0015 have no resource count: a change needs one.
   if (units < 1) throw invalid('/units', 'UNITS_REQUIRED', 'Enter how many to book.');
-  return { activityId: booking.activityId, start: input.start ?? utcToWallTime(booking.startsAt, TIME_ZONE), units };
+  const current = utcToWallTime(booking.startsAt, TIME_ZONE);
+  const moves = input.start !== undefined && input.start !== current;
+  const slot: SlotInput = {
+    activityId: booking.activityId,
+    start: input.start ?? current,
+    units,
+    ...(moves && input.end !== undefined ? { end: input.end } : {}),
+  };
+  return { slot, keep: moves ? undefined : { startsAt: booking.startsAt, endsAt: booking.endsAt } };
 };
 
 const precondition = (booking: LockedBooking, expectedVersion: number | undefined) => {
@@ -126,10 +138,14 @@ type Price = { unitPriceMinor: number | null; totalMinor: number | null };
  * The price after a new count when the provider entered none (ADR-0014): a price per resource follows the count; a total
  * stays as it was; an unpriced agency request stays unpriced.
  */
-const priceAfter = (booking: LockedBooking, counts: { units: number; participants: number }): Price =>
-  booking.unitPriceMinor !== null && booking.totalMinor !== null
+const priceAfter = (booking: LockedBooking, counts: { units: number; participants: number }): Price => {
+  // A booking priced per person before ADR-0015 moving to a resource count: the per-person rate is not a rate per
+  // resource, so the agreed total stays as a typed total until the provider enters a new price.
+  if (booking.units === 0 && counts.units > 0) return { unitPriceMinor: null, totalMinor: booking.totalMinor };
+  return booking.unitPriceMinor !== null && booking.totalMinor !== null
     ? { unitPriceMinor: booking.unitPriceMinor, totalMinor: booking.unitPriceMinor * priceBasis(counts) }
     : { unitPriceMinor: booking.unitPriceMinor, totalMinor: booking.totalMinor };
+};
 
 const priceTouched = (input: { unitPriceMinor?: unknown; totalMinor?: unknown }) =>
   input.unitPriceMinor !== undefined || input.totalMinor !== undefined;
@@ -172,7 +188,7 @@ async function planChange(
   tx: TransactionClient,
   orgCtx: OrganizationContext,
   booking: LockedBooking,
-  input: { start?: string; units?: number },
+  input: { start?: string; end?: string; units?: number },
   now: Date,
 ) {
   const activity = await readActivityForBooking(tx, booking.organizationId, booking.activityId);
@@ -195,12 +211,12 @@ async function planChange(
   if (booking.status === 'PENDING' && (!booking.holdExpiresAt || booking.holdExpiresAt <= now)) {
     throw bookingError('INVALID_STATE_TRANSITION', 'The hold has expired.', 'HOLD_EXPIRED');
   }
-  const slot = slotOf(booking, input);
+  const { slot, keep } = slotOf(booking, input);
   if (path === 'APPLY') {
     await release(tx, booking, now);
-    return { path, activity, p: await plan(tx, booking.organizationId, slot) };
+    return { path, activity, p: await plan(tx, booking.organizationId, slot, undefined, keep) };
   }
-  return { path, activity, p: await plan(tx, booking.organizationId, slot, await creditOf(tx, booking)) };
+  return { path, activity, p: await plan(tx, booking.organizationId, slot, await creditOf(tx, booking), keep) };
 }
 
 /**
@@ -224,6 +240,20 @@ export async function modifyBooking(
     precondition(booking, input.expectedVersion);
     const now = new Date();
     assertOpen(booking, now);
+    // On bookings priced per person before ADR-0015 the people count is what is billed: it changes only together with a
+    // move to a resource count (which keeps the agreed total), never on its own.
+    if (
+      booking.units === 0 &&
+      input.participants !== undefined &&
+      input.participants !== booking.participants &&
+      input.units === undefined
+    ) {
+      throw invalid(
+        '/participants',
+        'PARTICIPANTS_BILLED',
+        'This booking is priced per person; enter a resource count.',
+      );
+    }
     const guest = guestData(input, byAgency);
     const fields = Object.keys(guest);
     // A new price (staff only): an agency request is priced when it is confirmed, not before. It is multiplied by the
@@ -372,7 +402,11 @@ export async function approveBookingChange(
       start: utcToWallTime(change.startsAt, TIME_ZONE),
       units: change.units,
     };
-    const p = await plan(tx, booking.organizationId, slot);
+    // The interval the agency asked for, as it was held (not recomputed from today's duration or hours).
+    const p = await plan(tx, booking.organizationId, slot, undefined, {
+      startsAt: change.startsAt,
+      endsAt: change.endsAt,
+    });
     const counts = { units: p.units, participants: change.participants };
     const price =
       enteredPrice(input, priceBasis(counts)) ?? (booking.unitPriceMinor !== null ? priceAfter(booking, counts) : null);

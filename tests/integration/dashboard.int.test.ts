@@ -34,10 +34,10 @@ describe('dashboards and booking filters', () => {
   const today = () => utcToWallTime(new Date(), TIME_ZONE).slice(0, 10);
   const tomorrow = addDays(today(), 1);
 
-  const slot = (a: { activityId: string }, people: number, guest: string) => ({
+  const slot = (a: { activityId: string }, units: number, people: number, guest: string) => ({
     activityId: a.activityId,
     start: `${tomorrow}T09:00`,
-    units: people,
+    units,
     participants: people,
     leadGuestName: guest,
     leadGuestPhone: '+90 555 000 00 00',
@@ -48,8 +48,8 @@ describe('dashboards and booking filters', () => {
     const agency = await org('AGENCY', 'Acente A');
     const other = await org('AGENCY', 'Acente B');
     const a = await activity(op.jar, { name: 'Balon', units: 10 });
-    const requested = await ok(await agencyBook(agency.jar, op.organizationId, slot(a, 2, 'Ayşe Yılmaz')), 201);
-    const direct = await ok(await book(op.jar, { ...slot(a, 3, 'Mehmet Demir'), unitPriceMinor: 100_000 }), 201);
+    const requested = await ok(await agencyBook(agency.jar, op.organizationId, slot(a, 2, 3, 'Ayşe Yılmaz')), 201);
+    const direct = await ok(await book(op.jar, { ...slot(a, 3, 4, 'Mehmet Demir'), unitPriceMinor: 100_000 }), 201);
     // Move the bookings to later today (shortly after now).
     const start = new Date(Date.now() + 60_000);
     const end = new Date(start.getTime() + 3_600_000);
@@ -59,9 +59,9 @@ describe('dashboards and booking filters', () => {
     const board = await ok(await call(getDashboard, op.jar));
     expect(board).toMatchObject({ kind: 'PROVIDER', pendingDecisions: 1 });
     if (startDay === board.today) {
-      expect(board).toMatchObject({ todayBookings: 2, todayPeople: 5, todayUnits: 5, todayRevenueMinor: 300_000 });
+      expect(board).toMatchObject({ todayBookings: 2, todayPeople: 7, todayUnits: 5, todayRevenueMinor: 300_000 });
       expect(board.next.map((b: { id: string }) => b.id).sort()).toEqual([requested.id, direct.id].sort());
-      expect(board.week[0]).toMatchObject({ bookings: 2, people: 5 });
+      expect(board.week[0]).toMatchObject({ bookings: 2, people: 7, units: 5 });
     }
 
     const agencyBoard = await ok(await call(getDashboard, agency.jar));
