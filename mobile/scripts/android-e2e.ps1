@@ -56,7 +56,7 @@ function Adb([string[]]$Arguments) { & $Adb -s $Device @Arguments }
 Set-Content -Path $Summary -Encoding utf8 -Value @"
 # Android E2E run $Stamp
 
-AVD ``$Avd`` · device ``$Device`` · app ``$AppId`` · API ``http://127.0.0.1:$ApiPort`` (adb reverse)
+AVD ``$Avd`` - device ``$Device`` - app ``$AppId`` - API ``http://127.0.0.1:$ApiPort`` (adb reverse)
 
 | Step | Result | Detail |
 |---|---|---|
@@ -123,8 +123,30 @@ try {
   if (-not $SkipBuild) {
     if ((Invoke-Logged 'pnpm-install' 'pnpm' @('install', '--frozen-lockfile')) -ne 0) { Write-Step 'pnpm install' 'FAILED' 'see pnpm-install.log'; throw 'install' }
     if ((Invoke-Logged 'prebuild' 'npx' @('expo', 'prebuild', '--platform', 'android', '--no-install')) -ne 0) { Write-Step 'expo prebuild' 'FAILED' 'see prebuild.log'; throw 'prebuild' }
-    $gradle = Join-Path $MobileDir 'android\gradlew.bat'
-    if ((Invoke-Logged 'gradle-assembleDebug' $gradle @('assembleDebug', '--console=plain') (Join-Path $MobileDir 'android')) -ne 0) { Write-Step 'gradle assembleDebug' 'FAILED' 'see gradle-assembleDebug.log'; throw 'gradle' }
+
+    # Windows limits paths to 260 characters and the native (C++) builds nest the project path twice, so Gradle runs
+    # from a short drive letter mapped to the repository (subst, removed again at the end).
+    $repoRoot = Split-Path -Parent $MobileDir
+    foreach ($letter in @('Z', 'Y', 'X', 'W', 'V', 'U')) {
+      if (-not (Test-Path "${letter}:\")) { $script:SubstDrive = "${letter}:"; break }
+    }
+    if (-not $script:SubstDrive) { Write-Step 'short path' 'FAILED' 'no free drive letter for subst'; throw 'subst' }
+    & subst.exe $script:SubstDrive $repoRoot
+    if ($LASTEXITCODE -ne 0) { Write-Step 'short path' 'FAILED' "subst $($script:SubstDrive) failed"; throw 'subst' }
+    $buildMobile = "$($script:SubstDrive)\mobile"
+    # Native build caches from a run under the long path keep the old paths: remove them (they are rebuilt).
+    Get-ChildItem -Directory -Force -ErrorAction SilentlyContinue -Path @(
+      "$MobileDir\android\app\.cxx",
+      "$MobileDir\node_modules\*\android\.cxx",
+      "$MobileDir\node_modules\@*\*\android\.cxx"
+    ) | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Step 'short path' 'OK' "$($script:SubstDrive) -> $repoRoot"
+
+    # Only the emulator's CPU type (x86_64 on a PC emulator): a fraction of the native build time.
+    $abi = "$(Adb @('shell', 'getprop', 'ro.product.cpu.abi'))".Trim()
+    $gradle = Join-Path $buildMobile 'android\gradlew.bat'
+    $gradleArgs = @('assembleDebug', '--console=plain', "-PreactNativeArchitectures=$abi")
+    if ((Invoke-Logged 'gradle-assembleDebug' $gradle $gradleArgs (Join-Path $buildMobile 'android')) -ne 0) { Write-Step 'gradle assembleDebug' 'FAILED' "abi $abi, see gradle-assembleDebug.log"; throw 'gradle' }
   }
   if (-not (Test-Path $apk)) { Write-Step 'apk' 'FAILED' "not found: $apk"; throw 'apk' }
   Write-Step 'build apk' 'OK' $apk
@@ -170,6 +192,7 @@ try {
     & $Adb -s $Device logcat -d -v time -s ReactNativeJS:V ReactNative:V AndroidRuntime:E *>&1 | Out-File (Join-Path $Out 'logcat-react.txt') -Encoding utf8
   }
   if ($metro -and -not $metro.HasExited) { & taskkill /PID $metro.Id /T /F | Out-Null }
+  if ($script:SubstDrive) { & subst.exe $script:SubstDrive /D | Out-Null }
   $result = if ($script:Failed) { 'FAILED' } else { 'PASSED' }
   Add-Content -Path $Summary -Value "`nResult: **$result**" -Encoding utf8
   Write-Host "`nResult: $result - logs in $Out"
