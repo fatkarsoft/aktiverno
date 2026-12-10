@@ -28,8 +28,16 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     });
     const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
     if (response.ok) return { ok: true, data: body as T };
-    return { ok: false, problem: { ...(body as object), status: response.status } };
-  } catch {
+    const problem: Problem = { ...(body as object), status: response.status };
+    // Development aid: status and codes only, never bodies with personal data (AGENTS.md §7).
+    if (__DEV__)
+      console.warn(`[api] ${method} ${path} → ${problem.status} ${problem.code ?? ''} ${problem.reason ?? ''}`);
+    // The session ended on the server (signed out elsewhere, expired, account blocked): refresh it so the app returns
+    // to the sign-in screen instead of showing errors.
+    if (response.status === 401) authClient.$store.notify('$sessionSignal');
+    return { ok: false, problem };
+  } catch (error) {
+    if (__DEV__) console.warn(`[api] ${method} ${path} → network error`, error);
     return { ok: false, problem: { status: 0, reason: 'NETWORK' } };
   }
 }

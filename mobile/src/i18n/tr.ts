@@ -42,7 +42,12 @@ export const tr = {
     ACCOUNT_DISABLED: 'Bu hesap engellenmiş.',
     RATE_LIMITED: 'Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin.',
     ORGANIZATION_SUSPENDED: 'Organizasyonunuz askıya alınmış.',
+    UNAUTHENTICATED: 'Oturumunuz sona erdi. Lütfen tekrar giriş yapın.',
   } as Record<string, string>,
 };
 
 export const errorMessage = (code: string | undefined) => (code && tr.errors[code]) || tr.errors.generic!;
+
+/** Message for an API problem: its `reason` when the app knows it, otherwise its `code` (e.g. UNAUTHENTICATED). */
+export const problemMessage = (problem: { reason?: string; code?: string } | null | undefined) =>
+  errorMessage(problem?.reason && tr.errors[problem.reason] ? problem.reason : problem?.code);

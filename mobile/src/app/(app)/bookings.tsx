@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, FlatList, RefreshControl, View } from 'react-native';
 import { BookingStatusChip } from '@/components/booking-status-chip';
 import { Screen } from '@/components/screen';
-import { errorMessage, tr } from '@/i18n/tr';
+import { problemMessage, tr } from '@/i18n/tr';
 import { api } from '@/lib/api';
 import { todayInIstanbul } from '@/lib/config';
 import { activeMembership, useSession } from '@/lib/session';
@@ -29,7 +29,7 @@ export default function Bookings() {
     if (result.ok) {
       setBookings([...result.data.data].sort((a, b) => a.start.localeCompare(b.start)));
       setError(null);
-    } else setError(errorMessage(result.problem.reason));
+    } else setError(problemMessage(result.problem));
   }, []);
 
   useFocusEffect(
