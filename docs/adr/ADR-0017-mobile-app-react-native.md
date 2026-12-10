@@ -43,6 +43,12 @@ The backend is already API-first (REST + OpenAPI, ADR-0004); all business rules 
   e.g. "Yeni talep #1042"; the app loads the details after sign-in. Push is a hint, never the source of truth.
 - **Realtime**: Pubb support in React Native is not verified. Until it is, the app refetches when it comes to the
   foreground, on pull-to-refresh and when a push notification arrives (ADR-0010 still governs the web).
+- **Routing by who signs in** (owner, 2026-12-10), from `GET /api/v1/me` exactly as on the web: the active
+  organization's kind decides the tabs (provider: today's bookings, new booking, approvals with the permission;
+  agency: providers and free times, requests, own bookings), permissions decide what is shown, the organization
+  switcher changes the kind, and a user without membership sees the same "no organization" message. **Platform
+  administration is not in the app**: a platform admin without a membership sees "Yönetim paneli web'de kullanılabilir"
+  and a button that opens the web panel. Menus are convenience only; the API enforces every check.
 - Language: Turkish only, like the web (ADR-0012); texts from a catalogue, error messages mapped from the API's
   problem `reason` codes as on the web.
 
