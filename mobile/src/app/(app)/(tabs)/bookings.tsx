@@ -1,13 +1,14 @@
-import { useFocusEffect } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Button, Card, Spinner, Text } from 'heroui-native';
-import { useCallback, useEffect, useState } from 'react';
-import { AppState, FlatList, RefreshControl, View } from 'react-native';
+import { useCallback } from 'react';
+import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { BookingStatusChip } from '@/components/booking-status-chip';
 import { Screen } from '@/components/screen';
-import { problemMessage, messages } from '@/i18n';
+import { messages } from '@/i18n';
 import { readApi } from '@/lib/api';
 import { todayInIstanbul } from '@/lib/config';
 import { activeMembership, useSession } from '@/lib/session';
+import { useBookingRead } from '@/lib/use-booking-read';
 import type { Booking } from '@/lib/types';
 
 const timeOf = (wall: string) => wall.slice(11, 16);
@@ -19,35 +20,20 @@ const timeOf = (wall: string) => wall.slice(11, 16);
 export default function Bookings() {
   const { me, signOut } = useSession();
   const membership = me ? activeMembership(me) : undefined;
-  const [bookings, setBookings] = useState<Booking[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-
+  const router = useRouter();
   const load = useCallback(async () => {
     const day = todayInIstanbul();
-    const result = await readApi('/bookings', new URLSearchParams({ from: day, to: day, limit: '100' }));
-    if (result.ok) {
-      setBookings([...result.data.data].sort((a, b) => a.start.localeCompare(b.start)));
-      setError(null);
-    } else setError(problemMessage(result.problem));
+    const query = new URLSearchParams({ from: day, to: day, limit: '100' });
+    const rows: Booking[] = [];
+    while (true) {
+      const result = await readApi('/bookings', query);
+      if (!result.ok) return result;
+      rows.push(...result.data.data);
+      if (!result.data.nextCursor) return { ok: true as const, data: rows };
+      query.set('cursor', result.data.nextCursor);
+    }
   }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => state === 'active' && void load());
-    return () => subscription.remove();
-  }, [load]);
-
-  const refresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  };
-
+  const { data: bookings, error, refreshing, refresh } = useBookingRead(load);
   const isAgency = membership?.kind === 'AGENCY';
   return (
     <Screen>
@@ -77,24 +63,30 @@ export default function Bookings() {
             error ? undefined : <Text className="py-8 text-center text-muted">{messages.bookings.empty}</Text>
           }
           renderItem={({ item }) => (
-            <Card testID={`booking-${item.number}`}>
-              <Card.Header className="flex-row items-center justify-between">
-                <Text className="font-semibold">
-                  {timeOf(item.start)}–{timeOf(item.end)}
-                </Text>
-                <BookingStatusChip status={item.status} />
-              </Card.Header>
-              <Card.Body className="gap-1">
-                <Card.Title>
-                  #{item.number} · {item.activityName}
-                </Card.Title>
-                <Card.Description>
-                  {item.leadGuestName} · {item.units > 0 ? `${messages.bookings.vehicles(item.units)}, ` : ''}
-                  {messages.bookings.people(item.participants)}
-                </Card.Description>
-                <Card.Description>{isAgency ? item.providerName : (item.agencyName ?? '')}</Card.Description>
-              </Card.Body>
-            </Card>
+            <Pressable
+              accessibilityRole="button"
+              testID={`booking-${item.number}`}
+              onPress={() => router.push({ pathname: '/booking/[id]', params: { id: item.id } })}
+            >
+              <Card>
+                <Card.Header className="flex-row items-center justify-between">
+                  <Text className="font-semibold">
+                    {timeOf(item.start)}–{timeOf(item.end)}
+                  </Text>
+                  <BookingStatusChip status={item.status} />
+                </Card.Header>
+                <Card.Body className="gap-1">
+                  <Card.Title>
+                    #{item.number} · {item.activityName}
+                  </Card.Title>
+                  <Card.Description>
+                    {item.leadGuestName} · {item.units > 0 ? `${messages.bookings.vehicles(item.units)}, ` : ''}
+                    {messages.bookings.people(item.participants)}
+                  </Card.Description>
+                  <Card.Description>{isAgency ? item.providerName : (item.agencyName ?? '')}</Card.Description>
+                </Card.Body>
+              </Card>
+            </Pressable>
           )}
         />
       )}

@@ -23,6 +23,9 @@ param(
   [ValidateSet('expo-go', 'apk')][string]$Mode = 'expo-go',
   [string]$BuildRoot = "$env:SystemDrive\akt",
   [string]$CmakeVersion = '3.31.6',
+  # Optional disposable, already-started bookings from the local seed organizations.
+  [ValidateRange(0,2147483647)][int]$CompleteBookingNumber = 0,
+  [ValidateRange(0,2147483647)][int]$NoShowBookingNumber = 0,
   [switch]$SkipBuild
 )
 
@@ -249,7 +252,7 @@ try {
   }
   if ($maestro) {
     $flows = Join-Path $MobileDir '.maestro'
-    $code = Invoke-Logged 'maestro' $maestro @('--device', $Device, 'test', '-e', "APP_ID=$AppId", '-e', "APP_URL=$appUrl", $flows, '--format', 'junit', '--output', (Join-Path $Out 'maestro-report.xml'), '--test-output-dir', (Join-Path $Out 'maestro'))
+    $code = Invoke-Logged 'maestro' $maestro @('--device', $Device, 'test', '-e', "APP_ID=$AppId", '-e', "APP_URL=$appUrl", '-e', "COMPLETE_NUMBER=$CompleteBookingNumber", '-e', "NO_SHOW_NUMBER=$NoShowBookingNumber", $flows, '--format', 'junit', '--output', (Join-Path $Out 'maestro-report.xml'), '--test-output-dir', (Join-Path $Out 'maestro'))
     if ($code -eq 0) { Write-Step 'maestro' 'OK' 'all flows passed (maestro-report.xml)' } else { Write-Step 'maestro' 'FAILED' "exit $code, see maestro.log and maestro\" }
   } else {
     Write-Step 'maestro' 'SKIPPED' 'maestro not on PATH'
