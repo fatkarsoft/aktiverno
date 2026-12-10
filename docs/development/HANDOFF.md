@@ -4,7 +4,7 @@
 OpenAI Codex — 2026-12-10, SPR-015-T001 Android emulator and M0 verification
 
 ## Current Branch
-`fix/mobile-emulator-e2e` (based on `main` `ddf2656`). No review-bot commits were present in the startup log.
+`main` at PR #52 squash commit `408fcff`. No review-bot commits were present in the startup log.
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -16,7 +16,7 @@ OpenAI Codex — 2026-12-10, SPR-015-T001 Android emulator and M0 verification
   tell the owner explicitly each time. The agent cannot reach the owner's local PostgreSQL.
 
 ## Current Task
-SPR-015-T001 (M0 spike, ADR-0017) is complete locally on `fix/mobile-emulator-e2e`:
+SPR-015-T001 (M0 spike, ADR-0017) is complete and merged as PR #52 (`408fcff`):
 - `mobile/`: Expo SDK 58 app (own pnpm project), HeroUI Native + Uniwind with the web tokens (`src/global.css`), Inter,
   Better Auth Expo client (session cookie in SecureStore), `/me` routing (provider/agency → today's bookings; platform
   admin → "web panel" screen; no membership → message), today's bookings list (pull, focus and foreground refresh).
@@ -49,8 +49,10 @@ SPR-015-T001 (M0 spike, ADR-0017) is complete locally on `fix/mobile-emulator-e2
   dependency were removed after verification; realtime remains a refetch hint.
 
 ## Next Action
-Open the SPR-015-T001 PR, wait for `verify`, `docker` and `mobile`, resolve or answer review findings, and merge when
-green with no open P1/security finding. Then ask the owner before starting SPR-015-T002; do not start it implicitly.
+Ask the owner before starting SPR-015-T002; do not start it implicitly. PR #52 CI `verify`, `docker` and `mobile` all
+passed. Inkspect's one P3 documentation-clarity finding was fixed in `43d8c19`, answered and resolved; no P1 or
+security finding remained. Inkspect's final review was complete even though its external check reported the known
+`action_required`/"review incomplete" status.
 
 ## Last Completed Task
 SPR-013-T005 (ADR-0016) merged as PR #41 (`7d623f8`): review rounds 2–4 fixed (legacy headcount held until approval,
