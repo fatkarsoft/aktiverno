@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element: { id: '${ACTION}-${NUMBER}' }
+- tapOn: { id: '${ACTION}-${NUMBER}' }
+- scrollUntilVisible:
+    element: { id: approval-input }
+- tapOn: { id: approval-input }
+- inputText: ${INPUT}
+- pressKey: Enter
+- scrollUntilVisible:
+    element: { id: approval-save }
+- tapOn: { id: approval-save }
+- extendedWaitUntil:
+    visible: ${MESSAGE}
+    timeout: 30000
+- assertNotVisible: { id: 'approval-${NUMBER}' }

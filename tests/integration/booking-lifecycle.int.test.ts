@@ -4,6 +4,7 @@ import { POST as postApproveChange } from '@/app/api/v1/bookings/[id]/change/app
 import { POST as postRejectChange } from '@/app/api/v1/bookings/[id]/change/reject/route';
 import { POST as postWithdrawChange } from '@/app/api/v1/bookings/[id]/change/withdraw/route';
 import { POST as postComplete } from '@/app/api/v1/bookings/[id]/complete/route';
+import { POST as postReject } from '@/app/api/v1/bookings/[id]/reject/route';
 import { POST as postConfirm } from '@/app/api/v1/bookings/[id]/confirm/route';
 import { GET as getHistory } from '@/app/api/v1/bookings/[id]/history/route';
 import { POST as postNoShow } from '@/app/api/v1/bookings/[id]/no-show/route';
@@ -130,6 +131,43 @@ describe('booking lifecycle', () => {
     expect(changed).toMatchObject({ status: 'PENDING', start: at('10:00'), units: 1, agencyReference: 'R2' });
     expect((await db().booking.findUniqueOrThrow({ where: { id: b.id } })).holdExpiresAt).toEqual(hold);
     expect([await usedAt(a.poolId, '09:00'), await usedAt(a.poolId, '10:00')]).toEqual([0, 1]);
+  });
+
+  it('checks the reviewed version before deciding a request, including a replaced change', async () => {
+    const provider = await organization();
+    const agency = await organization('AGENCY');
+    const other = await organization();
+    const a = await activity(provider.jar, { units: 4 });
+    const b = await requestBooking(agency.jar, provider.organizationId, slot(a.activityId, at('09:00'), 1));
+    const updated = await ok(await patch(agency.jar, b.id, { leadGuestName: 'Updated guest' }));
+    const price = { totalMinor: 25000 };
+    const reject = { reason: 'No availability' };
+    for (const [route, body] of [
+      [postConfirm, price],
+      [postReject, reject],
+    ] as const) {
+      expect(
+        (await call(route, provider.jar, { id: b.id, body: { ...body, expectedVersion: b.version } })).status,
+      ).toBe(412);
+      expect((await call(route, other.jar, { id: b.id, body })).status).toBe(404);
+      expect((await call(route, agency.jar, { id: b.id, body })).status).toBe(403);
+    }
+    await ok(await call(postConfirm, provider.jar, { id: b.id, body: { ...price, expectedVersion: updated.version } }));
+    const first = await ok(await patch(agency.jar, b.id, { units: 2 }));
+    await ok(await call(postWithdrawChange, agency.jar, { id: b.id, body: {} }));
+    const next = await ok(await patch(agency.jar, b.id, { units: 3 }));
+    for (const [route, body] of [
+      [postApproveChange, price],
+      [postRejectChange, reject],
+    ] as const) {
+      const stale = await call(route, provider.jar, { id: b.id, body: { ...body, expectedVersion: first.version } });
+      expect(stale.status).toBe(412);
+      expect(await reasonOf(stale)).toBe('VERSION_MISMATCH');
+    }
+    const result = await ok(
+      await call(postRejectChange, provider.jar, { id: b.id, body: { ...reject, expectedVersion: next.version } }),
+    );
+    expect(result).toMatchObject({ units: 1, totalMinor: 25000, pendingChange: null });
   });
 
   it('turns an agency change of a confirmed booking into a request: approve moves it, reject keeps it', async () => {

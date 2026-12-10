@@ -44,7 +44,7 @@ tags: [smoke]
       AGENCY: '0'
 - tapOn:
     id: tab-approvals
-- assertVisible: 'Bu özellik sonraki sürümde kullanıma açılacak.'
+- assertVisible: { id: approvals-title }
 - tapOn:
     id: tab-bookings
 - runFlow: subflows/sign-out.yaml

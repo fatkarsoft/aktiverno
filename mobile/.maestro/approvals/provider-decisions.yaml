@@ -1,0 +1,45 @@
+appId: ${APP_ID}
+name: Provider decides pending agency bookings and changes
+---
+- runFlow: ../subflows/open-fresh.yaml
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      EMAIL: organizasyon@aktiverno.test
+      PASSWORD: organizasyon@aktiverno.test
+- tapOn:
+    id: tab-approvals
+    retryTapIfNoChange: true
+- assertVisible: { id: approvals-title }
+- takeScreenshot: m4-queue
+- runFlow:
+    file: decide.yaml
+    env:
+      NUMBER: ${CONFIRM_BOOKING}
+      ACTION: approve
+      INPUT: '1250'
+      MESSAGE: 'Talep onaylandı.'
+- runFlow:
+    file: decide.yaml
+    env:
+      NUMBER: ${REJECT_BOOKING}
+      ACTION: reject
+      INPUT: 'Saat dolu'
+      MESSAGE: 'Talep reddedildi.'
+- runFlow:
+    file: decide.yaml
+    env:
+      NUMBER: ${APPROVE_CHANGE}
+      ACTION: approve
+      INPUT: '1500'
+      MESSAGE: 'Talep onaylandı.'
+- runFlow:
+    file: decide.yaml
+    env:
+      NUMBER: ${REJECT_CHANGE}
+      ACTION: reject
+      INPUT: 'Yer yok'
+      MESSAGE: 'Talep reddedildi.'
+- takeScreenshot: m4-decisions
+- tapOn: { id: tab-bookings }
+- runFlow: ../subflows/sign-out.yaml

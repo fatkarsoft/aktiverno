@@ -20,6 +20,7 @@ import {
   createUnavailabilitySchema,
   createUnitSchema,
   priceSchema,
+  rejectionSchema,
   quoteSchema,
   updatePoolSchema,
   updateUnitSchema,
@@ -856,6 +857,7 @@ export function buildOpenApiDocument(serverUrl = '/') {
             "Provider approves an agency's change request (booking:update); optional price — a per-unit price follows the new count",
           requestBody: { ...jsonBody(priceSchema), required: false },
           responses: {
+            '412': problemResponse('VERSION_MISMATCH (expectedVersion).'),
             '200': { description: 'Booking.' },
             '409': problemResponse('NO_PENDING_CHANGE, HOLD_EXPIRED, CAPACITY_EXCEEDED.'),
             '422': problemResponse('PRICE_REQUIRED (booking priced by total).'),
@@ -868,8 +870,12 @@ export function buildOpenApiDocument(serverUrl = '/') {
           operationId: 'rejectBookingChange',
           tags: ['bookings'],
           summary: 'Provider rejects a change request; the booking stays as it was (booking:cancel)',
-          requestBody: jsonBody(cancelBookingSchema),
-          responses: { '200': { description: 'Booking.' }, '409': problemResponse('NO_PENDING_CHANGE.') },
+          requestBody: jsonBody(rejectionSchema),
+          responses: {
+            '412': problemResponse('VERSION_MISMATCH (expectedVersion).'),
+            '200': { description: 'Booking.' },
+            '409': problemResponse('NO_PENDING_CHANGE.'),
+          },
         },
       },
       '/api/v1/bookings/{id}/change/withdraw': {
@@ -932,6 +938,7 @@ export function buildOpenApiDocument(serverUrl = '/') {
             "Provider accepts an agency's pending booking while its hold runs, at the price it enters (booking:update, ADR-0014)",
           requestBody: jsonBody(priceSchema),
           responses: {
+            '412': problemResponse('VERSION_MISMATCH (expectedVersion).'),
             '200': { description: 'Booking.' },
             '409': problemResponse('INVALID_STATE_TRANSITION (NOT_PENDING, HOLD_EXPIRED).'),
             '422': problemResponse('PRICE_REQUIRED.'),
@@ -944,8 +951,9 @@ export function buildOpenApiDocument(serverUrl = '/') {
           operationId: 'rejectBooking',
           tags: ['bookings'],
           summary: "Provider turns down an agency's pending booking with a reason (booking:cancel)",
-          requestBody: jsonBody(cancelBookingSchema),
+          requestBody: jsonBody(rejectionSchema),
           responses: {
+            '412': problemResponse('VERSION_MISMATCH (expectedVersion).'),
             '200': { description: 'Booking.' },
             '409': problemResponse('INVALID_STATE_TRANSITION (NOT_PENDING).'),
           },
