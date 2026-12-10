@@ -1,5 +1,5 @@
-import { UpcomingTab } from '@/components/upcoming-tab';
+import { BookingForm } from '@/components/booking-form';
 
 export default function TabScreen() {
-  return <UpcomingTab name="newBooking" />;
+  return <BookingForm />;
 }

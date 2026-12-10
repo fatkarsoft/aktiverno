@@ -30,7 +30,13 @@ tags: [smoke]
 - tapOn:
     id: tab-providers
 - assertVisible:
-    id: message-title
+    id: booking-form-title
+- runFlow:
+    when:
+      true: ${typeof CREATE_BOOKINGS !== 'undefined' && Number(CREATE_BOOKINGS) === 1}
+    file: subflows/create-booking.yaml
+    env:
+      AGENCY: '1'
 - tapOn:
     id: tab-requests
 - assertVisible: 'Bu özellik sonraki sürümde kullanıma açılacak.'
