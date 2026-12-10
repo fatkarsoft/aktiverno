@@ -6,7 +6,7 @@ import { activeProvider, authorizeForKind } from '@/modules/organizations';
 import { AppError } from '@/shared/errors';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime, wallTimeToUtc } from '@/shared/zoned-time';
-import { daySlots, freeUnits } from '../domain/availability';
+import { daySlots, freeUnits, heldOver } from '../domain/availability';
 import { addDays, BOOKING_HORIZON_DAYS, isDate, isoWeekday } from '../domain/calendar';
 import { busyWindows } from './busy';
 
@@ -120,7 +120,7 @@ async function slotsOf(
   if (ranges.length === 0) return [];
   // Staff and pending requests release the booking's resources before re-planning, so they count as free everywhere.
   // An agency's change of a confirmed booking holds the new places next to the current ones: its resources count only
-  // for its own interval (the planner's credit), like any other booking elsewhere.
+  // where its holds cover the whole slot (the planner's credit), like any other booking elsewhere.
   const request = !!agencyId && own?.status === 'CONFIRMED';
   const link = await db().activityPool.findFirst({
     where: { organizationId, activityId: activity.id },
@@ -141,17 +141,16 @@ async function slotsOf(
     : [];
   const latest = Date.now() + activity.bookingCutoffMinutes * 60_000;
   const beyondHorizon = date > addDays(utcToWallTime(new Date(), TIME_ZONE).slice(0, 10), BOOKING_HORIZON_DAYS);
-  const ownUnits =
+  const holds =
     request && pool
-      ? ((
-          await db().resourceAllocation.aggregate({
+      ? (
+          await db().resourceAllocation.findMany({
             where: { bookingId, changeId: null, releasedAt: null, poolId: pool.poolId },
-            _sum: { quantity: true },
           })
-        )._sum.quantity ?? 0)
-      : 0;
+        ).map((a) => ({ poolId: a.poolId, start: a.startsAt.getTime(), end: a.endsAt.getTime(), quantity: a.quantity }))
+      : [];
   return ranges.map(({ start, end, range }) => {
-    const credit = saved && range.start === saved.range.start && range.end === saved.range.end ? ownUnits : 0;
+    const credit = pool ? heldOver(holds, pool.poolId, range) : 0;
     const remaining = pool ? freeUnits(pool.pool.quantity, busy, range) + credit : 0;
     const reason: SlotReason | null =
       activity.status !== 'ACTIVE'

@@ -197,6 +197,16 @@ export function NewBookingForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- headers and messages are derived from stable props
   }, [quoteKey, availabilityTick]);
 
+  // The interval the user was shown is out of date (the duration changed): drop that quote and fetch the day and a
+  // new quote, so the next save sends the end that is shown then.
+  const failWith = (problem: Problem) => {
+    if ((problem as { reason?: string }).reason === 'SLOT_CHANGED') {
+      setQuoteFor(null);
+      setAvailabilityTick((n) => n + 1);
+    }
+    setError(messageFor(problem));
+  };
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (slotChanged && !(Number(units) > 0)) return setError(t('errors.UNITS_REQUIRED'));
@@ -236,7 +246,7 @@ export function NewBookingForm({
             ...(canPrice && priceChanged ? priceFields : {}),
           },
         });
-        if (!result.ok) return setError(messageFor(result.problem));
+        if (!result.ok) return failWith(result.problem);
         router.push(`/bookings/${edit.bookingId}`);
         router.refresh();
         return;
@@ -251,7 +261,7 @@ export function NewBookingForm({
         // Only a definite refusal (4xx) proves nothing was booked; then a retry with other values needs a new key.
         // After a server error the booking may exist: keep the key so a retry returns it instead of booking twice.
         if (response.status < 500) idempotencyKey.current = crypto.randomUUID();
-        return setError(messageFor({ ...(body as object), status: response.status }));
+        return failWith({ ...(body as object), status: response.status } as Problem);
       }
       router.push(`/bookings/${(body as BookingView).id}`);
       router.refresh();

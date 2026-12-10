@@ -31,8 +31,9 @@ writes, and leave an API that accepts things the product no longer offers.
     `end` (the end the caller was shown) must match, else 409 `SLOT_CHANGED` (the duration changed meanwhile).
   - A booking whose start stays (a new count only) keeps its own interval, and an approved change request applies the
     interval that was requested and held — even if the activity's hours or duration changed since. Edit availability
-    shows that interval; for an agency's confirmed booking its own resources count only for that interval (as the
-    planner credits them), while staff edits release them before re-planning. On an edit that keeps the start, an
+    shows that interval; for an agency's confirmed booking its own holds count only where they cover the whole slot
+    (as the planner credits them, whatever their boundaries — older holds may be wider than the saved interval), while
+    staff edits release them before re-planning. On an edit that keeps the start, an
     `end` must equal the saved end (409 `SLOT_CHANGED`); an `end` without a `start` is refused (422 `START_REQUIRED`).
   - Availability: only `GET …/availability/slots?date[&bookingId]` (staff and agencies).
   - Removed: schedules, sessions, participant categories, session and rental availability endpoints, the worker's

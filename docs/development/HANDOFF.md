@@ -47,6 +47,10 @@ SPR-013-T005 → IN_REVIEW: retire the session / per-person model (ADR-0016).
   an `end` must equal the saved end (409 `SLOT_CHANGED`), `end` alone → 422 `START_REQUIRED`; edit form and approval
   panel offer the agreed total (not the per-person rate) for a conversion; concurrent shared-pool test with maintenance.
   `pnpm check` ✓ (151 unit); `pnpm test:integration` ✓ (17 files, 106 tests).
+- Inkspect round 3 (2 × P2, 3 × P3) fixed: change-request credit = own holds of the planned pool that cover the whole new
+  interval (`domain/availability.heldOver`, also used by edit availability); the form drops a quote refused with
+  `SLOT_CHANGED` and refetches; mixed agency/staff race test; fixture validates duration before creating; occupancy test
+  with people ≠ units. `pnpm check` ✓ (153 unit); `pnpm test:integration` ✓ (17 files, 107 tests).
 - Commands: `pnpm check` ✓ (33 files, 151 unit); `pnpm test:integration` ✓ (17 files, 104 tests); `pnpm build` ✓;
   `prisma migrate diff` (DB vs schema) empty after applying the migration to the sandbox dev DB (activities kept their pools).
   Playwright (system Chrome) as atv@ and acente@: start page, activity editor, booking detail, new booking + edit (own

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daySlots, freeUnits, slotAt } from './availability';
+import { daySlots, freeUnits, heldOver, slotAt } from './availability';
 
 describe('availability', () => {
   it('counts free units at the busiest instant of the range', () => {
@@ -37,5 +37,21 @@ describe('availability', () => {
     expect(slotAt(hours, 3, 60, '09:30')).toBeNull();
     expect(slotAt(hours, 3, 60, '12:00')).toBeNull();
     expect(slotAt(hours, 4, 60, '10:00')).toEqual({ start: '10:00', end: '11:00' });
+  });
+});
+
+describe('heldOver', () => {
+  const holds = [
+    { poolId: 'other', start: 900, end: 1000, quantity: 5 },
+    { poolId: 'atv', start: 845, end: 1015, quantity: 2 },
+    { poolId: 'atv', start: 900, end: 930, quantity: 1 },
+  ];
+  it('counts holds of the pool that cover the whole range, whatever their boundaries', () => {
+    expect(heldOver(holds, 'atv', { start: 900, end: 1000 })).toBe(2);
+    expect(heldOver(holds, 'atv', { start: 900, end: 930 })).toBe(3);
+  });
+  it('ignores other pools and partial cover', () => {
+    expect(heldOver(holds, 'other', { start: 900, end: 1015 })).toBe(0);
+    expect(heldOver(holds, 'atv', { start: 1000, end: 1100 })).toBe(0);
   });
 });

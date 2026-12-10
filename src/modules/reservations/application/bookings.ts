@@ -16,7 +16,7 @@ import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
 import { CURRENCY, TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime, wallTimeToUtc } from '@/shared/zoned-time';
-import { freeUnits, slotAt } from '../domain/availability';
+import { freeUnits, heldOver, slotAt, type Hold } from '../domain/availability';
 import { agencyMayCancel, bookingNumberOf, enteredPrice, holdExpiry } from '../domain/booking';
 import { addDays, BOOKING_HORIZON_DAYS, isoWeekday } from '../domain/calendar';
 import { enqueueBookingEvents } from './booking-events';
@@ -178,10 +178,10 @@ export const invalid = (pointer: string, code: string, message: string) =>
 export type SlotInput = z.infer<typeof quoteSchema>;
 
 /**
- * What a booking already holds, counted as available to its own change request (S8): its units of the pool when the
- * occupied range stays exactly the same. Anything else is held in addition until decided.
+ * What a booking already holds, counted as available to its own change request (S8): its holds of the planned pool
+ * that cover the whole new interval (`heldOver`). Anything else is held in addition until decided.
  */
-export type Credit = { range: { start: number; end: number }; poolId: string | null; units: number };
+export type Credit = readonly Hold[];
 
 /**
  * Validate the requested slot and amount against the activity, lock what has to be locked and compute everything a
@@ -242,12 +242,7 @@ export async function plan(
   }
   const busy = await busyWindows(tx, organizationId, [pool.id], startsAt, endsAt);
   const free = freeUnits(pool.quantity, busy.get(pool.id) ?? [], range);
-  const sameRange =
-    credit !== undefined &&
-    credit.poolId === pool.id &&
-    credit.range.start === range.start &&
-    credit.range.end === range.end;
-  const held = sameRange ? Math.min(input.units, credit.units) : 0;
+  const held = credit ? Math.min(input.units, heldOver(credit, pool.id, range)) : 0;
   if (input.units - held > free) {
     throw bookingError('CAPACITY_EXCEEDED', 'Not enough resources are free for this time.', 'CAPACITY_EXCEEDED', {
       poolId: pool.id,

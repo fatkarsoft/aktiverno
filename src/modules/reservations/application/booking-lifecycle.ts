@@ -171,18 +171,17 @@ const guestData = (input: ModifyInput, byAgency: boolean) => ({
   ...(byAgency && input.agencyReference !== undefined ? { agencyReference: input.agencyReference ?? null } : {}),
 });
 
-/** Units of the pool the booking holds now over its range, credited to its own change request. */
+/** The booking's own current holds (not those of a change request), lent to its change request where they cover it. */
 async function creditOf(tx: TransactionClient, booking: LockedBooking): Promise<Credit> {
   const own = await tx.resourceAllocation.findMany({
     where: { bookingId: booking.id, changeId: null, releasedAt: null },
   });
-  const range = { start: booking.startsAt.getTime(), end: booking.endsAt.getTime() };
-  const same = own.filter((a) => a.startsAt.getTime() === range.start && a.endsAt.getTime() === range.end);
-  return {
-    range,
-    poolId: same[0]?.poolId ?? null,
-    units: same.filter((a) => a.poolId === same[0]?.poolId).reduce((sum, a) => sum + a.quantity, 0),
-  };
+  return own.map((a) => ({
+    poolId: a.poolId,
+    start: a.startsAt.getTime(),
+    end: a.endsAt.getTime(),
+    quantity: a.quantity,
+  }));
 }
 
 type Path = 'APPLY' | 'REQUEST';

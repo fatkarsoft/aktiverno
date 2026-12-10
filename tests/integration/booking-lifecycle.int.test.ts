@@ -332,6 +332,30 @@ describe('booking lifecycle', () => {
     });
   });
 
+  it('lends an older hold that covers more than the saved interval to a same-start decrease', async () => {
+    const op = await organization();
+    const agency = await organization('AGENCY');
+    const a = await activity(op.jar, { units: 2 });
+    const b = await requestBooking(agency.jar, op.organizationId, slot(a.activityId, at('09:00'), 2));
+    await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
+    // Older bookings could hold their resources with preparation time around the booking: 08:45–10:15.
+    await db().resourceAllocation.updateMany({
+      where: { bookingId: b.id },
+      data: { startsAt: wallTimeToUtc(at('08:45'), TIME_ZONE)!, endsAt: wallTimeToUtc(at('10:15'), TIME_ZONE)! },
+    });
+    expect(await ok(await call(postQuoteChange, agency.jar, { id: b.id, body: { units: 1 } }))).toMatchObject({
+      start: at('09:00'),
+      end: at('10:00'),
+      units: 1,
+    });
+    expect(await ok(await patch(agency.jar, b.id, { units: 1 }))).toMatchObject({ pendingChange: { units: 1 } });
+    // Nothing is held in addition; rejecting leaves the original hold.
+    expect(await db().resourceAllocation.count({ where: { bookingId: b.id, changeId: { not: null } } })).toBe(0);
+    await ok(await call(postRejectChange, op.jar, { id: b.id, body: { reason: 'Hayır' } }));
+    expect(await usedAt(a.poolId, '08:50')).toBe(2);
+    expect(await usedAt(a.poolId, '10:10')).toBe(2);
+  });
+
   it('keeps the billed people count of a per-person booking until its conversion request is approved', async () => {
     const op = await organization();
     const agency = await organization('AGENCY');

@@ -54,13 +54,16 @@ export async function activity(
     activate?: boolean;
   } = {},
 ) {
+  // Settings the API would refuse fail here, before anything is created, so a retry starts from a clean organization.
+  const duration = opts.duration ?? 60;
+  if (!Number.isInteger(duration) || duration < 5 || duration > 1440) throw new Error(`invalid duration ${duration}`);
   const poolId = opts.poolId ?? (await resourcePool(jar, opts.units ?? 5));
   const { id } = await ok(await call(postActivity, jar, { body: { type: 'ATV', name: opts.name ?? 'ATV Turu' } }), 201);
   await ok(
     await call(patchActivity, jar, {
       id,
       method: 'PATCH',
-      body: { durationMinutes: opts.duration ?? 60, openingHours: opts.openingHours ?? everyDay() },
+      body: { durationMinutes: duration, openingHours: opts.openingHours ?? everyDay() },
     }),
   );
   await ok(await call(putPool, jar, { id, method: 'PUT', body: { poolId } }));

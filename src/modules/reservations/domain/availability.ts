@@ -11,6 +11,19 @@ export function freeUnits(quantity: number, busy: readonly Window[], range: { st
   return Math.max(0, quantity - peakQuantity(busy, range.start, range.end));
 }
 
+/** A hold a booking already has: `quantity` units of a pool over [start, end). */
+export type Hold = { poolId: string; start: number; end: number; quantity: number };
+
+/**
+ * Units a booking's own holds can lend to a new interval of the same pool (S8): only holds that cover the whole range
+ * count, whatever their boundaries (older bookings may hold more than their saved interval).
+ */
+export function heldOver(holds: readonly Hold[], poolId: string, range: { start: number; end: number }): number {
+  return holds
+    .filter((h) => h.poolId === poolId && h.start <= range.start && h.end >= range.end)
+    .reduce((sum, h) => sum + h.quantity, 0);
+}
+
 const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 

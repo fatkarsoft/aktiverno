@@ -156,7 +156,7 @@ describe('reports', () => {
     await setPassword(added.setPasswordLink.url);
     const staff = await signIn(email);
     await ok(
-      await call(postBooking, staff, { body: { ...slot(b.activityId, d1, 2, 'Fatma'), unitPriceMinor: 100_000 } }),
+      await call(postBooking, staff, { body: { ...slot(b.activityId, d1, 2, 'Fatma', 3), unitPriceMinor: 100_000 } }),
       201,
     );
     await ok(

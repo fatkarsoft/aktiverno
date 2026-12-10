@@ -17,7 +17,7 @@ import { TIME_ZONE } from '@/shared/locale';
 import { wallTimeToUtc } from '@/shared/zoned-time';
 import { call } from './api-client';
 import { restoreAuth, useTestAuth } from './auth-helpers';
-import { activity, agencyBook, dayAhead, ok, organization, slot as slotOf } from './fixtures';
+import { activity, agencyBook, book, dayAhead, ok, organization, slot as slotOf } from './fixtures';
 
 /** SPR-007: agencies browse every active provider, request bookings (PENDING, capacity held), providers decide. */
 describe('agency bookings', () => {
@@ -222,12 +222,18 @@ describe('agency bookings', () => {
 
   it('never oversells under concurrent agency and staff requests', async () => {
     const op = await org('PROVIDER');
-    const agencies = await Promise.all([org('AGENCY'), org('AGENCY'), org('AGENCY'), org('AGENCY')]);
+    const agencies = await Promise.all([org('AGENCY'), org('AGENCY')]);
     const a = await activity(op.jar, { units: 5 });
     const slot = slotOf(a.activityId, at('09:00'), 2);
-    const results = await Promise.all(agencies.map((ag) => request(ag.jar, op.organizationId, slot)));
-    const statuses = results.map((r) => r.status).sort();
-    expect(statuses).toEqual([201, 201, 409, 409]); // 2 + 2 of 5 ATVs; the next 2 do not fit
+    // Two agency requests (pending holds) and two staff bookings compete for the same 5 ATVs.
+    const results = await Promise.all([
+      ...agencies.map((ag) => request(ag.jar, op.organizationId, slot)),
+      book(op.jar, slot),
+      book(op.jar, slot),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 201, 409, 409]); // 2 + 2 of 5; the next 2 do not fit
+    const refused = await Promise.all(results.filter((r) => r.status === 409).map((r) => r.json()));
+    expect(refused.map((p: { code: string }) => p.code)).toEqual(['CAPACITY_EXCEEDED', 'CAPACITY_EXCEEDED']);
     expect(await heldAtNine(a.poolId)).toBe(4);
   });
 
