@@ -2,6 +2,16 @@ appId: ${APP_ID}
 ---
 - tapOn:
     id: sign-out
+    # Expo Go's floating developer button overlaps the upper-right of this button on the emulator.
+    point: '10%,90%'
+- runFlow:
+    when:
+      visible: 'Close'
+    commands:
+      - tapOn: 'Close'
+      - tapOn:
+          id: sign-out
+          point: '10%,90%'
 - extendedWaitUntil:
     visible: 'Hesabınıza giriş yapın'
     timeout: 15000

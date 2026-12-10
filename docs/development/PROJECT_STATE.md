@@ -1,19 +1,19 @@
 # Project State
 
-_Last updated: 2026-12-10 (S15 planning, ADR-0017) by Claude Code (Opus 5.5)_
+_Last updated: 2026-12-10 (SPR-015-T001 completion) by OpenAI Codex_
 
 | Item | Value |
 |---|---|
-| Current phase | Sprint 12 — Reporting |
-| Current sprint | S12 |
-| Current task | SPR-015-T001 (mobile M0 spike) — built; device run by the owner pending |
-| Branch | `feat/mobile-spike` |
+| Current phase | Sprint 15 — Mobile app |
+| Current sprint | S15 |
+| Current task | SPR-015-T001 complete; waiting for owner approval before SPR-015-T002 |
+| Branch | `fix/mobile-emulator-e2e` |
 
 ## Implemented features
-Identity: Better Auth email/password, verification, reset, `/api/v1/me`, auth rate limits (Redis optional). Web UI: Untitled UI shell, Turkish only (next-intl catalogue), light/dark, auth screens. Organizations: provider/agency kinds (ADR-0012), created by the platform admin panel (`/admin`, set-password links, suspend), switch/settings, code-defined roles and permissions, tenant isolation tests, audit log. Team members added by owners with set-password links, transactional outbox + background worker. Resource pools, units, unavailability. Activities (sessions/rentals, booked by people or vehicles), participant types, resource requirements, booking rules. Session plans and sessions (90-day horizon, worker roll-forward), availability per session and rental range, base prices with seasons. Bookings by provider staff with allocation under locks (no overbooking), price snapshot, idempotency, cancellation. Agency booking: browse every active provider, PENDING requests holding capacity 24 h, provider confirm/reject, automatic expiry, agency cancel until the cut-off, paginated booking lists. Dev seed (`pnpm db:seed`). Booking lifecycle: staff and agency modifications (agency changes of confirmed bookings as change requests), completed/no-show, booking history. Booking emails to the other party and realtime screen refresh (Pubb, polling fallback). Start pages for providers and agencies, weekly booking calendar, list filters. Left sidebar + top bar, wide-screen layouts. Platform administration: users (block, sign out everywhere), audit viewer, support access (ADR-0013). Reports: revenue by activity day with breakdowns, occupancy (slots, resources), CSV export, admin overview. Pricing (ADR-0014): no price lists; providers price each booking; agencies book without a price. One activity model (ADR-0015): vehicles × fixed duration at the day's free start times, plain booking numbers, clickable list rows. Engineering foundation: Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
+Identity: Better Auth email/password, verification, reset, `/api/v1/me`, auth rate limits (Redis optional). Web UI: Untitled UI shell, Turkish only (next-intl catalogue), light/dark, auth screens. Organizations: provider/agency kinds (ADR-0012), created by the platform admin panel (`/admin`, set-password links, suspend), switch/settings, code-defined roles and permissions, tenant isolation tests, audit log. Team members added by owners with set-password links, transactional outbox + background worker. Resource pools, units, unavailability. Activities (sessions/rentals, booked by people or vehicles), participant types, resource requirements, booking rules. Session plans and sessions (90-day horizon, worker roll-forward), availability per session and rental range, base prices with seasons. Bookings by provider staff with allocation under locks (no overbooking), price snapshot, idempotency, cancellation. Agency booking: browse every active provider, PENDING requests holding capacity 24 h, provider confirm/reject, automatic expiry, agency cancel until the cut-off, paginated booking lists. Dev seed (`pnpm db:seed`). Booking lifecycle: staff and agency modifications (agency changes of confirmed bookings as change requests), completed/no-show, booking history. Booking emails to the other party and realtime screen refresh (Pubb, polling fallback). Start pages for providers and agencies, weekly booking calendar, list filters. Left sidebar + top bar, wide-screen layouts. Platform administration: users (block, sign out everywhere), audit viewer, support access (ADR-0013). Reports: revenue by activity day with breakdowns, occupancy (slots, resources), CSV export, admin overview. Pricing (ADR-0014): no price lists; providers price each booking; agencies book without a price. One activity model (ADR-0015): vehicles × fixed duration at the day's free start times, plain booking numbers, clickable list rows. Mobile M0: Expo SDK 58, HeroUI Native + Uniwind web-token theme, Better Auth Expo sign-in, today's bookings and web-only routing. Sign-in/out was verified on iPhone Expo Go; the five app flows were verified separately on Android API 35. A temporary Expo Go/Hermes probe provided public-channel compatibility evidence for Pubb SDK 0.3.0; the shipped spike does not yet contain realtime subscription code. Engineering foundation: Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
 
 ## Incomplete / next
-- SPR-013-T005 (ADR-0016) merged (PR #41). Production launch (S14) on hold by the owner; the mobile app (S15, ADR-0017: React Native + Expo + HeroUI Native, design follows the web tokens) is next, starting with the M0 spike. Remaining Sprint 13 hardening items (security review, E2E, KVKK, backup drill, rate limits, performance) not yet scheduled. Subscriptions/plans (FR-ADM-02) deferred by the owner. Inkspect credits ran out; the last commit of PR #41 waits for its review.
+- SPR-015-T001 (M0) is complete. SPR-015-T002 (navigation skeleton, generated OpenAPI types and React Native-compatible icons) is next but requires the owner's explicit approval before work starts. The broader physical-device matrix and push checks remain with their corresponding screen/push/store milestones. Production launch (S14) remains on hold by the owner. Remaining Sprint 13 hardening items (security review, E2E, KVKK, backup drill, rate limits, performance) are not yet scheduled. Subscriptions/plans (FR-ADM-02) are deferred. Inkspect credits remain exhausted.
 - Owner approval of ADR-0001…0010 (still `Proposed`); answers to business questions Q-01…Q-18 (`docs/BUSINESS_RULES.md` §9).
 
 ## Current architecture (proposed)
@@ -36,10 +36,10 @@ TD-014 (hosting/KVKK), TD-020 (proxy), TD-030 (Redis vs Valkey), TD-031 (Inkspec
 All ADRs (0001–0010) are `Proposed`.
 
 ## Last verified build status
-2026-12-08: CI PR #3 ✓ — `verify` (Node 24, PostgreSQL 17) and `docker` (compose services healthy; production image builds, runs non-root, ready with database + redis up, healthy, SIGTERM exit 143).
+2026-12-10: local `pnpm build` ✓; mobile `pnpm export` ✓ for iOS and Android. PR CI is pending.
 
 ## Last verified test status
-2026-12-08: unit 13 files / 61 tests ✓, integration 3 files / 9 tests ✓ (sandbox PostgreSQL 16 and CI PostgreSQL 17).
+2026-12-10: Android Expo Go Maestro 5/5 ✓; mobile typecheck ✓; mobile theme 2/2 ✓; root `pnpm check` ✓ (34 files / 157 tests); PostgreSQL integration 18 files / 111 tests ✓.
 
 ## Next recommended action
-Start Sprint 2 with SPR-002-T001 (Better Auth spike, validate ADR-0008). Business questions Q-01…Q-18 needed before Sprint 4.
+Open and verify the SPR-015-T001 PR; after it is merged, ask the owner for approval before starting SPR-015-T002.

@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-  Builds the Aktiverno app (debug APK), installs it on an Android emulator and runs the Maestro flows (SPR-015).
+  Runs the Aktiverno app on an Android emulator and executes the Maestro flows (SPR-015).
 
 .DESCRIPTION
   Every step writes to mobile\e2e-results\<timestamp>\ (summary.md, step logs, logcat, screenshots, Maestro report),
   so the results can be read afterwards. The app id is com.aktiverno.app (not any other project's package).
 
-  Needs: Android SDK (emulator, platform-tools), a JDK for Gradle (Android Studio's JBR is used when JAVA_HOME is not
-  set), Node + pnpm, the web server on port 3030 (`pnpm dev` in the repository root) and optionally Maestro.
+  Needs: Android SDK (emulator, platform-tools), Node + pnpm, the web server on port 3030 (`pnpm dev` in the repository
+  root) and Maestro. APK mode also needs a JDK (Android Studio's JBR is used when JAVA_HOME is not set).
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File mobile\scripts\android-e2e.ps1
@@ -210,9 +210,23 @@ try {
   $appUrl = "exp://127.0.0.1:$MetroPort"
   if ($Mode -eq 'expo-go') {
     $AppId = 'host.exp.exponent'
+    $expoGoInstalled = "$(Adb @('shell', 'pm', 'list', 'packages', $AppId))" -match $AppId
+    if (-not $expoGoInstalled -and $reuseMetro) {
+      # `expo start --android` installs Expo Go when this script owns Metro. When a compatible Metro was already
+      # running, ask that server to perform the same supported "open Android" action instead of waiting for a manual
+      # key press. The endpoint also downloads the Expo Go version that matches this Expo SDK.
+      try {
+        $openResult = Invoke-RestMethod -Method Post -TimeoutSec 180 -Uri "http://127.0.0.1:$MetroPort/_expo/open?platform=android" -Headers @{ 'expo-platform' = 'android' }
+        $openResult | ConvertTo-Json -Depth 5 | Out-File (Join-Path $Out 'expo-go-install.log') -Encoding utf8
+      } catch {
+        $_ | Out-String | Out-File (Join-Path $Out 'expo-go-install.log') -Encoding utf8
+        Write-Step 'expo go' 'FAILED' 'automatic install through the running Metro failed; see expo-go-install.log'
+        throw 'expo go install'
+      }
+    }
     $deadline = (Get-Date).AddMinutes(3)
     while (-not ("$(Adb @('shell', 'pm', 'list', 'packages', $AppId))" -match $AppId)) {
-      if ((Get-Date) -gt $deadline) { Write-Step 'expo go' 'FAILED' 'Expo Go is not installed on the emulator (press a in the running Metro once, or stop it and rerun)'; throw 'expo go' }
+      if ((Get-Date) -gt $deadline) { Write-Step 'expo go' 'FAILED' 'Expo Go was not installed on the emulator; see metro.log or expo-go-install.log'; throw 'expo go' }
       Start-Sleep -Seconds 3
     }
     Write-Step 'expo go' 'OK' "$AppId installed, opening $appUrl"
@@ -228,10 +242,14 @@ try {
   if ($appPid) { Write-Step 'app launch' 'OK' "pid $appPid, screenshot launch.png" } else { Write-Step 'app launch' 'FAILED' 'process not running, see logcat.txt' }
 
   # 8. Maestro flows (smoke/login first; order in .maestro/config.yaml)
-  $maestro = Get-Command maestro -ErrorAction SilentlyContinue
+  $maestro = (Get-Command maestro -ErrorAction SilentlyContinue).Source
+  if (-not $maestro) {
+    $userMaestro = Join-Path $env:USERPROFILE '.maestro\bin\maestro.bat'
+    if (Test-Path $userMaestro) { $maestro = $userMaestro }
+  }
   if ($maestro) {
     $flows = Join-Path $MobileDir '.maestro'
-    $code = Invoke-Logged 'maestro' 'maestro' @('--device', $Device, 'test', '-e', "APP_ID=$AppId", '-e', "APP_URL=$appUrl", $flows, '--format', 'junit', '--output', (Join-Path $Out 'maestro-report.xml'), '--test-output-dir', (Join-Path $Out 'maestro'))
+    $code = Invoke-Logged 'maestro' $maestro @('--device', $Device, 'test', '-e', "APP_ID=$AppId", '-e', "APP_URL=$appUrl", $flows, '--format', 'junit', '--output', (Join-Path $Out 'maestro-report.xml'), '--test-output-dir', (Join-Path $Out 'maestro'))
     if ($code -eq 0) { Write-Step 'maestro' 'OK' 'all flows passed (maestro-report.xml)' } else { Write-Step 'maestro' 'FAILED' "exit $code, see maestro.log and maestro\" }
   } else {
     Write-Step 'maestro' 'SKIPPED' 'maestro not on PATH'
@@ -248,4 +266,5 @@ try {
   $result = if ($script:Failed) { 'FAILED' } else { 'PASSED' }
   Add-Content -Path $Summary -Value "`nResult: **$result**" -Encoding utf8
   Write-Host "`nResult: $result - logs in $Out"
+  if ($script:Failed) { exit 1 }
 }
