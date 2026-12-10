@@ -28,6 +28,7 @@ it('rejects invalid capacity, guest, people and price inputs', () => {
     { units: '1.2' },
     { people: '0' },
     { phone: 'wrong' },
+    { phone: '-----' },
     { total: '' },
     { total: '-1' },
     { total: '0.500' },

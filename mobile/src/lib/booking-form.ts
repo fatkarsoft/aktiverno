@@ -38,7 +38,7 @@ export function bookingPayload(activityId: string, slot: Slot, fields: GuestFiel
     return { ok: false as const, error: 'counts' as const };
   const name = fields.name.trim(),
     phone = fields.phone.trim();
-  if (name.length < 2 || name.length > 120 || !/^[+0-9 ()-]{5,40}$/.test(phone))
+  if (name.length < 2 || name.length > 120 || phone.replace(/\D/g, '').length < 5 || !/^[+0-9 ()-]{5,40}$/.test(phone))
     return { ok: false as const, error: 'guestError' as const };
   const totalMinor = priceMinor(fields.total);
   if (!agency && (!Number.isSafeInteger(totalMinor) || totalMinor > 1_000_000_000))
