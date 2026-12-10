@@ -1,10 +1,10 @@
 # Agent Handoff
 
 ## Last Agent
-OpenAI Codex — SPR-015-T003 mobile booking details and outcomes. The owner confirmed Turkish for the current release and catalogue-based support for future languages.
+OpenAI Codex — SPR-015-T004 mobile booking form and agency requests. The owner confirmed Turkish for the current release and catalogue-based support for future languages.
 
 ## Current Branch
-`feat/mobile-booking-details` from PR #54 (`9dee1de`). No review-bot commits in the last ten commits at startup.
+`feat/mobile-booking-form` from merged PR #55 (`563625f`). No review-bot commits in the last ten commits at startup.
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -16,6 +16,9 @@ OpenAI Codex — SPR-015-T003 mobile booking details and outcomes. The owner con
   tell the owner explicitly each time. The agent cannot reach the owner's local PostgreSQL.
 
 ## Current Task
+SPR-015-T004 builds on the existing tenant-scoped availability and create APIs. Provider staff enter a total in TRY; agencies browse providers and request a booking without a price. A retry after an uncertain response uses the same idempotency key and body. No dependencies or migrations added. The local default database is missing the earlier 20261210120000 migration. Android fixture verification uses a separately migrated and seeded local database; the original database was left intact.
+
+## M2 checkpoint
 SPR-015-T003 adds booking details, provider completion/no-show through the existing authorized APIs, paginated reads of today’s bookings and focus/foreground/pull refresh. PR #54’s P3 terminology finding is addressed. No dependency or DB migration. Local `pnpm --dir mobile typecheck`, `pnpm --dir mobile export` (iOS + Android), `pnpm build`, `pnpm check` (36 files, 161 tests), and `pnpm test:integration` (18 files, 111 tests) passed. The first format check reported YAML line endings; formatting and rerunning the root check passed. `mobile/scripts/android-e2e.ps1 -Mode expo-go -CompleteBookingNumber 1008 -NoShowBookingNumber 1009` passed 5/5 on Android API 35. Verified both final statuses in local PostgreSQL. The agency viewed its booking without outcome controls. Local evidence: `mobile/e2e-results/20261210-203250/` and `mobile/e2e-results/m2-*.log`.
 PR #55 review follow-up preserves loaded data on transient failure, cancels superseded reads, uses the write response or reconciles against a read, uses server time when available, and applies outline buttons. The repeat Android run with fresh synthetic bookings 1010/1011 passed all five flows (`mobile/e2e-results/20261210-204038/summary.md`); local PostgreSQL confirmed COMPLETED and NO_SHOW. A subsequent start-boundary timer correction passed `pnpm exec vitest run tests/spikes/mobile-booking-outcome.test.ts` (2/2), mobile typecheck, and `pnpm check` (162/162; `mobile/e2e-results/m2-merge-check.log`).
 
@@ -56,7 +59,7 @@ SPR-015-T001 (M0 spike, ADR-0017) is complete and merged as PR #52 (`408fcff`):
   dependency were removed after verification; realtime remains a refetch hint.
 
 ## Next Action
-Merge PR #55 when CI and review satisfy the owner’s merge criteria. SPR-015-T004 (booking form and agency request) follows M2. PR #54 merged after verify, docker and mobile passed. PR #52 CI `verify`, `docker` and `mobile` all
+M2 merged as PR #55. Complete M3 device verification and PR review. PR #54 merged after verify, docker and mobile passed. PR #52 CI `verify`, `docker` and `mobile` all
 passed. Inkspect's one P3 documentation-clarity finding was fixed in `43d8c19`, answered and resolved; no P1 or
 security finding remained. Inkspect's final review was complete even though its external check reported the known
 `action_required`/"review incomplete" status.

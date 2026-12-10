@@ -19,12 +19,13 @@ export type ApiResult<T> = { ok: true; data: T; serverTime?: number } | { ok: fa
  */
 export async function api<T>(
   path: string,
-  init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+  init: { method?: string; body?: unknown; signal?: AbortSignal; idempotencyKey?: string } = {},
 ): Promise<ApiResult<T>> {
   const method = init.method ?? 'GET';
   const headers: Record<string, string> = { accept: 'application/json' };
   const cookie = await authClient.getCookie();
   if (cookie) headers.cookie = cookie;
+  if (init.idempotencyKey) headers['Idempotency-Key'] = init.idempotencyKey;
   if (method !== 'GET') headers['expo-origin'] = Linking.createURL('', { scheme: 'aktiverno' });
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   try {

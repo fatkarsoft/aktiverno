@@ -1,0 +1,46 @@
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      true: ${Number(AGENCY) === 1}
+    commands:
+      - tapOn: 'Kapadokya Balon \(Test\)'
+- tapOn: 'Sıcak Hava Balonu'
+- tapOn: { id: form-next-day }
+- tapOn: { id: 'slot-05:00' }
+- tapOn: { id: form-name }
+- inputText: 'Mobil E2E'
+- hideKeyboard
+- tapOn: { id: form-phone }
+- inputText: '05000000000'
+- hideKeyboard
+- scrollUntilVisible:
+    element: { id: form-submit }
+- runFlow:
+    when:
+      true: ${Number(AGENCY) === 0}
+    commands:
+      - tapOn: { id: form-total }
+      - inputText: '1250'
+      - hideKeyboard
+- runFlow:
+    when:
+      true: ${Number(AGENCY) === 1}
+    commands:
+      - assertNotVisible: { id: form-total }
+- tapOn: { id: form-submit }
+- extendedWaitUntil:
+    visible: { id: booking-detail }
+    timeout: 30000
+- runFlow:
+    when:
+      true: ${Number(AGENCY) === 1}
+    commands:
+      - assertVisible: 'Onay bekliyor'
+- runFlow:
+    when:
+      true: ${Number(AGENCY) === 0}
+    commands:
+      - assertVisible: 'Onaylı'
+- takeScreenshot: m3-created-${AGENCY}
+- tapOn: { id: booking-back }

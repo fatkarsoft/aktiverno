@@ -28,7 +28,11 @@ The theme test runs with the web's unit tests (`pnpm test` in the root): `src/ui
 
 Run `pnpm mobile:api` at the repository root after changing a mobile endpoint's OpenAPI response. CI checks the committed types with `pnpm mobile:api --check`. Screens import the active catalogue from `src/i18n/index.ts`. Turkish is the current locale.
 
-Workspace tabs use the active membership and effective permissions from `/me`. Bookings opens first. Provider staff with creation or approval access get the respective tabs. Agencies can access their requests and browse organizations with availability access. The new booking, approval, directory and request screens reserve routes for subsequent milestones.
+Workspace tabs use the active membership and effective permissions from `/me`. Bookings opens first. Provider staff with creation or approval access get the respective tabs. Agencies can access their requests and browse organizations with availability access. New booking opens the provider form. The organization directory opens the agency request flow. Approval and request-list screens are reserved for subsequent milestones.
+
+## Create a booking or agency request
+
+Choose an activity, day and available start time. Provider staff enter vehicle and guest counts, guest contact details and a total price in TRY. Agencies start in the organization directory and submit a price-free request. Availability is checked again by the existing API on save. A retry after losing the response resends the original payload and key. To exercise both writes on Android against the seeded sample organizations, pass `-CreateBookings` to the E2E runner with a disposable database and free capacity on tomorrow’s first balloon flight.
 
 ## Today’s bookings
 
