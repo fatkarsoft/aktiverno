@@ -53,10 +53,12 @@ export default function Bookings() {
     <Screen>
       <View className="flex-row items-center justify-between py-4">
         <View className="flex-1 gap-0.5">
-          <Text type="h4">{isAgency ? tr.bookings.agencyTitle : tr.bookings.title}</Text>
+          <Text testID="bookings-title" type="h4">
+            {isAgency ? tr.bookings.agencyTitle : tr.bookings.title}
+          </Text>
           <Text className="text-muted">{membership?.name}</Text>
         </View>
-        <Button size="sm" variant="ghost" onPress={() => void signOut()}>
+        <Button testID="sign-out" size="sm" variant="ghost" onPress={() => void signOut()}>
           {tr.signOut}
         </Button>
       </View>
@@ -75,7 +77,7 @@ export default function Bookings() {
             error ? undefined : <Text className="py-8 text-center text-muted">{tr.bookings.empty}</Text>
           }
           renderItem={({ item }) => (
-            <Card>
+            <Card testID={`booking-${item.number}`}>
               <Card.Header className="flex-row items-center justify-between">
                 <Text className="font-semibold">
                   {timeOf(item.start)}–{timeOf(item.end)}

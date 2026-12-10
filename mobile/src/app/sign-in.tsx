@@ -45,6 +45,7 @@ export default function SignIn() {
             <TextField isRequired>
               <Label>{tr.signIn.email}</Label>
               <Input
+                testID="sign-in-email"
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
@@ -56,6 +57,7 @@ export default function SignIn() {
             <TextField isRequired isInvalid={!!error}>
               <Label>{tr.signIn.password}</Label>
               <Input
+                testID="sign-in-password"
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry
@@ -64,9 +66,13 @@ export default function SignIn() {
                 onSubmitEditing={() => void submit()}
               />
             </TextField>
-            {error ? <Text className="text-danger">{error}</Text> : null}
+            {error ? (
+              <Text testID="sign-in-error" className="text-danger">
+                {error}
+              </Text>
+            ) : null}
           </View>
-          <Button onPress={() => void submit()} isDisabled={busy || !email || !password}>
+          <Button testID="sign-in-submit" onPress={() => void submit()} isDisabled={busy || !email || !password}>
             {tr.signIn.submit}
           </Button>
           <Text className="text-center text-muted">{tr.signIn.noAccount}</Text>

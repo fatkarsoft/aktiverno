@@ -1,0 +1,13 @@
+# Maestro flows for the Android/iOS app (SPR-015). Run with mobile/scripts/android-e2e.ps1 or:
+#   maestro test mobile/.maestro
+# Accounts: the development seed (`pnpm db:seed`), password = email.
+flows:
+  - '*.yaml'
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 01-smoke-sign-in-screen
+    - 02-sign-in-wrong-password
+    - 03-agency-sign-in-out
+    - 04-provider-sign-in-out
+    - 05-admin-web-only
