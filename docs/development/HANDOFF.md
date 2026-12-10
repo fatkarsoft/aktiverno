@@ -32,6 +32,13 @@ SPR-015-T001 (M0 spike, ADR-0017) on `feat/mobile-spike`:
   sign-in when the session ends; a 401 refreshes the session; problems map `reason` then `code`; development builds log
   `[api]`/`[auth]` status codes to the Metro terminal. Server sign-out with `expo-origin` checked: 200.
 
+- Android E2E (owner request 2026-12-10): `mobile/scripts/android-e2e.ps1` (AVD `ArabamPlus_E2E_API35`, adb reverse
+  3030/8081, debug APK via `expo prebuild` + Gradle, `com.aktiverno.app`, Maestro flows `mobile/.maestro/` 01–05:
+  smoke, wrong password, agency, provider, admin web-only), results in `mobile/e2e-results/<timestamp>/`. The agent
+  cannot type into terminals on the owner's computer (computer-use tier), so the owner starts the script and the agent
+  reads the results through the connected folder. The script was not parsed or run in the cloud workspace (no
+  PowerShell there). The app has no create/update/delete screens yet, so there are no CRUD flows.
+
 ## Next Action
 Owner runs the app on the iPhone (Expo Go) and an Android emulator (mobile/README.md); fix what shows up, record the
 results in ADR-0017, then SPR-015-T002 (M1). Owner after pulling: `pnpm install` (root: `@better-auth/expo`), restart

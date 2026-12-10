@@ -1,0 +1,20 @@
+appId: com.aktiverno.app
+name: Platform admin - administration is on the web only
+tags: [smoke]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: 'Hesabınıza giriş yapın'
+    timeout: 60000
+- runFlow:
+    file: subflows/sign-in.yaml
+    env:
+      EMAIL: admin@aktiverno.test
+      PASSWORD: admin@aktiverno.test
+- extendedWaitUntil:
+    visible: 'Yönetim paneli web’de'
+    timeout: 20000
+- assertVisible: 'Web panelini aç'
+- takeScreenshot: 05-admin-web-only
+- runFlow: subflows/sign-out.yaml

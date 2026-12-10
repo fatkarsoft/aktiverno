@@ -1,0 +1,21 @@
+appId: com.aktiverno.app
+name: Provider - sign in, see today's bookings, sign out
+tags: [smoke]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: 'Hesabınıza giriş yapın'
+    timeout: 60000
+- runFlow:
+    file: subflows/sign-in.yaml
+    env:
+      EMAIL: organizasyon@aktiverno.test
+      PASSWORD: organizasyon@aktiverno.test
+- extendedWaitUntil:
+    visible: 'Bugünün rezervasyonları'
+    timeout: 20000
+- assertNotVisible: 'Bir şeyler ters gitti. Lütfen tekrar deneyin.'
+- takeScreenshot: 04-provider-bookings
+- runFlow: subflows/sign-out.yaml
+- takeScreenshot: 04-provider-signed-out

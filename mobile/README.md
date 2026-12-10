@@ -25,3 +25,16 @@ pnpm export      # bundle for iOS and Android (as CI does)
 ```
 
 The theme test runs with the web's unit tests (`pnpm test` in the root): `src/ui/styles/mobile-theme.test.ts`.
+
+## Android emulator end-to-end run
+
+```text
+powershell -ExecutionPolicy Bypass -File mobile\scripts\android-e2e.ps1
+```
+
+Starts the AVD if needed (`-Avd`, `-Device`, `-Sdk` parameters; defaults: `ArabamPlus_E2E_API35`, `emulator-5554`,
+`%LOCALAPPDATA%\Android\Sdk`). Then it checks the web server on port 3030 and forwards ports 3030 and 8081 with
+`adb reverse`. It builds the debug APK (`expo prebuild` + Gradle; `android/` is not committed), installs and starts
+`com.aktiverno.app`, and runs the Maestro flows in `.maestro/` when Maestro is installed. Everything is written to
+`mobile/e2e-results/<timestamp>/` (`summary.md`, step logs, `logcat*.txt`, screenshots, Maestro report).
+`-SkipBuild` reuses the last APK.
