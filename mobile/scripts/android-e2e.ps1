@@ -165,17 +165,45 @@ try {
     Write-Step 'adb install' 'OK' $AppId
   }
 
-  # Metro serves the JavaScript (to Expo Go, or to the debug build). With --android Expo CLI installs Expo Go on the
-  # emulator when it is missing and opens the project in it.
-  $metroArgs = if ($Mode -eq 'expo-go') { "--android --port $MetroPort" } else { "--port $MetroPort" }
-  $metro = Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', "npx expo start $metroArgs > `"$Out\metro.log`" 2>&1") -WorkingDirectory $MobileDir -PassThru -WindowStyle Minimized
-  $deadline = (Get-Date).AddMinutes(3)
-  while ($true) {
-    try { if ((Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 -Uri "http://127.0.0.1:$MetroPort/status").Content -match 'running') { break } } catch {}
-    if ((Get-Date) -gt $deadline) { Write-Step 'metro' 'FAILED' 'see metro.log'; throw 'metro' }
-    Start-Sleep -Seconds 2
+  # Metro serves the JavaScript (to Expo Go, or to the debug build). A Metro already running for this app (for example
+  # `pnpm start` in mobile\) is reused; a port taken by anything else (another project) moves the run to a free port.
+  function Get-MetroSlug([int]$Port) {
+    try {
+      $manifest = Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 -Uri "http://127.0.0.1:$Port/" -Headers @{ 'expo-platform' = 'android'; 'accept' = 'application/json' }
+      $json = $manifest.Content | ConvertFrom-Json
+      if ($json.extra.expoClient.slug) { return $json.extra.expoClient.slug }
+      return '(unknown)'
+    } catch { return $null }
   }
-  Write-Step 'metro' 'OK' "port $MetroPort"
+  function Test-PortFree([int]$Port) {
+    -not (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+  }
+  $reuseMetro = $false
+  if (-not (Test-PortFree $MetroPort)) {
+    $slug = Get-MetroSlug $MetroPort
+    if ($slug -eq 'aktiverno') {
+      $reuseMetro = $true
+    } else {
+      $taken = $MetroPort
+      $MetroPort = (8082..8099 | Where-Object { Test-PortFree $_ } | Select-Object -First 1)
+      if (-not $MetroPort) { Write-Step 'metro' 'FAILED' 'no free port in 8082-8099'; throw 'metro port' }
+      Write-Host "Port $taken is used by another server ($slug); using $MetroPort"
+      Adb @('reverse', "tcp:$MetroPort", "tcp:$MetroPort") | Out-Null
+    }
+  }
+  if ($reuseMetro) {
+    Write-Step 'metro' 'OK' "reusing the running Metro for aktiverno on port $MetroPort (its log stays in its own window)"
+  } else {
+    $metroArgs = if ($Mode -eq 'expo-go') { "--android --port $MetroPort" } else { "--port $MetroPort" }
+    $metro = Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', "npx expo start $metroArgs > `"$Out\metro.log`" 2>&1") -WorkingDirectory $MobileDir -PassThru -WindowStyle Minimized
+    $deadline = (Get-Date).AddMinutes(3)
+    while ($true) {
+      try { if ((Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 -Uri "http://127.0.0.1:$MetroPort/status").Content -match 'running') { break } } catch {}
+      if ((Get-Date) -gt $deadline) { Write-Step 'metro' 'FAILED' 'see metro.log'; throw 'metro' }
+      Start-Sleep -Seconds 2
+    }
+    Write-Step 'metro' 'OK' "port $MetroPort"
+  }
 
   # 5. Start the app, give it time to load the bundle, capture the screen
   Adb @('logcat', '-c') | Out-Null
@@ -184,7 +212,7 @@ try {
     $AppId = 'host.exp.exponent'
     $deadline = (Get-Date).AddMinutes(3)
     while (-not ("$(Adb @('shell', 'pm', 'list', 'packages', $AppId))" -match $AppId)) {
-      if ((Get-Date) -gt $deadline) { Write-Step 'expo go' 'FAILED' 'Expo Go was not installed on the emulator, see metro.log'; throw 'expo go' }
+      if ((Get-Date) -gt $deadline) { Write-Step 'expo go' 'FAILED' 'Expo Go is not installed on the emulator (press a in the running Metro once, or stop it and rerun)'; throw 'expo go' }
       Start-Sleep -Seconds 3
     }
     Write-Step 'expo go' 'OK' "$AppId installed, opening $appUrl"
