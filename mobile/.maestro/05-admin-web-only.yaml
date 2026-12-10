@@ -12,5 +12,7 @@ tags: [smoke]
     visible: 'Yönetim paneli web’de'
     timeout: 20000
 - assertVisible: 'Web panelini aç'
+- assertNotVisible:
+    id: tab-bookings
 - takeScreenshot: 05-admin-web-only
 - runFlow: subflows/sign-out.yaml

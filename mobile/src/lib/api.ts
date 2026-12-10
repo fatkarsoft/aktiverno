@@ -1,6 +1,11 @@
 import * as Linking from 'expo-linking';
 import { authClient } from './auth-client';
 import { apiBaseUrl } from './config';
+import type { ApiResponses } from './api-responses';
+
+export function readApi<Path extends keyof ApiResponses>(path: Path, query?: URLSearchParams) {
+  return api<ApiResponses[Path]>(path + (query ? '?' + query.toString() : ''));
+}
 
 /** RFC 9457 problem details as the server sends them; `reason` selects the message (same codes as the web). */
 export type Problem = { status: number; title?: string; detail?: string; code?: string; reason?: string };

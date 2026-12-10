@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, type Problem } from './api';
+import { readApi, type Problem } from './api';
 import { authClient } from './auth-client';
 import type { Me, Membership } from './types';
 
@@ -37,7 +37,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(async () => {
     setLoadingMe(true);
-    const result = await api<Me>('/me');
+    const result = await readApi('/me');
     setLoadingMe(false);
     if (result.ok) {
       setMe(result.data);

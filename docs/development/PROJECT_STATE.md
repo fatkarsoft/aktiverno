@@ -6,14 +6,14 @@ _Last updated: 2026-12-10 (SPR-015-T001 completion) by OpenAI Codex_
 |---|---|
 | Current phase | Sprint 15 — Mobile app |
 | Current sprint | S15 |
-| Current task | SPR-015-T001 complete; waiting for owner approval before SPR-015-T002 |
-| Branch | `main` (`408fcff`, PR #52) |
+| Current task | SPR-015-T002 — mobile navigation and typed client |
+| Branch | `feat/mobile-navigation` |
 
 ## Implemented features
 Identity: Better Auth email/password, verification, reset, `/api/v1/me`, auth rate limits (Redis optional). Web UI: Untitled UI shell, Turkish only (next-intl catalogue), light/dark, auth screens. Organizations: provider/agency kinds (ADR-0012), created by the platform admin panel (`/admin`, set-password links, suspend), switch/settings, code-defined roles and permissions, tenant isolation tests, audit log. Team members added by owners with set-password links, transactional outbox + background worker. Resource pools, units, unavailability. Activities (sessions/rentals, booked by people or vehicles), participant types, resource requirements, booking rules. Session plans and sessions (90-day horizon, worker roll-forward), availability per session and rental range, base prices with seasons. Bookings by provider staff with allocation under locks (no overbooking), price snapshot, idempotency, cancellation. Agency booking: browse every active provider, PENDING requests holding capacity 24 h, provider confirm/reject, automatic expiry, agency cancel until the cut-off, paginated booking lists. Dev seed (`pnpm db:seed`). Booking lifecycle: staff and agency modifications (agency changes of confirmed bookings as change requests), completed/no-show, booking history. Booking emails to the other party and realtime screen refresh (Pubb, polling fallback). Start pages for providers and agencies, weekly booking calendar, list filters. Left sidebar + top bar, wide-screen layouts. Platform administration: users (block, sign out everywhere), audit viewer, support access (ADR-0013). Reports: revenue by activity day with breakdowns, occupancy (slots, resources), CSV export, admin overview. Pricing (ADR-0014): no price lists; providers price each booking; agencies book without a price. One activity model (ADR-0015): vehicles × fixed duration at the day's free start times, plain booking numbers, clickable list rows. Mobile M0: Expo SDK 58, HeroUI Native + Uniwind web-token theme, Better Auth Expo sign-in, today's bookings and web-only routing. Sign-in/out was verified on iPhone Expo Go; the five app flows were verified separately on Android API 35. A temporary Expo Go/Hermes probe provided public-channel compatibility evidence for Pubb SDK 0.3.0; the shipped spike does not yet contain realtime subscription code. Engineering foundation: Next.js 16 app skeleton, shared kernel, Prisma 7 + baseline migration, health endpoints, OpenAPI document, tests, Dockerfile, CI. Tooling: Inkspect AI PR review (SPR-001-T011).
 
 ## Incomplete / next
-- SPR-015-T001 (M0) is complete. SPR-015-T002 (navigation skeleton, generated OpenAPI types and React Native-compatible icons) is next but requires the owner's explicit approval before work starts. The broader physical-device matrix and push checks remain with their corresponding screen/push/store milestones. Production launch (S14) remains on hold by the owner. Remaining Sprint 13 hardening items (security review, E2E, KVKK, backup drill, rate limits, performance) are not yet scheduled. Subscriptions/plans (FR-ADM-02) are deferred. Inkspect credits remain exhausted.
+- SPR-015-T002 is in progress. The broader physical-device matrix and push checks remain with their corresponding screen/push/store milestones. Production launch (S14) remains on hold by the owner. Remaining Sprint 13 hardening items (security review, E2E, KVKK, backup drill, rate limits, performance) are not yet scheduled. Subscriptions/plans (FR-ADM-02) are deferred. Inkspect credits remain exhausted.
 - Owner approval of ADR-0001…0010 (still `Proposed`); answers to business questions Q-01…Q-18 (`docs/BUSINESS_RULES.md` §9).
 
 ## Current architecture (proposed)
@@ -42,4 +42,4 @@ All ADRs (0001–0010) are `Proposed`.
 2026-12-10: Android Expo Go Maestro 5/5 ✓; mobile typecheck ✓; mobile theme 2/2 ✓; root `pnpm check` ✓ (34 files / 157 tests); PostgreSQL integration 18 files / 111 tests ✓.
 
 ## Next recommended action
-Ask the owner for explicit approval before starting SPR-015-T002.
+Verify the M1 workspace tabs and OpenAPI client, then proceed through PR review.

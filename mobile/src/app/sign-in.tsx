@@ -3,7 +3,7 @@ import { Button, Input, Label, Text, TextField } from 'heroui-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { Screen } from '@/components/screen';
-import { errorMessage, tr } from '@/i18n/tr';
+import { errorMessage, messages } from '@/i18n';
 import { authClient } from '@/lib/auth-client';
 import { useSession } from '@/lib/session';
 
@@ -38,12 +38,12 @@ export default function SignIn() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 justify-center">
         <View className="gap-8">
           <View className="gap-2">
-            <Text type="h3">{tr.signIn.title}</Text>
-            <Text className="text-muted">{tr.signIn.subtitle}</Text>
+            <Text type="h3">{messages.signIn.title}</Text>
+            <Text className="text-muted">{messages.signIn.subtitle}</Text>
           </View>
           <View className="gap-4">
             <TextField isRequired>
-              <Label>{tr.signIn.email}</Label>
+              <Label>{messages.signIn.email}</Label>
               <Input
                 testID="sign-in-email"
                 value={email}
@@ -55,7 +55,7 @@ export default function SignIn() {
               />
             </TextField>
             <TextField isRequired isInvalid={!!error}>
-              <Label>{tr.signIn.password}</Label>
+              <Label>{messages.signIn.password}</Label>
               <Input
                 testID="sign-in-password"
                 value={password}
@@ -73,9 +73,9 @@ export default function SignIn() {
             ) : null}
           </View>
           <Button testID="sign-in-submit" onPress={() => void submit()} isDisabled={busy || !email || !password}>
-            {tr.signIn.submit}
+            {messages.signIn.submit}
           </Button>
-          <Text className="text-center text-muted">{tr.signIn.noAccount}</Text>
+          <Text className="text-center text-muted">{messages.signIn.noAccount}</Text>
         </View>
       </KeyboardAvoidingView>
     </Screen>

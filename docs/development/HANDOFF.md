@@ -1,10 +1,10 @@
 # Agent Handoff
 
 ## Last Agent
-OpenAI Codex — 2026-12-10, SPR-015-T001 Android emulator and M0 verification
+OpenAI Codex — SPR-015-T002 mobile navigation. The owner confirmed Turkish for the current release and catalogue-based support for future languages.
 
 ## Current Branch
-`main` at PR #52 squash commit `408fcff`. No review-bot commits were present in the startup log.
+`feat/mobile-navigation` from `5b83778`. No review-bot commits in the last ten commits at startup.
 
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
@@ -16,6 +16,9 @@ OpenAI Codex — 2026-12-10, SPR-015-T001 Android emulator and M0 verification
   tell the owner explicitly each time. The agent cannot reach the owner's local PostgreSQL.
 
 ## Current Task
+SPR-015-T002 implements permission-based tabs, native icons, Turkish catalogue selection and generated response types. Local checks: `pnpm mobile:api --check`, `pnpm --dir mobile typecheck`, `pnpm --dir mobile export`, `pnpm check` and `pnpm exec vitest run tests/spikes/mobile-navigation.test.ts` (3/3) passed. Android evidence: `mobile/e2e-results/20261210-201135/`.
+
+## Previous Task
 SPR-015-T001 (M0 spike, ADR-0017) is complete and merged as PR #52 (`408fcff`):
 - `mobile/`: Expo SDK 58 app (own pnpm project), HeroUI Native + Uniwind with the web tokens (`src/global.css`), Inter,
   Better Auth Expo client (session cookie in SecureStore), `/me` routing (provider/agency → today's bookings; platform
@@ -49,7 +52,7 @@ SPR-015-T001 (M0 spike, ADR-0017) is complete and merged as PR #52 (`408fcff`):
   dependency were removed after verification; realtime remains a refetch hint.
 
 ## Next Action
-Ask the owner before starting SPR-015-T002; do not start it implicitly. PR #52 CI `verify`, `docker` and `mobile` all
+Finish Android verification and PR review for M1. PR #52 CI `verify`, `docker` and `mobile` all
 passed. Inkspect's one P3 documentation-clarity finding was fixed in `43d8c19`, answered and resolved; no P1 or
 security finding remained. Inkspect's final review was complete even though its external check reported the known
 `action_required`/"review incomplete" status.

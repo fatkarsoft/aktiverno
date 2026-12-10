@@ -1,6 +1,6 @@
 import { MessageScreen } from '@/components/message-screen';
-import { tr } from '@/i18n/tr';
+import { messages } from '@/i18n';
 
 export default function NoOrganization() {
-  return <MessageScreen title={tr.noOrganization.title} body={tr.noOrganization.body} />;
+  return <MessageScreen title={messages.noOrganization.title} body={messages.noOrganization.body} />;
 }
