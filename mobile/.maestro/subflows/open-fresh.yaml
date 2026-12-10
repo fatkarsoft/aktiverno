@@ -27,7 +27,7 @@ appId: ${APP_ID}
       - launchApp:
           clearState: true
 - extendedWaitUntil:
-    visible: 'Hesabınıza giriş yapın|Bugünün rezervasyonları|Bugünkü rezervasyonlarım|Yönetim paneli web’de|Organizasyonunuz yok'
+    visible: 'Hesabınıza giriş yapın|Bugünün randevuları|Bugünkü randevularım|Yönetim paneli web’de|Organizasyonunuz yok'
     timeout: 120000
 - runFlow:
     when:

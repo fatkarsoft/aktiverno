@@ -9,10 +9,22 @@ tags: [smoke]
       EMAIL: acente@aktiverno.test
       PASSWORD: acente@aktiverno.test
 - extendedWaitUntil:
-    visible: 'Bugünkü rezervasyonlarım'
+    visible: 'Bugünkü randevularım'
     timeout: 20000
 - assertNotVisible: 'Bir şeyler ters gitti. Lütfen tekrar deneyin.'
 - takeScreenshot: 03-agency-bookings
+- runFlow:
+    when:
+      true: ${typeof COMPLETE_NUMBER !== 'undefined' && Number(COMPLETE_NUMBER) > 0}
+    commands:
+      - scrollUntilVisible:
+          element: { id: 'booking-${COMPLETE_NUMBER}' }
+      - tapOn:
+          id: booking-${COMPLETE_NUMBER}
+      - assertVisible: { id: booking-detail }
+      - assertNotVisible: { id: booking-complete }
+      - takeScreenshot: 03-agency-detail
+      - tapOn: { id: booking-back }
 - assertNotVisible:
     id: tab-approvals
 - tapOn:
@@ -27,7 +39,7 @@ tags: [smoke]
 # Returning to the app keeps the session (no new sign-in).
 - runFlow: subflows/open-again.yaml
 - extendedWaitUntil:
-    visible: 'Bugünkü rezervasyonlarım'
+    visible: 'Bugünkü randevularım'
     timeout: 20000
 - runFlow: subflows/sign-out.yaml
 - assertNotVisible: 'Bir şeyler ters gitti. Lütfen tekrar deneyin.'

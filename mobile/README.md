@@ -30,11 +30,17 @@ Run `pnpm mobile:api` at the repository root after changing a mobile endpoint's 
 
 Workspace tabs use the active membership and effective permissions from `/me`. Bookings opens first. Provider staff with creation or approval access get the respective tabs. Agencies can access their requests and browse organizations with availability access. The new booking, approval, directory and request screens reserve routes for subsequent milestones.
 
+## Today’s bookings
+
+Tap a booking to see the guest, contact, activity, time, participant and vehicle counts, price and related organization. The list follows the API cursor through the Istanbul day. Both list and detail refresh on focus, pull and foreground. After the start of a confirmed booking, provider staff with `booking:complete` can confirm completion or a no-show. The API authorizes the write and rechecks the booking state under its existing lock. Agencies read their own bookings.
+
 ## Android emulator end-to-end run
 
 ```text
 powershell -ExecutionPolicy Bypass -File mobile\scripts\android-e2e.ps1
 ```
+
+To exercise both outcome writes, pass `-CompleteBookingNumber <number> -NoShowBookingNumber <number>` for two disposable confirmed bookings that started today at the seeded provider. The first must belong to the seeded agency. These options change the bookings to their corresponding final status. Use fresh fixtures for each run.
 
 In VS Code: Terminal → Run Task → "Android E2E (mobile)". The script starts the AVD if needed (`-Avd`, `-Device`, `-Sdk`;
 defaults `ArabamPlus_E2E_API35`, `emulator-5554`, `%LOCALAPPDATA%\Android\Sdk`) and checks the web server on port

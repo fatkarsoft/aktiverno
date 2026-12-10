@@ -1,0 +1,18 @@
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element: { id: 'booking-${NUMBER}' }
+- tapOn:
+    id: booking-${NUMBER}
+- assertVisible: { id: booking-detail }
+- scrollUntilVisible:
+    element: { id: '${ACTION}' }
+- tapOn: { id: '${ACTION}' }
+- tapOn: 'Onayla'
+- scrollUntilVisible:
+    element: { text: '${STATUS}' }
+    direction: UP
+- assertVisible: '${STATUS}'
+- assertNotVisible: { id: booking-complete }
+- takeScreenshot: 04-${ACTION}
+- tapOn: { id: booking-back }

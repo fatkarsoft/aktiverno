@@ -9,10 +9,26 @@ tags: [smoke]
       EMAIL: organizasyon@aktiverno.test
       PASSWORD: organizasyon@aktiverno.test
 - extendedWaitUntil:
-    visible: 'Bugünün rezervasyonları'
+    visible: 'Bugünün randevuları'
     timeout: 20000
 - assertNotVisible: 'Bir şeyler ters gitti. Lütfen tekrar deneyin.'
 - takeScreenshot: 04-provider-bookings
+- runFlow:
+    when:
+      true: ${typeof COMPLETE_NUMBER !== 'undefined' && Number(COMPLETE_NUMBER) > 0}
+    file: subflows/outcome.yaml
+    env:
+      NUMBER: ${COMPLETE_NUMBER}
+      ACTION: booking-complete
+      STATUS: Tamamlandı
+- runFlow:
+    when:
+      true: ${typeof NO_SHOW_NUMBER !== 'undefined' && Number(NO_SHOW_NUMBER) > 0}
+    file: subflows/outcome.yaml
+    env:
+      NUMBER: ${NO_SHOW_NUMBER}
+      ACTION: booking-no-show
+      STATUS: Gelmedi
 - assertNotVisible:
     id: tab-providers
 - tapOn:
