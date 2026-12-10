@@ -2,7 +2,7 @@ import { Redirect } from 'expo-router';
 import { Button, Spinner } from 'heroui-native';
 import { MessageScreen } from '@/components/message-screen';
 import { Screen } from '@/components/screen';
-import { errorMessage, tr } from '@/i18n/tr';
+import { problemMessage, tr } from '@/i18n/tr';
 import { destinationOf, useSession } from '@/lib/session';
 
 /** Entry: sends the user where they belong, from `/me`, like the web's workspace redirect (ADR-0017). */
@@ -18,7 +18,7 @@ export default function Index() {
   if (!signedIn) return <Redirect href="/sign-in" />;
   if (!me) {
     return (
-      <MessageScreen title={tr.appName} body={errorMessage(problem?.reason)}>
+      <MessageScreen title={tr.appName} body={problemMessage(problem)}>
         <Button onPress={() => void reload()}>{tr.retry}</Button>
       </MessageScreen>
     );

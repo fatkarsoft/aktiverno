@@ -27,6 +27,11 @@ SPR-015-T001 (M0 spike, ADR-0017) on `feat/mobile-spike`:
   `pnpm build` ✓; in `mobile/`: `tsc --noEmit` ✓, `expo export --platform ios --platform android` ✓ (EXPO_OFFLINE=1;
   the sandbox cannot reach api.expo.dev). Not verified: running on a device.
 
+- Fix after the owner's first device run (2026-12-10): signing out on the bookings screen left the screen in place and the
+  next request showed "Bir şeyler ters gitti". Signed-in screens now sit in `src/app/(app)` whose layout returns to
+  sign-in when the session ends; a 401 refreshes the session; problems map `reason` then `code`; development builds log
+  `[api]`/`[auth]` status codes to the Metro terminal. Server sign-out with `expo-origin` checked: 200.
+
 ## Next Action
 Owner runs the app on the iPhone (Expo Go) and an Android emulator (mobile/README.md); fix what shows up, record the
 results in ADR-0017, then SPR-015-T002 (M1). Owner after pulling: `pnpm install` (root: `@better-auth/expo`), restart

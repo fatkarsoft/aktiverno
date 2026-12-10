@@ -50,9 +50,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     else setMe(null);
   }, [signedIn, reload]);
 
+  // The local session is cleared even when the server cannot be reached (the Expo client drops the stored cookie
+  // before the request); the signed-in layout then returns to the sign-in screen.
   const signOut = useCallback(async () => {
-    await authClient.signOut();
+    try {
+      const result = await authClient.signOut();
+      if (result.error && __DEV__) console.warn(`[auth] sign-out → ${result.error.status} ${result.error.code ?? ''}`);
+    } catch (error) {
+      if (__DEV__) console.warn('[auth] sign-out failed', error);
+    }
     setMe(null);
+    setProblem(null);
   }, []);
 
   const loading = session.isPending || (signedIn && !me && !problem) || loadingMe;

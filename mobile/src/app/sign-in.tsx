@@ -22,7 +22,10 @@ export default function SignIn() {
     setError(null);
     try {
       const result = await authClient.signIn.email({ email: email.trim(), password });
-      if (result.error) setError(errorMessage(result.error.code));
+      if (result.error) {
+        if (__DEV__) console.warn(`[auth] sign-in → ${result.error.status} ${result.error.code ?? ''}`);
+        setError(errorMessage(result.error.code));
+      }
     } catch {
       setError(errorMessage('NETWORK'));
     } finally {
