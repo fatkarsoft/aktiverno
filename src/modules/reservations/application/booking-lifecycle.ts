@@ -54,29 +54,39 @@ export const modifyBookingSchema = createBookingSchema
 export type ModifyInput = z.infer<typeof modifyBookingSchema>;
 export const changeSlotSchema = modifyBookingSchema.pick({ start: true, end: true, units: true });
 
-/** A new start time and/or resource count; what is not sent stays as it is. An end alone is checked (and refused). */
-const changesSlot = (input: { start?: unknown; end?: unknown; units?: unknown }) =>
-  input.start !== undefined || input.end !== undefined || input.units !== undefined;
+/**
+ * A new start time and/or resource count; what is not sent stays as it is, and the same start or count sent again is no
+ * change (it neither re-plans nor files a change request). A supplied end is checked either way (`checkEnd`).
+ */
+const changesSlot = (booking: LockedBooking, input: { start?: string; units?: number }) =>
+  (input.start !== undefined && input.start !== utcToWallTime(booking.startsAt, TIME_ZONE)) ||
+  (input.units !== undefined && input.units !== booking.units);
+
+/**
+ * `end` only confirms the interval the caller was shown: it needs a start, and when the start stays it must be the
+ * booking's saved end (a move checks it against the new start's slot in `plan`).
+ */
+const checkEnd = (booking: LockedBooking, input: { start?: string; end?: string }) => {
+  if (input.end === undefined) return;
+  if (input.start === undefined) throw invalid('/end', 'START_REQUIRED', 'Send the start together with the end.');
+  const saved = utcToWallTime(booking.endsAt, TIME_ZONE);
+  if (input.start === utcToWallTime(booking.startsAt, TIME_ZONE) && input.end !== saved) {
+    throw bookingError('CONFLICT', 'This booking’s times changed. Check the time again.', 'SLOT_CHANGED', {
+      end: saved,
+    });
+  }
+};
 /**
  * The slot to plan for a change. A booking whose start stays (a new resource count only, or the same start sent again)
  * keeps the interval it has (`keep`), even if the activity's hours or duration changed since it was made.
  */
 const slotOf = (booking: LockedBooking, input: { start?: string; end?: string; units?: number }) => {
-  // `end` only confirms the interval the caller was shown; without a start there is nothing to confirm it against.
-  if (input.end !== undefined && input.start === undefined) {
-    throw invalid('/end', 'START_REQUIRED', 'Send the start together with the end.');
-  }
+  checkEnd(booking, input);
   const units = input.units ?? booking.units;
   // Bookings made per person before ADR-0015 have no resource count: a change needs one.
   if (units < 1) throw invalid('/units', 'UNITS_REQUIRED', 'Enter how many to book.');
   const current = utcToWallTime(booking.startsAt, TIME_ZONE);
   const moves = input.start !== undefined && input.start !== current;
-  // The start stays: the booking keeps its saved interval, so a different end means the caller saw another one.
-  if (!moves && input.end !== undefined && input.end !== utcToWallTime(booking.endsAt, TIME_ZONE)) {
-    throw bookingError('CONFLICT', 'This booking’s times changed. Check the time again.', 'SLOT_CHANGED', {
-      end: utcToWallTime(booking.endsAt, TIME_ZONE),
-    });
-  }
   const slot: SlotInput = {
     activityId: booking.activityId,
     start: input.start ?? current,
@@ -276,7 +286,8 @@ export async function modifyBooking(
       if (!entered) throw priceRequired();
       return checkedTotal(entered);
     };
-    if (!changesSlot(input)) {
+    checkEnd(booking, input);
+    if (!changesSlot(booking, input)) {
       const price = priceFor({ units: booking.units, participants: input.participants ?? booking.participants });
       if (fields.length === 0 && !price) return;
       await tx.booking.update({
@@ -428,10 +439,9 @@ export async function approveBookingChange(
     const counts = { units: p.units, participants: change.participants };
     const price =
       enteredPrice(input, priceBasis(counts)) ??
-      // A rate follows the new count; a booking priced per person moving to a resource count keeps its agreed total.
-      (booking.unitPriceMinor !== null || (booking.units === 0 && booking.totalMinor !== null)
-        ? priceAfter(booking, counts)
-        : null);
+      // A rate follows the new count (a per-person rate moving to a resource count keeps its agreed total, see
+      // `priceAfter`); a typed total, legacy or not, needs a new price.
+      (booking.unitPriceMinor !== null ? priceAfter(booking, counts) : null);
     if (!price) throw priceRequired();
     await applySlot(tx, booking, p, { price, participants: change.participants });
     await tx.bookingChange.update({ where: { id: change.id }, data: { status: 'APPROVED', decidedAt: now } });

@@ -371,7 +371,7 @@ function PricePanel({
         />
         <Input
           label={t('form.total')}
-          hint={typed ? t('form.totalTypedHint') : t('form.totalHint')}
+          hint={typed ? t('form.totalTypedHint') : byResource ? t('form.totalHint') : t('form.totalHintPerson')}
           inputMode="decimal"
           value={typed ? total : computed}
           onChange={(value) => {

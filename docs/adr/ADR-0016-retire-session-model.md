@@ -34,7 +34,8 @@ writes, and leave an API that accepts things the product no longer offers.
     shows that interval; for an agency's confirmed booking its own holds count only where they cover the whole slot
     (as the planner credits them, whatever their boundaries — older holds may be wider than the saved interval), while
     staff edits release them before re-planning. On an edit that keeps the start, an
-    `end` must equal the saved end (409 `SLOT_CHANGED`); an `end` without a `start` is refused (422 `START_REQUIRED`).
+    `end` must equal the saved end (409 `SLOT_CHANGED`); an `end` without a `start` is refused (422 `START_REQUIRED`). The saved start or count sent again is no change (no
+    re-planning, no change request).
   - Availability: only `GET …/availability/slots?date[&bookingId]` (staff and agencies).
   - Removed: schedules, sessions, participant categories, session and rental availability endpoints, the worker's
     session roll-forward, the sessions page, the "today's sessions" dashboard panel and the time-slot part of the
@@ -50,4 +51,5 @@ writes, and leave an API that accepts things the product no longer offers.
   count (422 `UNITS_REQUIRED`), and moving to a resource count keeps the agreed total (the per-person rate is not reused
   per resource) until the provider enters a new price. An agency's conversion request on a confirmed booking leaves the
   billed people count on the request until approval (rejection or withdrawal keeps the booking as it was); approval
-  without a new price keeps the agreed total, and the edit form and approval panel offer that total, not the old rate.
+  without a new price keeps the agreed total when the booking had a per-person rate (a typed total needs a new price,
+  422 `PRICE_REQUIRED`), and the edit form and approval panel offer that total, not the old rate.

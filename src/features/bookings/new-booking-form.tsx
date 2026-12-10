@@ -110,6 +110,9 @@ export function NewBookingForm({
   const [busy, setBusy] = useState(false);
   // One key per form: a double click or a retry after a network error never books twice.
   const idempotencyKey = useRef(crypto.randomUUID());
+  // A create whose outcome is unknown (server error or lost response): the next save resends exactly this request
+  // with the same key, so a booking that was made is returned, even if a fresh quote now says the time is full.
+  const [unsettled, setUnsettled] = useState<string | null>(null);
 
   // Live availability (S9): any availability change of the provider (activities can share resource pools) → refetch
   // times and the price check. While the channel is not live, poll every minute; when it becomes live, catch up once.
@@ -141,19 +144,23 @@ export function NewBookingForm({
   const editingId = edit?.bookingId;
   const slotsKey = activity && date ? `${activity.id}|${date}` : null;
   const daySlots = slotsFor && slotsFor.key === slotsKey ? slotsFor.data : null;
+  // Only the latest request may answer: an older response (same day, before a refresh) arriving last is dropped.
+  const slotsSeq = useRef(0);
   useEffect(() => {
     if (!slotsKey) return;
+    const seq = ++slotsSeq.current;
     const [id] = slotsKey.split('|');
     // Editing: the booking's own vehicles count as free, so its current time and overlapping times stay selectable.
     const own = editingId ? `&bookingId=${editingId}` : '';
     void apiRequest<{ data: SlotAvailability[] }>(`${apiBase}/activities/${id}/availability/slots?date=${date}${own}`, {
       method: 'GET',
-    }).then((result) =>
+    }).then((result) => {
+      if (seq !== slotsSeq.current) return;
       setSlotsFor({
         key: slotsKey,
         data: result.ok ? result.data.data.filter((s) => s.reason !== 'CUTOFF_PASSED') : [],
-      }),
-    );
+      });
+    });
   }, [slotsKey, date, apiBase, availabilityTick, editingId]);
 
   // Editing: only what differs from the booking is sent (a new count alone keeps the booking's own interval). A change
@@ -176,6 +183,7 @@ export function NewBookingForm({
     unitMinorShown !== null && !Number.isNaN(unitMinorShown) ? formatLira(unitMinorShown * priceCount) : '';
 
   // Live feasibility.
+  const quoteSeq = useRef(0);
   const quoteKey = slot ? JSON.stringify(slot) : null;
   const quoteUrl = edit ? `/api/v1/bookings/${edit.bookingId}/quote-change` : `${apiBase}/bookings/quote`;
   const quote = quoteFor && quoteFor.key === quoteKey ? quoteFor.quote : null;
@@ -184,14 +192,17 @@ export function NewBookingForm({
     // Editing guest details only: nothing to re-plan or re-price.
     if (!quoteKey) return;
     const timer = setTimeout(() => {
+      const seq = ++quoteSeq.current;
       const body = JSON.parse(quoteKey) as Record<string, unknown>;
-      void apiRequest<Quote>(quoteUrl, { method: 'POST', body, headers }).then((result) =>
+      void apiRequest<Quote>(quoteUrl, { method: 'POST', body, headers }).then((result) => {
+        // Only the latest quote request may answer (a refresh or a refused save makes earlier ones stale).
+        if (seq !== quoteSeq.current) return;
         setQuoteFor({
           key: quoteKey,
           quote: result.ok ? result.data : null,
           error: result.ok ? null : messageFor(result.problem),
-        }),
-      );
+        });
+      });
     }, 250);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- headers and messages are derived from stable props
@@ -201,6 +212,7 @@ export function NewBookingForm({
   // new quote, so the next save sends the end that is shown then.
   const failWith = (problem: Problem) => {
     if ((problem as { reason?: string }).reason === 'SLOT_CHANGED') {
+      quoteSeq.current += 1; // a quote already on its way carries the refused end
       setQuoteFor(null);
       setAvailabilityTick((n) => n + 1);
     }
@@ -209,6 +221,7 @@ export function NewBookingForm({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!edit && unsettled) return void create(unsettled);
     if (slotChanged && !(Number(units) > 0)) return setError(t('errors.UNITS_REQUIRED'));
     if (slotChanged && !quote) return;
     const unitMinor = unitPrice.trim() ? parseLira(unitPrice) : null;
@@ -251,24 +264,44 @@ export function NewBookingForm({
         router.refresh();
         return;
       }
+      await create(JSON.stringify({ ...slotFields, ...guestFields, ...(canPrice ? priceFields : {}) }), true);
+    } catch {
+      setError(t('errors.generic'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const create = async (payload: string, nested = false) => {
+    if (!nested) {
+      setBusy(true);
+      setError(null);
+    }
+    // Until an answer settles it, this exact request is what a retry sends (see `unsettled`).
+    setUnsettled(payload);
+    try {
       const response = await fetch(`${apiBase}/bookings`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'idempotency-key': idempotencyKey.current, ...headers },
-        body: JSON.stringify({ ...slotFields, ...guestFields, ...(canPrice ? priceFields : {}) }),
+        body: payload,
       });
       const body: unknown = await response.json();
       if (!response.ok) {
         // Only a definite refusal (4xx) proves nothing was booked; then a retry with other values needs a new key.
-        // After a server error the booking may exist: keep the key so a retry returns it instead of booking twice.
-        if (response.status < 500) idempotencyKey.current = crypto.randomUUID();
+        // After a server error the booking may exist: keep the key and the request so a retry returns it.
+        if (response.status < 500) {
+          idempotencyKey.current = crypto.randomUUID();
+          setUnsettled(null);
+        }
         return failWith({ ...(body as object), status: response.status } as Problem);
       }
+      setUnsettled(null);
       router.push(`/bookings/${(body as BookingView).id}`);
       router.refresh();
     } catch {
       setError(t('errors.generic'));
     } finally {
-      setBusy(false);
+      if (!nested) setBusy(false);
     }
   };
 
@@ -433,7 +466,7 @@ export function NewBookingForm({
               />
               <Input
                 label={t('total')}
-                hint={totalTyped ? t('totalTypedHint') : t('totalHint')}
+                hint={totalTyped ? t('totalTypedHint') : perPerson ? t('totalHintPerson') : t('totalHint')}
                 inputMode="decimal"
                 value={totalTyped ? total : computedTotal}
                 onChange={(value) => {
@@ -452,7 +485,13 @@ export function NewBookingForm({
           <Button color="secondary" size="lg" href={backHref}>
             {t('cancel')}
           </Button>
-          <Button type="submit" size="lg" isLoading={busy} isDisabled={slotChanged && !quote} showTextWhileLoading>
+          <Button
+            type="submit"
+            size="lg"
+            isLoading={busy}
+            isDisabled={slotChanged && !quote && !(unsettled && !edit)}
+            showTextWhileLoading
+          >
             {edit
               ? edit.needsApproval && slotChanged
                 ? t('submitChangeRequest')

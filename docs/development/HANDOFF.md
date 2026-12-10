@@ -51,6 +51,10 @@ SPR-013-T005 → IN_REVIEW: retire the session / per-person model (ADR-0016).
   interval (`domain/availability.heldOver`, also used by edit availability); the form drops a quote refused with
   `SLOT_CHANGED` and refetches; mixed agency/staff race test; fixture validates duration before creating; occupancy test
   with people ≠ units. `pnpm check` ✓ (153 unit); `pnpm test:integration` ✓ (17 files, 107 tests).
+- Inkspect round 4 (5 × P2, 1 × P3) fixed: the saved start/count sent again is no change (no change request); a legacy
+  typed total needs a price on approval again; the form ignores stale slot and quote responses (sequence refs, also
+  after `SLOT_CHANGED`) and retries an unsettled create with the same request and key even without a fresh quote;
+  per-person total hint. `pnpm check` ✓ (153 unit); `pnpm test:integration` ✓ (17 files, 108 tests).
 - Commands: `pnpm check` ✓ (33 files, 151 unit); `pnpm test:integration` ✓ (17 files, 104 tests); `pnpm build` ✓;
   `prisma migrate diff` (DB vs schema) empty after applying the migration to the sandbox dev DB (activities kept their pools).
   Playwright (system Chrome) as atv@ and acente@: start page, activity editor, booking detail, new booking + edit (own

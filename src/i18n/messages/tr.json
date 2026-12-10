@@ -711,6 +711,7 @@
       "unitPriceResource": "Araç başı fiyat (TL)",
       "unitPricePerson": "Kişi başı fiyat (TL)",
       "totalHint": "Araç başı fiyat × araç sayısı. İsterseniz toplamı kendiniz yazabilirsiniz.",
+      "totalHintPerson": "Kişi başı fiyat × kişi sayısı. İsterseniz toplamı kendiniz yazabilirsiniz.",
       "totalTypedHint": "Toplamı elle girdiniz; birim fiyatı değiştirirseniz yeniden hesaplanır.",
       "priceOnConfirm": "Fiyatı organizasyon talebi onaylarken belirler; onaydan sonra randevuda görürsünüz.",
       "vehiclesLeft": "{count} araç boş",

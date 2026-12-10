@@ -332,6 +332,20 @@ describe('booking lifecycle', () => {
     });
   });
 
+  it('files no change request when an agency repeats the saved start and count', async () => {
+    const op = await organization();
+    const agency = await organization('AGENCY');
+    const a = await activity(op.jar, { units: 3 });
+    const b = await requestBooking(agency.jar, op.organizationId, slot(a.activityId, at('09:00'), 2));
+    await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
+    expect(await ok(await patch(agency.jar, b.id, { start: at('09:00') }))).toMatchObject({ pendingChange: null });
+    expect(await ok(await patch(agency.jar, b.id, { start: at('09:00'), end: at('10:00'), units: 2 }))).toMatchObject({
+      pendingChange: null,
+    });
+    expect(await db().bookingChange.count({ where: { bookingId: b.id } })).toBe(0);
+    expect(await ok(await patch(agency.jar, b.id, { units: 3 }))).toMatchObject({ pendingChange: { units: 3 } });
+  });
+
   it('lends an older hold that covers more than the saved interval to a same-start decrease', async () => {
     const op = await organization();
     const agency = await organization('AGENCY');
@@ -383,6 +397,12 @@ describe('booking lifecycle', () => {
     const withdrawn = await legacy();
     await ok(await patch(agency.jar, withdrawn, { units: 2, participants: 6 }));
     expect(await ok(await call(postWithdrawChange, agency.jar, { id: withdrawn }))).toMatchObject(unchanged);
+
+    // A legacy booking priced by a typed total (no rate) needs a new price, like any typed total.
+    const typed = await legacy();
+    await db().booking.update({ where: { id: typed }, data: { unitPriceMinor: null } });
+    await ok(await patch(agency.jar, typed, { units: 2, participants: 6 }));
+    expect(await reasonOf(await call(postApproveChange, op.jar, { id: typed, body: {} }))).toBe('PRICE_REQUIRED');
 
     // Approved without a new price: the new counts apply together and the agreed total stays.
     const approved = await legacy();
