@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import type { FC, ReactNode } from 'react';
 import { BookingStatusBadge } from '@/features/bookings/status-badge';
-import type { BookingView, DayCount, SessionToday } from '@/modules/reservations/contracts/views';
+import type { BookingView, DayCount } from '@/modules/reservations/contracts/views';
 import { FeaturedIcon } from '@/ui/components/foundations/featured-icon/featured-icon';
 import { cx } from '@/ui/utils/cx';
 
@@ -45,49 +45,6 @@ export function Panel({ title, action, children }: { title: string; action?: Rea
       </div>
       {children}
     </section>
-  );
-}
-
-export async function SessionsToday({ sessions }: { sessions: SessionToday[] }) {
-  const t = await getTranslations('app.home');
-  if (sessions.length === 0) return <p className="text-md text-tertiary">{t('sessionsEmpty')}</p>;
-  return (
-    <ul className="flex flex-col divide-y divide-secondary">
-      {sessions.map((s) => {
-        const ratio = s.capacity ? Math.min(1, s.booked / s.capacity) : 0;
-        return (
-          <li key={s.id} className="flex flex-col gap-2.5 py-4 first:pt-0 last:pb-0">
-            <div className="flex items-baseline justify-between gap-3 text-md">
-              <span className="font-medium text-primary">
-                <span className="tabular-nums">{s.start.slice(11)}</span> · {s.activityName}
-              </span>
-              <span className="text-tertiary tabular-nums">
-                {s.status === 'CLOSED'
-                  ? t('closed')
-                  : s.capacity
-                    ? t('occupancy', { booked: s.booked, capacity: s.capacity })
-                    : t('noCapacity', { booked: s.booked })}
-              </span>
-            </div>
-            {s.capacity !== null && (
-              <div
-                className="h-2.5 w-full overflow-hidden rounded-full bg-quaternary"
-                role="meter"
-                aria-valuemin={0}
-                aria-valuemax={s.capacity}
-                aria-valuenow={s.booked}
-                aria-label={s.activityName}
-              >
-                <div
-                  className={cx('h-full rounded-full', ratio >= 1 ? 'bg-error-solid' : 'bg-brand-solid')}
-                  style={{ width: `${Math.round(ratio * 100)}%` }}
-                />
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 

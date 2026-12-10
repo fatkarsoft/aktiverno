@@ -1,30 +1,18 @@
 import { z } from 'zod';
 import { db } from '@/infrastructure/database/client';
-import { listActivities } from '@/modules/catalog';
 import type { AuthenticatedContext } from '@/modules/identity';
 import { authorize, organizationNames } from '@/modules/organizations';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime, wallTimeToUtc } from '@/shared/zoned-time';
 import { bookingNumberOf } from '../domain/booking';
-import { addDays } from '../domain/schedule';
+import { addDays } from '../domain/calendar';
 import { bookingInclude, countPendingBookings, scopeOf, searchConditions, toViews, type BookingView } from './bookings';
 
 /**
- * Start pages (S10, PRD §12): what a provider runs today (sessions with occupancy, the next bookings, requests to decide)
+ * Start pages (S10, PRD §12): what a provider runs today (bookings, people, resources, the next bookings, requests to decide)
  * and what an agency has coming up. Read-only summaries over the caller's own bookings (`booking:read`).
  */
 export type DayCount = { date: string; bookings: number; people: number; units: number };
-
-export type SessionToday = {
-  id: string;
-  activityId: string;
-  activityName: string;
-  start: string;
-  end: string;
-  capacity: number | null;
-  booked: number;
-  status: 'OPEN' | 'CLOSED' | 'CANCELLED';
-};
 
 export type ProviderDashboard = {
   kind: 'PROVIDER';
@@ -35,7 +23,6 @@ export type ProviderDashboard = {
   /** Confirmed and completed bookings starting today, in minor units (TRY). */
   todayRevenueMinor: number;
   pendingDecisions: number;
-  sessions: SessionToday[];
   /** Pending or confirmed bookings of today that have not ended, soonest first (at most 8). */
   next: BookingView[];
   week: DayCount[];
@@ -110,8 +97,7 @@ export async function getDashboard(ctx: AuthenticatedContext): Promise<Dashboard
     return { kind: 'AGENCY', today, upcomingBookings, waiting, next: await toViews(nextRows), week };
   }
 
-  const organizationId = orgCtx.organization.organizationId;
-  const [todayRows, nextRows, sessions, activities, pendingDecisions, week] = await Promise.all([
+  const [todayRows, nextRows, pendingDecisions, week] = await Promise.all([
     db().booking.findMany({
       where: { ...scope, status: { in: [...ACTIVE] }, startsAt: todayRange },
       select: { status: true, participants: true, units: true, totalMinor: true },
@@ -122,16 +108,9 @@ export async function getDashboard(ctx: AuthenticatedContext): Promise<Dashboard
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
       take: 8,
     }),
-    db().activitySession.findMany({
-      where: { organizationId, startsAt: todayRange, status: { not: 'CANCELLED' } },
-      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
-      take: 100,
-    }),
-    orgCtx.permissions.includes('activity:read') ? listActivities(ctx) : Promise.resolve([]),
     countPendingBookings(ctx),
     weekOf(scope, today),
   ]);
-  const byId = new Map(activities.map((a) => [a.id, a]));
   return {
     kind: 'PROVIDER',
     today,
@@ -140,16 +119,6 @@ export async function getDashboard(ctx: AuthenticatedContext): Promise<Dashboard
     todayUnits: todayRows.reduce((sum, r) => sum + r.units, 0),
     todayRevenueMinor: todayRows.filter((r) => r.status !== 'PENDING').reduce((sum, r) => sum + (r.totalMinor ?? 0), 0),
     pendingDecisions,
-    sessions: sessions.map((s) => ({
-      id: s.id,
-      activityId: s.activityId,
-      activityName: byId.get(s.activityId)?.name ?? '—',
-      start: utcToWallTime(s.startsAt, TIME_ZONE),
-      end: utcToWallTime(s.endsAt, TIME_ZONE),
-      capacity: s.capacityCap ?? byId.get(s.activityId)?.sessionCapacity ?? null,
-      booked: s.bookedSeats,
-      status: s.status,
-    })),
     next: await toViews(nextRows),
     week,
   };

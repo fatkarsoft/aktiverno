@@ -1,4 +1,4 @@
-// reservations module — resources (DATABASE_DESIGN.md §3, BR-CAP-*). Sessions, bookings and allocations follow in S5/S6.
+// reservations module — resources, bookings and allocations (DATABASE_DESIGN.md §3, BR-CAP-*, ADR-0016).
 
 enum ResourceUnitStatus {
   ACTIVE
@@ -29,7 +29,7 @@ model ResourcePool {
   updatedAt      DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(3)
   units          ResourceUnit[]
   unavailability ResourceUnavailability[]
-  requirements   ActivityResourceRequirement[]
+  activities     ActivityPool[]
   allocations    ResourceAllocation[]
 
   @@unique([organizationId, name])
@@ -75,87 +75,17 @@ model ResourceUnavailability {
   @@map("resource_unavailability")
 }
 
-enum RequirementMode {
-  PER_PARTICIPANT
-  PER_BOOKING
-  PER_GROUP
-  PER_UNIT
+/// The pool an activity sells (ADR-0016): one resource of it per booked unit, one pool per activity.
+model ActivityPool {
+  id             String       @id @db.Uuid
+  organizationId String       @map("organization_id")
+  activityId     String       @unique @map("activity_id") @db.Uuid
+  poolId         String       @map("pool_id") @db.Uuid
+  pool           ResourcePool @relation(fields: [poolId], references: [id], onDelete: Restrict)
 
-  @@map("requirement_mode")
-}
-
-/// FR-CAT-04: which pools an activity consumes and how. PER_UNIT: activities booked by resource count (ADR-0011) take
-/// `quantity` resources of this pool per booked unit; exactly one PER_UNIT requirement for such activities.
-model ActivityResourceRequirement {
-  id             String          @id @db.Uuid
-  organizationId String          @map("organization_id")
-  activityId     String          @map("activity_id") @db.Uuid
-  poolId         String          @map("pool_id") @db.Uuid
-  pool           ResourcePool    @relation(fields: [poolId], references: [id], onDelete: Restrict)
-  mode           RequirementMode
-  quantity       Int
-  groupSize      Int?            @map("group_size")
-
-  @@unique([activityId, poolId])
   @@index([organizationId])
   @@index([poolId])
-  @@map("activity_resource_requirement")
-}
-
-enum SessionStatus {
-  OPEN
-  CLOSED
-  CANCELLED
-
-  @@map("session_status")
-}
-
-/// A recurring session plan of a SESSION-mode activity (FR-SCH-01): weekdays × start times within a validity period, wall
-/// times in Europe/Istanbul. An activity may have several (e.g. summer and winter times). No FK to `activity` (cross-module).
-model Schedule {
-  id             String            @id @db.Uuid
-  organizationId String            @map("organization_id")
-  activityId     String            @map("activity_id") @db.Uuid
-  name           String?
-  validFrom      DateTime          @map("valid_from") @db.Date
-  validTo        DateTime?         @map("valid_to") @db.Date
-  /// ISO weekdays 1 (Monday) … 7 (Sunday).
-  weekdays       Int[]             @db.SmallInt
-  /// Start times `HH:mm`, sorted.
-  startTimes     String[]          @map("start_times")
-  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
-  sessions       ActivitySession[]
-
-  @@index([organizationId, activityId])
-  @@map("schedule")
-}
-
-/// A bookable time slot (FR-SCH-02/03): generated from a schedule for a rolling horizon or added manually. Named
-/// `activity_session` because `session` is Better Auth's sign-in session table.
-model ActivitySession {
-  id             String          @id @db.Uuid
-  organizationId String          @map("organization_id")
-  activityId     String          @map("activity_id") @db.Uuid
-  scheduleId     String?         @map("schedule_id") @db.Uuid
-  schedule       Schedule?       @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
-  startsAt       DateTime        @map("starts_at") @db.Timestamptz(3)
-  endsAt         DateTime        @map("ends_at") @db.Timestamptz(3)
-  /// Session-specific participant cap; null = the activity's session capacity (BR-CAP-03).
-  capacityCap    Int?            @map("capacity_cap")
-  /// Seats held by active bookings (maintained under lock from S6).
-  bookedSeats    Int             @default(0) @map("booked_seats")
-  status         SessionStatus   @default(OPEN)
-  version        Int             @default(0)
-  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
-  bookings       Booking[]
-  bookingChanges BookingChange[]
-
-  @@unique([activityId, startsAt])
-  @@index([organizationId, startsAt])
-  @@index([scheduleId])
-  @@map("activity_session")
+  @@map("activity_pool")
 }
 
 enum BookingStatus {
@@ -168,8 +98,8 @@ enum BookingStatus {
   @@map("booking_status")
 }
 
-/// A booking (UI: "randevu") of an activity: a session (SESSION mode) or a time range (RENTAL mode). Prices are a snapshot
-/// (BR-PRC-02). Owned by the provider organization; `agencyOrganizationId` is set for agency bookings (S7).
+/// A booking (UI: "randevu") of an activity: `units` resources for one start time (ADR-0016). Owned by the provider
+/// organization; `agencyOrganizationId` is set for agency bookings (S7).
 enum BookingCancelSource {
   PROVIDER_CANCELLED
   PROVIDER_REJECTED
@@ -187,15 +117,12 @@ model Booking {
   organizationId       String               @map("organization_id")
   agencyOrganizationId String?              @map("agency_organization_id")
   activityId           String               @map("activity_id") @db.Uuid
-  sessionId            String?              @map("session_id") @db.Uuid
-  session              ActivitySession?     @relation(fields: [sessionId], references: [id], onDelete: Restrict)
   startsAt             DateTime             @map("starts_at") @db.Timestamptz(3)
   endsAt               DateTime             @map("ends_at") @db.Timestamptz(3)
   status               BookingStatus
-  /// Seats taken from a session cap (Σ quantity × capacity weight); 0 for bookings by resource count.
-  seats                Int                  @default(0)
-  /// Resources booked (activities booked by resource count); 0 otherwise.
+  /// Resources booked (e.g. 3 ATVs). 0 only on bookings made per person before ADR-0015.
   units                Int                  @default(0)
+  /// People coming (e.g. 5 for 3 ATVs); informational, no rule between people and resources.
   participants         Int                  @default(0)
   leadGuestName        String               @map("lead_guest_name")
   leadGuestPhone       String               @map("lead_guest_phone")
@@ -203,7 +130,7 @@ model Booking {
   notes                String?
   agencyReference      String?              @map("agency_reference")
   currency             String               @default("TRY") @db.Char(3)
-  /// Price entered by the provider (ADR-0014): per resource (bookings by resource count) or per person; null when only a
+  /// Price per resource entered by the provider (ADR-0014; per person on bookings made before ADR-0015); null when only a
   /// total was entered, and on agency requests until the provider confirms them.
   unitPriceMinor       Int?                 @map("unit_price_minor")
   /// Null only while an agency request waits for the provider; required to confirm (ADR-0014).
@@ -219,31 +146,15 @@ model Booking {
   version              Int                  @default(0)
   createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
-  lines                BookingLine[]
   allocations          ResourceAllocation[]
   changes              BookingChange[]
 
   @@unique([organizationId, idempotencyKey])
   @@index([organizationId, startsAt])
   @@index([organizationId, status])
-  @@index([sessionId])
   @@index([agencyOrganizationId, createdAt])
   @@index([agencyOrganizationId, startsAt])
   @@map("booking")
-}
-
-/// What was booked: a participant category, or the resource itself (`categoryCode` null). Prices live on the booking.
-model BookingLine {
-  id             String  @id @db.Uuid
-  bookingId      String  @map("booking_id") @db.Uuid
-  booking        Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  categoryCode   String? @map("category_code")
-  categoryName   String? @map("category_name")
-  quantity       Int
-  capacityWeight Int     @map("capacity_weight")
-
-  @@index([bookingId])
-  @@map("booking_line")
 }
 
 /// Resources held by a booking over its occupied range (BR-CAP-01, ADR-0004). Released when the booking is cancelled.
@@ -286,17 +197,10 @@ model BookingChange {
   organizationId       String               @map("organization_id")
   agencyOrganizationId String               @map("agency_organization_id")
   status               BookingChangeStatus
-  sessionId            String?              @map("session_id") @db.Uuid
-  session              ActivitySession?     @relation(fields: [sessionId], references: [id], onDelete: Restrict)
   startsAt             DateTime             @map("starts_at") @db.Timestamptz(3)
   endsAt               DateTime             @map("ends_at") @db.Timestamptz(3)
-  seats                Int                  @default(0)
   units                Int                  @default(0)
   participants         Int                  @default(0)
-  /// Seats added to the session while pending (only the increase when the session stays the same).
-  heldSeats            Int                  @default(0) @map("held_seats")
-  /// Requested lines: [{categoryCode, categoryName, quantity, capacityWeight}] (no prices: the provider prices on approval).
-  lines                Json
   holdExpiresAt        DateTime             @map("hold_expires_at") @db.Timestamptz(3)
   decisionReason       String?              @map("decision_reason")
   decidedAt            DateTime?            @map("decided_at") @db.Timestamptz(3)
@@ -306,7 +210,5 @@ model BookingChange {
 
   @@index([bookingId])
   @@index([organizationId, status])
-  /// Created in the migration's SQL; declared here so `prisma migrate dev` does not see drift.
-  @@index([sessionId], map: "booking_change_session_id_idx")
   @@map("booking_change")
 }

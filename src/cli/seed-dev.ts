@@ -2,7 +2,7 @@ import { hashPassword } from 'better-auth/crypto';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
 import { createActivity } from '@/modules/catalog';
 import { findOrCreateUser, type AuthenticatedContext } from '@/modules/identity';
-import { changeActivityStatus, createPool, editActivity, replaceRequirements } from '@/modules/reservations';
+import { changeActivityStatus, createPool, editActivity, setActivityPool } from '@/modules/reservations';
 import { uuidv7 } from '@/shared/ids';
 
 /**
@@ -94,9 +94,9 @@ async function seedSamples() {
     if ((await db().activity.count({ where: { organizationId: org.id } })) > 0) continue;
     const ctx = await ownerContext(sample.email, org.id);
     const pool = await createPool(ctx, { ...sample.pool, tracksUnits: false });
-    const { id } = await createActivity(ctx, { ...sample.activity, bookingMode: 'RENTAL', bookingUnit: 'RESOURCE' });
+    const { id } = await createActivity(ctx, sample.activity);
     await editActivity(ctx, id, sample.details);
-    await replaceRequirements(ctx, id, { requirements: [{ poolId: pool.id, mode: 'PER_UNIT', quantity: 1 }] });
+    await setActivityPool(ctx, id, { poolId: pool.id });
     await changeActivityStatus(ctx, id, 'ACTIVE');
   }
 }

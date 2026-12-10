@@ -1,27 +1,23 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { PUT as putRequirements } from '@/app/api/v1/activities/[id]/resource-requirements/route';
-import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
-import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/route';
-import { POST as postStatus } from '@/app/api/v1/activities/[id]/status/route';
+import { GET as agencySlots } from '@/app/api/v1/providers/[providerId]/activities/[id]/availability/slots/route';
 import { POST as postActivity } from '@/app/api/v1/activities/route';
+import { PUT as putSettings } from '@/app/api/v1/booking-settings/route';
 import { POST as postCancel } from '@/app/api/v1/bookings/[id]/cancel/route';
 import { POST as postConfirm } from '@/app/api/v1/bookings/[id]/confirm/route';
 import { POST as postReject } from '@/app/api/v1/bookings/[id]/reject/route';
 import { GET as getBooking } from '@/app/api/v1/bookings/[id]/route';
 import { GET as listBookings } from '@/app/api/v1/bookings/route';
-import { GET as agencySessions } from '@/app/api/v1/providers/[providerId]/activities/[id]/availability/sessions/route';
 import { GET as getOffer } from '@/app/api/v1/providers/[providerId]/activities/[id]/route';
 import { GET as listOffers } from '@/app/api/v1/providers/[providerId]/activities/route';
 import { POST as postAgencyQuote } from '@/app/api/v1/providers/[providerId]/bookings/quote/route';
-import { POST as postAgencyBooking } from '@/app/api/v1/providers/[providerId]/bookings/route';
 import { GET as listProviders } from '@/app/api/v1/providers/route';
-import { POST as postPool } from '@/app/api/v1/resource-pools/route';
 import { db } from '@/infrastructure/database/client';
-import { addDays, expireHeldBookings } from '@/modules/reservations';
+import { expireHeldBookings } from '@/modules/reservations';
 import { TIME_ZONE } from '@/shared/locale';
-import { utcToWallTime } from '@/shared/zoned-time';
-import { call, createOrganization, verifiedUser } from './api-client';
-import { BASE_URL, restoreAuth, useTestAuth } from './auth-helpers';
+import { wallTimeToUtc } from '@/shared/zoned-time';
+import { call } from './api-client';
+import { restoreAuth, useTestAuth } from './auth-helpers';
+import { activity, agencyBook, dayAhead, ok, organization, slot as slotOf } from './fixtures';
 
 /** SPR-007: agencies browse every active provider, request bookings (PENDING, capacity held), providers decide. */
 describe('agency bookings', () => {
@@ -33,74 +29,22 @@ describe('agency bookings', () => {
     await restoreAuth();
   });
 
-  type Jar = Parameters<typeof call>[1];
-  const today = () => utcToWallTime(new Date(), TIME_ZONE).slice(0, 10);
-  const day = addDays(today(), 5);
-  const guest = { leadGuestName: 'Mehmet Demir', leadGuestPhone: '+90 532 000 00 00' };
-  const adults = (n: number) => [{ categoryCode: 'ADULT', quantity: n }];
-
-  const ok = async (response: Response, status = 200) => {
-    if (response.status !== status) throw new Error(`${response.status}: ${await response.text()}`);
-    return response.json();
-  };
-  const org = async (kind: 'PROVIDER' | 'AGENCY') => {
-    const user = await verifiedUser();
-    const { organizationId } = await createOrganization(user, { kind, name: `${kind} ${Math.random()}` });
-    return { ...user, organizationId };
-  };
-
-  /** A balloon session at 09:00 on `day`: cap `cap`, harness pool, Adult 2.500 TL. */
-  async function balloon(jar: Jar, { cap = 10, harnesses = 20 } = {}) {
-    const { id } = await ok(
-      await call(postActivity, jar, {
-        body: { type: 'Balon', name: 'Balon', bookingMode: 'SESSION', bookingUnit: 'PARTICIPANT' },
-      }),
-      201,
-    );
-    await ok(
-      await call(patchActivity, jar, {
-        id,
-        method: 'PATCH',
-        body: { durationMinutes: 60, sessionCapacity: cap, maxParticipantsPerBooking: 50 },
-      }),
-    );
-    const { id: poolId } = await ok(
-      await call(postPool, jar, { body: { name: `Harness ${Math.random()}`, kind: 'X', quantity: harnesses } }),
-      201,
-    );
-    await ok(
-      await call(putRequirements, jar, {
-        id,
-        method: 'PUT',
-        body: { requirements: [{ poolId, mode: 'PER_PARTICIPANT', quantity: 1 }] },
-      }),
-    );
-    await ok(await call(postStatus, jar, { id, body: { status: 'ACTIVE' } }));
-    await ok(
-      await call(postSchedule, jar, {
-        id,
-        body: { validFrom: day, validTo: day, weekdays: [1, 2, 3, 4, 5, 6, 7], startTimes: ['09:00'] },
-      }),
-      201,
-    );
-    const session = await db().activitySession.findFirstOrThrow({ where: { activityId: id } });
-    return { activityId: id as string, sessionId: session.id, poolId: poolId as string };
-  }
-
-  const request = (jar: Jar, providerId: string, body: Record<string, unknown>, key?: string) => {
-    const headers = new Headers({ cookie: jar.header(), origin: BASE_URL, 'content-type': 'application/json' });
-    if (key) headers.set('idempotency-key', key);
-    return postAgencyBooking(
-      new Request(`${BASE_URL}/api/v1/providers/${providerId}/bookings`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ ...guest, ...body }),
-      }),
-      { params: Promise.resolve({ providerId }) },
+  const day = dayAhead(5);
+  const at = (time: string) => `${day}T${time}`;
+  const org = organization;
+  const request = agencyBook;
+  /** Resources held at 09:00 on `day` (bookings, not released). */
+  const heldAtNine = async (poolId: string) => {
+    const instant = wallTimeToUtc(at('09:00'), TIME_ZONE)!;
+    return (
+      (
+        await db().resourceAllocation.aggregate({
+          where: { poolId, releasedAt: null, startsAt: { lte: instant }, endsAt: { gt: instant } },
+          _sum: { quantity: true },
+        })
+      )._sum.quantity ?? 0
     );
   };
-  const seatsOf = async (sessionId: string) =>
-    (await db().activitySession.findUniqueOrThrow({ where: { id: sessionId } })).bookedSeats;
 
   it('shows agencies every active provider and only activities on sale', async () => {
     const op = await org('PROVIDER');
@@ -111,13 +55,8 @@ describe('agency bookings', () => {
     });
     const agency = await org('AGENCY');
     const otherAgency = await org('AGENCY');
-    const a = await balloon(op.jar);
-    const { id: draftId } = await ok(
-      await call(postActivity, op.jar, {
-        body: { type: 'ATV', name: 'Taslak', bookingMode: 'RENTAL', bookingUnit: 'RESOURCE' },
-      }),
-      201,
-    );
+    const a = await activity(op.jar, { name: 'Balon' });
+    const { id: draftId } = await ok(await call(postActivity, op.jar, { body: { type: 'ATV', name: 'Taslak' } }), 201);
 
     const providers = (await ok(await call(listProviders, agency.jar))).data.map((p: { id: string }) => p.id);
     expect(providers).toContain(op.organizationId);
@@ -127,10 +66,8 @@ describe('agency bookings', () => {
 
     const offers = await ok(await call(listOffers, agency.jar, { params: { providerId: op.organizationId } }));
     expect(offers.activities.map((x: { id: string }) => x.id)).toEqual([a.activityId]);
-    expect(offers.activities[0]).toMatchObject({
-      name: 'Balon',
-    });
-    expect(offers.activities[0]).not.toHaveProperty('bufferMinutes');
+    expect(offers.activities[0]).toMatchObject({ name: 'Balon', durationMinutes: 60 });
+    expect(offers.activities[0]).not.toHaveProperty('poolId'); // resources stay with the provider
     expect(offers.activities[0]).not.toHaveProperty('todayPrices'); // agencies see no prices (ADR-0014)
     const params = (id: string, providerId = op.organizationId) => ({ id, params: { providerId } });
     expect((await call(getOffer, agency.jar, params(draftId))).status).toBe(404);
@@ -143,13 +80,16 @@ describe('agency bookings', () => {
     const op = await org('PROVIDER');
     const agency = await org('AGENCY');
     const otherAgency = await org('AGENCY');
-    const a = await balloon(op.jar, { cap: 10 });
-    const slot = { activityId: a.activityId, sessionId: a.sessionId, lines: adults(4) };
+    const a = await activity(op.jar, { units: 10 });
+    const slot = slotOf(a.activityId, at('09:00'), 4, 6);
 
     const quote = await ok(
-      await call(postAgencyQuote, agency.jar, { body: slot, params: { providerId: op.organizationId } }),
+      await call(postAgencyQuote, agency.jar, {
+        body: { activityId: a.activityId, start: at('09:00'), units: 4 },
+        params: { providerId: op.organizationId },
+      }),
     );
-    expect(quote).toMatchObject({ seats: 4 });
+    expect(quote).toEqual({ start: at('09:00'), end: at('10:00'), units: 4 });
     expect(quote).not.toHaveProperty('listTotalMinor');
     for (const price of [{ totalMinor: 1 }, { unitPriceMinor: 1 }]) {
       expect(
@@ -174,15 +114,15 @@ describe('agency bookings', () => {
     const hold = (await db().booking.findUniqueOrThrow({ where: { id: created.id } })).holdExpiresAt!.getTime();
     expect(hold - before).toBeGreaterThan(23.9 * 3_600_000);
     expect(hold - before).toBeLessThanOrEqual(24 * 3_600_000 + 5_000);
-    expect(await seatsOf(a.sessionId)).toBe(4); // capacity is held while pending
+    expect(await heldAtNine(a.poolId)).toBe(4); // capacity is held while pending
     const availability = await ok(
-      await call(agencySessions, agency.jar, {
+      await call(agencySlots, agency.jar, {
         id: a.activityId,
         params: { providerId: op.organizationId },
-        query: `from=${day}&to=${day}`,
+        query: `date=${day}`,
       }),
     );
-    expect(availability.data[0]).toMatchObject({ remaining: 6, bookable: true });
+    expect(availability.data[0]).toMatchObject({ start: at('09:00'), remaining: 6, bookable: true });
 
     // Idempotent per agency: the same key replays for this agency and is independent for another one.
     expect(
@@ -198,7 +138,8 @@ describe('agency bookings', () => {
     const all = await ok(await call(listBookings, op.jar, { query: `from=${day}&to=${day}&status=PENDING` }));
     expect(all.data).toHaveLength(2);
     expect(all.data.find((b: { id: string }) => b.id === created.id)).toMatchObject({
-      agencyName: expect.stringContaining('AGENCY'),
+      agencyId: agency.organizationId,
+      agencyName: expect.stringMatching(/^Org /),
     });
 
     // Agencies cannot decide; the provider confirms once, at the price it enters for this agency.
@@ -212,7 +153,7 @@ describe('agency bookings', () => {
       status: 'CONFIRMED',
       holdExpiresAt: null,
       unitPriceMinor: 180_000,
-      totalMinor: 720_000, // 4 people × 1.800 TL
+      totalMinor: 720_000, // 4 ATVs × 1.800 TL
     });
     expect((await call(postConfirm, op.jar, { id: created.id, body: { unitPriceMinor: 1 } })).status).toBe(409);
     // the agency sees the price once confirmed
@@ -234,8 +175,8 @@ describe('agency bookings', () => {
   it('releases capacity on reject, hold expiry and agency cancel; enforces the cancellation cut-off', async () => {
     const op = await org('PROVIDER');
     const agency = await org('AGENCY');
-    const a = await balloon(op.jar, { cap: 10 });
-    const slot = { activityId: a.activityId, sessionId: a.sessionId, lines: adults(3) };
+    const a = await activity(op.jar, { units: 10 });
+    const slot = slotOf(a.activityId, at('09:00'), 3);
 
     const rejected = await ok(await request(agency.jar, op.organizationId, slot), 201);
     expect((await call(postReject, op.jar, { id: rejected.id, body: { reason: 'Hava durumu' } })).status).toBe(200);
@@ -244,7 +185,7 @@ describe('agency bookings', () => {
       cancelSource: 'PROVIDER_REJECTED',
       cancelReason: 'Hava durumu',
     });
-    expect(await seatsOf(a.sessionId)).toBe(0);
+    expect(await heldAtNine(a.poolId)).toBe(0);
 
     // A lapsed hold cannot be confirmed; the worker job cancels it and releases everything.
     const lapsed = await ok(await request(agency.jar, op.organizationId, slot), 201);
@@ -258,17 +199,16 @@ describe('agency bookings', () => {
       cancelSource: 'HOLD_EXPIRED',
     });
     expect(await db().resourceAllocation.count({ where: { bookingId: lapsed.id, releasedAt: null } })).toBe(0);
-    expect(await seatsOf(a.sessionId)).toBe(0);
+    expect(await heldAtNine(a.poolId)).toBe(0);
 
     // Agency cancels its own pending request; a confirmed booking only until the cancellation cut-off.
     const pending = await ok(await request(agency.jar, op.organizationId, slot), 201);
     await ok(await call(postCancel, agency.jar, { id: pending.id, body: { reason: 'Misafir vazgeçti' } }));
     expect((await db().booking.findUniqueOrThrow({ where: { id: pending.id } })).cancelSource).toBe('AGENCY_CANCELLED');
     await ok(
-      await call(patchActivity, op.jar, {
-        id: a.activityId,
-        method: 'PATCH',
-        body: { cancellationCutoffMinutes: 10 * 24 * 60 }, // 10 days: the session (5 days ahead) is inside it
+      await call(putSettings, op.jar, {
+        method: 'PUT',
+        body: { cancellationCutoffMinutes: 10 * 24 * 60 }, // 10 days: the booking (5 days ahead) is inside it
       }),
     );
     const confirmed = await ok(await request(agency.jar, op.organizationId, slot), 201);
@@ -277,25 +217,25 @@ describe('agency bookings', () => {
     expect(tooLate.status).toBe(409);
     expect((await tooLate.json()).reason).toBe('CANCELLATION_CUTOFF_PASSED');
     await ok(await call(postCancel, op.jar, { id: confirmed.id, body: { reason: 'Organizasyon iptal etti' } }));
-    expect(await seatsOf(a.sessionId)).toBe(0);
+    expect(await heldAtNine(a.poolId)).toBe(0);
   });
 
   it('never oversells under concurrent agency and staff requests', async () => {
     const op = await org('PROVIDER');
     const agencies = await Promise.all([org('AGENCY'), org('AGENCY'), org('AGENCY'), org('AGENCY')]);
-    const a = await balloon(op.jar, { cap: 5 });
-    const slot = { activityId: a.activityId, sessionId: a.sessionId, lines: adults(2) };
+    const a = await activity(op.jar, { units: 5 });
+    const slot = slotOf(a.activityId, at('09:00'), 2);
     const results = await Promise.all(agencies.map((ag) => request(ag.jar, op.organizationId, slot)));
     const statuses = results.map((r) => r.status).sort();
-    expect(statuses).toEqual([201, 201, 409, 409]); // 2 + 2 of 5 seats; the next 2 do not fit
-    expect(await seatsOf(a.sessionId)).toBe(4);
+    expect(statuses).toEqual([201, 201, 409, 409]); // 2 + 2 of 5 ATVs; the next 2 do not fit
+    expect(await heldAtNine(a.poolId)).toBe(4);
   });
 
   it('refuses bookings at a suspended provider and from provider accounts', async () => {
     const op = await org('PROVIDER');
     const agency = await org('AGENCY');
-    const a = await balloon(op.jar);
-    const slot = { activityId: a.activityId, sessionId: a.sessionId, lines: adults(1) };
+    const a = await activity(op.jar);
+    const slot = slotOf(a.activityId, at('09:00'));
     expect((await request(op.jar, op.organizationId, slot)).status).toBe(403); // KIND_REQUIRED
     await db().organizationProfile.update({
       where: { organizationId: op.organizationId },
@@ -304,38 +244,27 @@ describe('agency bookings', () => {
     expect((await request(agency.jar, op.organizationId, slot)).status).toBe(404);
   });
 
-  it('expires a batch of holds across shared sessions in one run', async () => {
+  it('expires a batch of holds on a shared pool in one run', async () => {
     const op = await org('PROVIDER');
     const agency = await org('AGENCY');
-    const a = await balloon(op.jar, { cap: 20 });
-    const slot = { activityId: a.activityId, sessionId: a.sessionId, lines: adults(2) };
+    const a = await activity(op.jar, { units: 20 });
+    const slot = slotOf(a.activityId, at('09:00'), 2);
     const ids = [];
     for (let i = 0; i < 3; i++) ids.push((await ok(await request(agency.jar, op.organizationId, slot), 201)).id);
     await db().booking.updateMany({ where: { id: { in: ids } }, data: { holdExpiresAt: new Date(Date.now() - 1000) } });
     await Promise.all([expireHeldBookings(2), expireHeldBookings(2)]);
     await expireHeldBookings();
     expect(await db().booking.count({ where: { id: { in: ids }, status: 'CANCELLED' } })).toBe(3);
-    expect(await seatsOf(a.sessionId)).toBe(0);
+    expect(await heldAtNine(a.poolId)).toBe(0);
   });
 
   it('pages the booking list with a cursor', async () => {
     const op = await org('PROVIDER');
     const agency = await org('AGENCY');
-    const a = await balloon(op.jar, { cap: 30 });
+    const a = await activity(op.jar, { units: 30 });
     const ids: string[] = [];
     for (let i = 0; i < 3; i++) {
-      ids.push(
-        (
-          await ok(
-            await request(agency.jar, op.organizationId, {
-              activityId: a.activityId,
-              sessionId: a.sessionId,
-              lines: adults(1),
-            }),
-            201,
-          )
-        ).id,
-      );
+      ids.push((await ok(await request(agency.jar, op.organizationId, slotOf(a.activityId, at('09:00'))), 201)).id);
     }
     const seen: string[] = [];
     let cursor: string | null = null;

@@ -243,13 +243,13 @@ Decisions: all activities; start times = opening hours stepped by the duration; 
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| SIM-T001 | One activity model: create with type + name; editor = name, duration, opening hours, one pool; migration of existing activities | IN_REVIEW | `simple-activities`, `activities` int ✓ |
-| SIM-T002 | `GET …/availability/slots?date=` (staff, agency) and the booking form's start-time picker with free vehicles | IN_REVIEW | `simple-activities.int.test.ts` ✓ |
-| SIM-T003 | Booking numbers (`booking.number`, sequence from 1001) in lists, detail, search, CSV, emails; cross-tenant lookups find nothing | IN_REVIEW | `dashboard`, `simple-activities`, `notifications`, `reports` int ✓ |
-| SIM-T004 | Clickable list rows (bookings, admin organizations/users/support, member lists); "Araç başı fiyat" label | IN_REVIEW | typecheck/lint ✓ |
+| SIM-T001 | One activity model: create with type + name; editor = name, duration, opening hours, one pool; migration of existing activities | DONE | `simple-activities`, `activities` int ✓ |
+| SIM-T002 | `GET …/availability/slots?date=` (staff, agency) and the booking form's start-time picker with free vehicles | DONE | `simple-activities.int.test.ts` ✓ |
+| SIM-T003 | Booking numbers (`booking.number`, sequence from 1001) in lists, detail, search, CSV, emails; cross-tenant lookups find nothing | DONE | `dashboard`, `simple-activities`, `notifications`, `reports` int ✓ |
+| SIM-T004 | Clickable list rows (bookings, admin organizations/users/support, member lists); "Araç başı fiyat" label | DONE | typecheck/lint ✓ |
 
-## Sprint 13 — Hardening (not started)
+## Sprint 13 — Hardening (started 2026-12-10)
 
 | ID | Description | Status | Verification |
 |---|---|---|---|
-| SPR-013-T005 | Remove the retired session/participant model (schedules, sessions, categories, session availability, `bookingMode`/`bookingUnit` input) and rewrite its integration tests to the ADR-0015 model | TODO | – |
+| SPR-013-T005 | Remove the retired session/participant model (schedules, sessions, categories, session availability, `bookingMode`/`bookingUnit` input) and rewrite its integration tests to the ADR-0015 model (ADR-0016) | IN_REVIEW | `pnpm check` ✓ (151 unit), `pnpm test:integration` ✓ (101, 17 files), `pnpm build` ✓ |

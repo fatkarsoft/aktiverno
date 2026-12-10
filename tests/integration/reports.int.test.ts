@@ -1,18 +1,11 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { PUT as putRequirements } from '@/app/api/v1/activities/[id]/resource-requirements/route';
-import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
-import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/route';
-import { POST as postStatus } from '@/app/api/v1/activities/[id]/status/route';
-import { POST as postActivity } from '@/app/api/v1/activities/route';
 import { POST as confirmBooking } from '@/app/api/v1/bookings/[id]/confirm/route';
 import { POST as cancelBooking } from '@/app/api/v1/bookings/[id]/cancel/route';
 import { POST as postBooking } from '@/app/api/v1/bookings/route';
 import { POST as postMember } from '@/app/api/v1/members/route';
-import { POST as postAgencyBooking } from '@/app/api/v1/providers/[providerId]/bookings/route';
 import { GET as exportBookings } from '@/app/api/v1/reports/bookings/export/route';
 import { GET as bookingReport } from '@/app/api/v1/reports/bookings/route';
 import { GET as occupancyReport } from '@/app/api/v1/reports/occupancy/route';
-import { POST as postPool } from '@/app/api/v1/resource-pools/route';
 import { db } from '@/infrastructure/database/client';
 import type { AuthenticatedContext } from '@/modules/identity';
 import { adminPlatformCounts } from '@/modules/organizations';
@@ -20,7 +13,8 @@ import { addDays, platformBookingVolume } from '@/modules/reservations';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime } from '@/shared/zoned-time';
 import { call, createOrganization, platformAdmin, setPassword, signIn, verifiedUser } from './api-client';
-import { BASE_URL, restoreAuth, uniqueEmail, useTestAuth } from './auth-helpers';
+import { restoreAuth, uniqueEmail, useTestAuth } from './auth-helpers';
+import { activity, agencyBook, type Jar } from './fixtures';
 
 /** SPR-012: booking/revenue report, occupancy, CSV export, permissions and isolation. */
 describe('reports', () => {
@@ -32,7 +26,6 @@ describe('reports', () => {
     await restoreAuth();
   });
 
-  type Jar = Parameters<typeof call>[1];
   const ok = async (response: Response, status = 200) => {
     if (response.status !== status) throw new Error(`${response.status}: ${await response.text()}`);
     return response.json();
@@ -46,59 +39,16 @@ describe('reports', () => {
   const d1 = addDays(today, 1);
   const d2 = addDays(today, 2);
 
-  /** Balloon: 10 people per 09:00 session on d1 and d2, 1.000 TL per adult, one basket pool of 3 (1 per person). */
-  async function balloon(jar: Jar) {
-    const { id } = await ok(
-      await call(postActivity, jar, {
-        body: { type: 'Balon', name: 'Balon', bookingMode: 'SESSION', bookingUnit: 'PARTICIPANT' },
-      }),
-      201,
-    );
-    await ok(
-      await call(patchActivity, jar, {
-        id,
-        method: 'PATCH',
-        body: { durationMinutes: 60, sessionCapacity: 10, maxParticipantsPerBooking: 10 },
-      }),
-    );
-    const pool = await ok(
-      await call(postPool, jar, { body: { name: `Sepet ${Math.random()}`, kind: 'X', quantity: 8 } }),
-      201,
-    );
-    await ok(
-      await call(putRequirements, jar, {
-        id,
-        method: 'PUT',
-        body: { requirements: [{ poolId: pool.id, mode: 'PER_PARTICIPANT', quantity: 1 }] },
-      }),
-    );
-    await ok(await call(postStatus, jar, { id, body: { status: 'ACTIVE' } }));
-    await ok(
-      await call(postSchedule, jar, {
-        id,
-        body: { validFrom: d1, validTo: d2, weekdays: [1, 2, 3, 4, 5, 6, 7], startTimes: ['09:00'] },
-      }),
-      201,
-    );
-    const sessions = await db().activitySession.findMany({ where: { activityId: id }, orderBy: { startsAt: 'asc' } });
-    return { activityId: id as string, poolId: pool.id as string, s1: sessions[0]!.id, s2: sessions[1]!.id };
-  }
-  const slot = (activityId: string, sessionId: string, people: number, guest: string) => ({
+  /** Balloon: 8 baskets, 60 minutes from 09:00 every day; one basket per person below (1.000 TL each). */
+  const balloon = (jar: Jar) => activity(jar, { name: 'Balon', units: 8 });
+  const slot = (activityId: string, day: string, people: number, guest: string) => ({
     activityId,
-    sessionId,
-    lines: [{ categoryCode: 'ADULT', quantity: people }],
+    start: `${day}T09:00`,
+    units: people,
+    participants: people,
     leadGuestName: guest,
     leadGuestPhone: '+90 555 000 00 00',
   });
-  const agencyBook = (jar: Jar, providerId: string, body: unknown) =>
-    postAgencyBooking(
-      new Request(`${BASE_URL}/api/v1/providers/${providerId}/bookings`, {
-        method: 'POST',
-        headers: { cookie: jar.header(), origin: BASE_URL, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      }),
-      { params: Promise.resolve({ providerId }) },
-    );
   const report = (jar: Jar, query: string) => call(bookingReport, jar, { query });
 
   it('sums revenue by activity day; groups by day, activity, party and staff; isolates tenants', async () => {
@@ -108,24 +58,24 @@ describe('reports', () => {
 
     const direct = await ok(
       await call(postBooking, op.jar, {
-        body: { ...slot(b.activityId, b.s1, 3, '=1+1 Ali'), unitPriceMinor: 100_000 },
+        body: { ...slot(b.activityId, d1, 3, '=1+1 Ali'), unitPriceMinor: 100_000 },
       }),
       201,
     );
     const fromAgency = await ok(
-      await agencyBook(agency.jar, op.organizationId, slot(b.activityId, b.s1, 2, 'Ayşe')),
+      await agencyBook(agency.jar, op.organizationId, slot(b.activityId, d1, 2, 'Ayşe')),
       201,
     );
     await ok(await call(confirmBooking, op.jar, { id: fromAgency.id, body: { unitPriceMinor: 100_000 } }));
-    const pending = await ok(await agencyBook(agency.jar, op.organizationId, slot(b.activityId, b.s2, 1, 'Can')), 201);
+    const pending = await ok(await agencyBook(agency.jar, op.organizationId, slot(b.activityId, d2, 1, 'Can')), 201);
     const cancelled = await ok(
-      await call(postBooking, op.jar, { body: { ...slot(b.activityId, b.s2, 4, 'Deniz'), unitPriceMinor: 100_000 } }),
+      await call(postBooking, op.jar, { body: { ...slot(b.activityId, d2, 4, 'Deniz'), unitPriceMinor: 100_000 } }),
       201,
     );
     await ok(await call(cancelBooking, op.jar, { id: cancelled.id, body: { reason: 'Hava' } }));
     // one completed booking on d2 (marked directly: the outcome API only allows it after the start)
     const done = await ok(
-      await call(postBooking, op.jar, { body: { ...slot(b.activityId, b.s2, 2, 'Ece'), unitPriceMinor: 100_000 } }),
+      await call(postBooking, op.jar, { body: { ...slot(b.activityId, d2, 2, 'Ece'), unitPriceMinor: 100_000 } }),
       201,
     );
     await db().booking.update({ where: { id: done.id }, data: { status: 'COMPLETED' } });
@@ -180,13 +130,13 @@ describe('reports', () => {
     expect([...new Uint8Array(await csv.clone().arrayBuffer()).slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const text = await csv.text();
     expect(text.startsWith('Gün;')).toBe(true);
-    expect(text).toContain(`${d1};2;5000,00;0;0,00;5000,00;5;0;0;0;0`);
+    expect(text).toContain(`${d1};2;5000,00;0;0,00;5000,00;5;5;0;0;0`);
     expect(text).toContain('TOPLAM;');
     const list = await call(exportBookings, op.jar, { query: `from=${d1}&to=${d2}` });
     const listText = await list.text();
     expect(listText.split('\r\n').filter(Boolean)).toHaveLength(1 + 5);
     expect(listText).toContain(
-      `${direct.number};${d1};${d1} 09:00;${d1} 10:00;Balon;Doğrudan (kendi girişleriniz);'=1+1 Ali;3;0;3000,00;Onaylı;`,
+      `${direct.number};${d1};${d1} 09:00;${d1} 10:00;Balon;Doğrudan (kendi girişleriniz);'=1+1 Ali;3;3;3000,00;Onaylı;`,
     );
     expect(listText).toContain(';Acente talepleri;'); // agency staff names are not shown to the provider
     expect(listText).toContain(`\n${pending.number};`);
@@ -206,11 +156,11 @@ describe('reports', () => {
     await setPassword(added.setPasswordLink.url);
     const staff = await signIn(email);
     await ok(
-      await call(postBooking, staff, { body: { ...slot(b.activityId, b.s1, 2, 'Fatma'), unitPriceMinor: 100_000 } }),
+      await call(postBooking, staff, { body: { ...slot(b.activityId, d1, 2, 'Fatma'), unitPriceMinor: 100_000 } }),
       201,
     );
     await ok(
-      await call(postBooking, op.jar, { body: { ...slot(b.activityId, b.s1, 6, 'Gül'), unitPriceMinor: 100_000 } }),
+      await call(postBooking, op.jar, { body: { ...slot(b.activityId, d1, 6, 'Gül'), unitPriceMinor: 100_000 } }),
       201,
     );
 
@@ -220,12 +170,8 @@ describe('reports', () => {
     expect(all.totals).toMatchObject({ confirmedCount: 2, confirmedMinor: 800_000 });
     expect((await call(occupancyReport, staff, { query: `from=${d1}&to=${d1}` })).status).toBe(403);
 
-    const occupancy = await ok(await call(occupancyReport, op.jar, { query: `from=${d1}&to=${d2}&groupBy=day` }));
-    expect(occupancy.slots).toEqual([
-      expect.objectContaining({ key: d1, sessions: 1, capacity: 10, bookedCapped: 8, rate: 0.8 }),
-      expect.objectContaining({ key: d2, sessions: 1, capacity: 10, bookedCapped: 0, rate: 0 }),
-    ]);
-    expect(occupancy.slotTotals).toMatchObject({ capacity: 20, bookedCapped: 8, rate: 0.4 });
+    const occupancy = await ok(await call(occupancyReport, op.jar, { query: `from=${d1}&to=${d2}` }));
+    expect(occupancy).not.toHaveProperty('slots'); // capacity is the pool (ADR-0016)
     expect(occupancy.pools).toEqual([
       expect.objectContaining({
         poolId: b.poolId,
@@ -241,8 +187,6 @@ describe('reports', () => {
     await db().resourcePool.update({ where: { id: b.poolId }, data: { archivedAt: new Date() } });
     const archived = await ok(await call(occupancyReport, op.jar, { query: `from=${d1}&to=${d2}` }));
     expect(archived.pools).toEqual([expect.objectContaining({ poolId: b.poolId, peak: 8 })]);
-    const byActivity = await ok(await call(occupancyReport, op.jar, { query: `from=${d1}&to=${d2}&groupBy=activity` }));
-    expect(byActivity.slots).toEqual([expect.objectContaining({ key: b.activityId, label: 'Balon', rate: 0.4 })]);
     expect((await call(occupancyReport, op.jar, { query: `from=${d1}&to=${addDays(d1, 92)}` })).status).toBe(422);
 
     // agencies have no occupancy report

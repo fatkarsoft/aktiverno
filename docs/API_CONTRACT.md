@@ -31,7 +31,7 @@ machine-readable source of truth from Sprint 1 onward; this file keeps conventio
   "type": "https://aktiverno.com/problems/capacity-exceeded",
   "title": "Not enough capacity",
   "status": 409,
-  "detail": "Only 2 seats are available for this session.",
+  "detail": "Not enough resources are free for this time.",
   "instance": "/api/v1/bookings",
   "code": "CAPACITY_EXCEEDED",
   "requestId": "01J…",
@@ -40,7 +40,7 @@ machine-readable source of truth from Sprint 1 onward; this file keeps conventio
 ```
 
 Initial problem codes: `VALIDATION_FAILED` (400/422), `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404),
-`CONFLICT` (409), `CAPACITY_EXCEEDED` (409), `SESSION_NOT_BOOKABLE` (409), `CUTOFF_PASSED` (409), `PARTNERSHIP_INACTIVE` (403),
+`CONFLICT` (409), `CAPACITY_EXCEEDED` (409), `CUTOFF_PASSED` (409), `PARTNERSHIP_INACTIVE` (403),
 `INVALID_STATE_TRANSITION` (409), `IDEMPOTENCY_KEY_REUSED` (422), `REQUEST_IN_PROGRESS` (409), `PRECONDITION_FAILED` (412),
 `CAPACITY_CONFLICT` (409, with conflicting bookings), `RATE_LIMITED` (429), `INTERNAL` (500).
 
@@ -58,31 +58,28 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `GET /members`, `PATCH/DELETE /members/{id}` | Members (GET: any member; PATCH `{role}`; DELETE also = leave). Owner role only granted/changed by owners; last owner protected (409 `LAST_OWNER`) | O/P | `member:update` / `member:remove` |
 | `GET /members`, `POST /members` | Members (with `passwordSet`); add `{name, email, role}` → `{member, setPasswordLink}` (new addresses only: 409 `ALREADY_MEMBER` / `EMAIL_IN_USE`) | O/P | GET: any member; POST: `member:invite` |
 | `POST /members/{id}/set-password-link` | New set-password link while the member has no password (409 `PASSWORD_ALREADY_SET`) | O/P | `member:invite` |
-| `GET /dashboard` | Start page summary (S10): providers — today's bookings, people/units, confirmed total, pending decisions, today's sessions with occupancy, next bookings, 7-day counts; agencies — upcoming (7 days), waiting for providers, next bookings, 7-day counts | O/P | `booking:read` |
+| `GET /dashboard` | Start page summary (S10): providers — today's bookings, people/units, confirmed total, pending decisions, next bookings, 7-day counts; agencies — upcoming (7 days), waiting for providers, next bookings, 7-day counts | O/P | `booking:read` |
 | `GET /bookings/search?q=` | Top bar quick search by exact booking number (`1042`/`#1042`) or guest name (contains), any date, newest start first, at most 8 | O/P | `booking:read` |
 | `GET /bookings/attention` | Top bar bell: `{ count, items }` — providers: pending requests and change requests waiting for their decision; agencies: their requests waiting for providers | O/P | `booking:read` |
 | `GET /bookings/parties` | Filter options (S10): agencies a provider has bookings from / providers an agency booked with | O/P | `booking:read` |
 | `POST /api/realtime/auth` `{ socket_id, channel_name }` | Sign a private Pubb channel subscription (S9, ADR-0010): own organization channel, or a provider's availability channel (its staff / any agency); 403 otherwise; 503 when realtime is off | O/P | session |
 | `GET /providers`, `GET /providers/{providerId}/activities[/{id}]` | Agency: all active providers; a provider's activities on sale, without prices (S7; ADR-0012, ADR-0014) | P | `availability:read` |
-| `GET /providers/{providerId}/activities/{id}/availability/sessions?from&to`, `…/availability/rental?start&end` | Agency availability: open times only; same counts as the provider sees, no booking details (S7) | P | `availability:read` |
-| `POST /providers/{providerId}/bookings`, `POST /providers/{providerId}/bookings/quote` | Agency booking request: `PENDING`, capacity held 24 h or until the cut-off; no price (ADR-0014; `participants` required for bookings by resource count); optional `Idempotency-Key` (namespaced per agency); 404 if the provider is not active (S7) | P | `booking:create` |
+| `GET /providers/{providerId}/activities/{id}/availability/slots?date[&bookingId]` | Agency availability: the day's start times with free resources (past the cut-off left out); `bookingId` = one of its own bookings being edited (its resources count as free); no booking details (ADR-0016) | P | `availability:read` |
+| `POST /providers/{providerId}/bookings`, `POST /providers/{providerId}/bookings/quote` | Agency booking request: `PENDING`, capacity held 24 h or until the cut-off; no price (ADR-0014); body `{activityId, start, units, participants, guest…}` (ADR-0016); optional `Idempotency-Key` (namespaced per agency); 404 if the provider is not active (S7) | P | `booking:create` |
 | `GET/POST /activity-types`, `GET/PATCH /activity-types/{id}` | Activity types | O | `activity:manage` |
-| `GET/POST /activities`, `GET/PATCH /activities/{id}`, `POST /activities/{id}:archive` | Activities incl. participant categories | O (P read via partnership) | `activity:*` |
-| `PUT /activities/{id}/resource-requirements` | Replace requirements (modes PER_PARTICIPANT/PER_BOOKING/PER_GROUP, or PER_UNIT for activities booked by resource count, ADR-0011) | O | `activity:manage` |
-| `PUT /activities/{id}/participant-categories`, `POST /activities/{id}/status` | Replace categories; status DRAFT/ACTIVE/ARCHIVED (activation requires readiness, 409 `NOT_READY` with `issues`) | O | `activity:manage` |
+| `GET/POST /activities`, `GET/PATCH /activities/{id}` | Activities (ADR-0016): create `{type, name}` (daily 09:00–18:00, 60 min); edit `{type?, name?, description?, durationMinutes? (5–1440), openingHours?}`; GET one → `{activity, pool, readiness}` | O | `activity:*` |
+| `PUT /activities/{id}/pool` `{poolId \| null}` | The pool the activity sells (one resource per booked unit); 404 foreign pool, 409 `POOL_ARCHIVED`, 409 `NOT_READY` when an active activity would lose it | O | `activity:manage` |
+| `POST /activities/{id}/status` | Status DRAFT/ACTIVE/ARCHIVED (activation requires readiness, 409 `NOT_READY` with `issues`: `NAME_MISSING`, `OPENING_HOURS_MISSING`, `POOL_MISSING`) | O | `activity:manage` |
 | `GET/PUT /booking-settings` | Organization default cut-offs and cancellation policy (Q-05) | O | `activity:manage` (PUT) |
 | `GET/POST /resource-pools`, `GET/PATCH /resource-pools/{id}` | Pools (GET: any operator member; PATCH: name, kind, quantity, archived). Quantity of unit-tracking pools = active units | O | `resource:manage` |
 | `GET/POST /resource-pools/{id}/units`, `PATCH /resource-units/{id}` | Units | O | `resource:manage` |
 | `GET/POST /resource-unavailabilities`, `DELETE /resource-unavailabilities/{id}` | Maintenance/unavailability; `startsAt`/`endsAt` are wall times `YYYY-MM-DDTHH:mm` in the organization time zone; 409 `CAPACITY_CONFLICT` if more than the pool would be unavailable | O | `resource-unavailability:manage` |
-| `GET/POST /activities/{id}/schedules`, `PUT/DELETE /schedules/{id}` | Session plans (validity, weekdays, start times); writes return `{created, removed}` sessions (S5) | O | GET: any member; writes `schedule:manage` |
-| `GET /activities/{id}/sessions?from&to`, `POST /activities/{id}/sessions`, `PATCH /sessions/{id}` | Sessions of a day range (≤ 62 days); stand-alone session (wall time); `{status: OPEN|CLOSED|CANCELLED, capacityCap}` (409 `SESSION_STARTED`, `SESSION_CANCELLED`, `SESSION_HAS_BOOKINGS`, `CAPACITY_CONFLICT`) | O | GET: any member; writes `schedule:manage` |
-| `GET /activities/{id}/availability/sessions?from&to`, `GET /activities/{id}/availability/rental?start&end` | Remaining people/resources per session; rental range check with reasons (`OUTSIDE_OPENING_HOURS`, `START_NOT_ON_STEP`, `DURATION_TOO_SHORT/LONG`, `CUTOFF_PASSED`, `BEYOND_HORIZON`, `NOT_ACTIVE`, `FULL`) (S5) | O (P in S7) | `activity:read` |
-| `GET /availability?activityId&from&to` | Remaining capacity per session | O/P | `availability:read` |
+| `GET /activities/{id}/availability/slots?date[&bookingId]` | The day's start times (opening hours stepped by the duration) with `remaining` resources of the pool, `bookable` and `reason` (`NOT_ACTIVE`, `NO_POOL`, `CUTOFF_PASSED`, `BEYOND_HORIZON`, `FULL`); 422 for a non-calendar date (ADR-0015/0016) | O | `activity:read` |
 | `GET /bookings?from&to[&status][&activeOnly][&needsDecision][&activityId][&partyId][&q][&limit][&cursor]`, `GET /bookings/{id}` | List (`{ data, nextCursor }`, 50 per page, max 200) / detail: the provider's bookings incl. agency requests, or an agency's own bookings at any provider; others → 404 (S6/S7) | O/P | `booking:read` |
-| `POST /bookings`, `POST /bookings/quote` | Create a confirmed booking (provider staff; optional `Idempotency-Key`) at the entered price `{unitPriceMinor?, totalMinor?}` (one required, 422 `PRICE_REQUIRED`; ADR-0014); `participants` required for bookings by resource count (422 `PARTICIPANTS_REQUIRED`); quote = feasibility without a price. 409 `CAPACITY_EXCEEDED`, `CUTOFF_PASSED`, `SESSION_NOT_BOOKABLE`, `CONFLICT` (`ACTIVITY_NOT_ACTIVE`) | O | `booking:create` |
-| `POST /bookings/{id}/cancel` | Cancel `{reason}`; releases seats and allocations (S6). Agencies: own bookings, pending until the start, confirmed until the cancellation cut-off (409 `CANCELLATION_CUTOFF_PASSED`) (S7) | O/P | `booking:cancel` |
+| `POST /bookings`, `POST /bookings/quote` | Create a confirmed booking (provider staff; optional `Idempotency-Key`) `{activityId, start, units, participants, guest…}`, the end follows from the duration (ADR-0016), at the entered price `{unitPriceMinor?, totalMinor?}` (one required, 422 `PRICE_REQUIRED`; ADR-0014); quote `{activityId, start, units}` = feasibility without a price → `{start, end, units}`. 422 `NOT_A_START_TIME`, `BEYOND_HORIZON`; 409 `CAPACITY_EXCEEDED`, `CUTOFF_PASSED`, `CONFLICT` (`ACTIVITY_NOT_ACTIVE`, `NO_POOL`) | O | `booking:create` |
+| `POST /bookings/{id}/cancel` | Cancel `{reason}`; releases its allocations (S6). Agencies: own bookings, pending until the start, confirmed until the cancellation cut-off (409 `CANCELLATION_CUTOFF_PASSED`) (S7) | O/P | `booking:cancel` |
 | `POST /bookings/{id}/confirm` `{unitPriceMinor?, totalMinor?}`, `POST /bookings/{id}/reject` `{reason}` | Provider decides on a pending agency booking; confirming needs the price (422 `PRICE_REQUIRED`, ADR-0014); 409 `NOT_PENDING`, `HOLD_EXPIRED` (S7) | O | `booking:update` / `booking:cancel` |
-| `PATCH /bookings/{id}` | Modify (S8): guest details; a new time/amounts (slot fields sent together) applied at once by staff and on pending requests, or filed as a change request for an agency's confirmed booking; staff may send a new price (agencies 403; pending requests 409 `PRICE_ON_CONFIRM`), otherwise a price per unit follows the new count and a typed total stays (ADR-0014); `expectedVersion` → 412 `VERSION_MISMATCH`; 409 `CHANGE_PENDING`, `MODIFICATION_CUTOFF_PASSED`, `BOOKING_STARTED`, `CAPACITY_EXCEEDED` | O/P | `booking:update` |
+| `PATCH /bookings/{id}` | Modify (S8): guest details and people; a new `start` and/or `units` (the other stays) applied at once by staff and on pending requests, or filed as a change request for an agency's confirmed booking; staff may send a new price (agencies 403; pending requests 409 `PRICE_ON_CONFIRM`), otherwise a price per unit follows the new count and a typed total stays (ADR-0014); `expectedVersion` → 412 `VERSION_MISMATCH`; 409 `CHANGE_PENDING`, `MODIFICATION_CUTOFF_PASSED`, `BOOKING_STARTED`, `CAPACITY_EXCEEDED` | O/P | `booking:update` |
 | `POST /bookings/{id}/quote-change` | Feasibility of a new slot for this booking, no price (S8, ADR-0014) | O/P | `booking:update` |
 | `POST /bookings/{id}/change/approve` `[{unitPriceMinor?, totalMinor?}]`, `…/change/reject` `{reason}`, `…/change/withdraw` | Decide / withdraw an agency's change request (S8); approve without a price applies the price per unit to the new count, a booking priced by total needs one (422 `PRICE_REQUIRED`, ADR-0014); 409 `NO_PENDING_CHANGE`, `HOLD_EXPIRED` | O (withdraw: P) | `booking:update` / `booking:cancel` |
 | `POST /bookings/{id}/complete`, `POST /bookings/{id}/no-show` | Staff mark a started confirmed booking (S8); 409 `NOT_STARTED`, `NOT_CONFIRMED` | O | `booking:complete` |
@@ -90,7 +87,7 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `GET /bookings/{id}/history` | What happened to the booking, from the caller's organization audit log (S8) | O/P | `booking:read` |
 | `GET /reports/bookings?from&to[&groupBy=day\|month\|activity\|party\|staff][&format=csv]` | Bookings and revenue by activity day (≤ 366 days): confirmed = expected, completed = realized; pending/cancelled/no-show counted only; `party` = agency (providers) / provider (agencies); `staff` = who entered (providers: agency entries as one group) (S12) | O/P | `report:read`; `report:read-own` → own entries (`ownOnly: true`) |
 | `GET /reports/bookings/export?from&to` | Every booking of the period as CSV (UTF-8 BOM, `;`, decimal comma; formula cells defused; ≤ 20 000 rows, else 422 `TOO_MANY_ROWS`); audited `report.bookings_exported` | O/P | as above |
-| `GET /reports/occupancy?from&to[&groupBy=day\|activity]` | Time-slot occupancy (seats of confirmed/completed/no-show vs. capacity; uncapped sessions have no rate) and resource pools (daily peak, used days, average peak rate, resource-hours); ≤ 92 days | O | `report:read` |
+| `GET /reports/occupancy?from&to` | Resource pools: daily peak, used days, average peak rate, resource-hours (capacity is the pool, ADR-0016); ≤ 92 days | O | `report:read` |
 | `GET /admin/organizations`, `POST /admin/organizations` | List; create organization/agency with first user `{…profile, kind, owner: {name, email}}` → `{organizationId, owner, setPasswordLink}` (ADR-0012) | A | platform admin (others 404) |
 | `GET /admin/organizations/{id}`, `PATCH /admin/organizations/{id}` | Profile + members; suspend/reactivate `{status}` | A | platform admin |
 | `POST /admin/organizations/{id}/members/{memberId}/set-password-link` | New set-password link for a member without password | A | platform admin |
@@ -112,17 +109,19 @@ Idempotency-Key: 6f1c0e8a-...
 Content-Type: application/json
 
 {
-  "sessionId": "0192…",
-  "participants": [{ "categoryId": "0192…adult", "quantity": 2 }, { "categoryId": "0192…child", "quantity": 1 }],
-  "leadGuest": { "name": "Ayşe Yılmaz", "phone": "+905551112233" },
+  "activityId": "0192…",
+  "start": "2026-12-15T13:00",
+  "units": 3,
+  "participants": 5,
+  "leadGuestName": "Ayşe Yılmaz",
+  "leadGuestPhone": "+905551112233",
   "pickupInfo": "Hotel Lara Beach, lobby 08:30",
-  "partnerReference": "AG-2026-0042",
-  "notes": null
+  "unitPriceMinor": 150000
 }
 ```
 
-`201 Created` → booking with `status`, `number`, `seats`, `price`, `version`; `Location` header.
-`409 CAPACITY_EXCEEDED` with `availableSeats` extension when capacity is insufficient.
+`201 Created` → booking with `status`, `number`, `start`, `end`, `units`, `participants`, `totalMinor`, `version`.
+`409 CAPACITY_EXCEEDED` with `needed` and `free` extensions when the pool has too few resources free.
 
 ## 5. Events (integration contracts)
 

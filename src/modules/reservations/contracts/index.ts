@@ -1,4 +1,4 @@
-/** Public API of the reservations module (ARCHITECTURE.md §3). Resources in S4; sessions and bookings follow. */
+/** Public API of the reservations module (ARCHITECTURE.md §3): resources, activity pools, availability, bookings. */
 export {
   createPool,
   createPoolSchema,
@@ -18,43 +18,16 @@ export {
 } from '../application/resources';
 export type { PoolView, UnavailabilityView, UnitView } from '../application/resources';
 export {
+  activityPoolSchema,
   changeActivityStatus,
   editActivity,
-  editParticipantCategories,
   getActivityDetail,
-  listRequirements,
-  replaceRequirements,
-  requirementsSchema,
+  setActivityPool,
 } from '../application/activity-setup';
-export type { ActivityDetail, RequirementView } from '../application/activity-setup';
-export {
-  createSchedule,
-  createSession,
-  createSessionSchema,
-  deleteSchedule,
-  listSchedules,
-  listSessions,
-  rollSessionsForward,
-  scheduleSchema,
-  sessionRangeSchema,
-  updateSchedule,
-  updateSession,
-  updateSessionSchema,
-} from '../application/sessions';
-export type { ScheduleView, SessionView } from '../application/sessions';
-export { addDays, isDate, isoWeekday, SESSION_HORIZON_DAYS } from '../domain/schedule';
-export {
-  agencyRentalAvailability,
-  agencySessionAvailability,
-  agencySlotAvailability,
-  availabilityRangeSchema,
-  rentalAvailability,
-  rentalQuerySchema,
-  sessionAvailability,
-  slotAvailability,
-  slotDaySchema,
-} from '../application/availability';
-export type { RentalAvailability, SessionAvailability, SlotAvailability } from '../application/availability';
+export type { ActivityDetail, ActivityPoolView } from '../application/activity-setup';
+export { addDays, BOOKING_HORIZON_DAYS, isDate, isoWeekday } from '../domain/calendar';
+export { agencySlotAvailability, slotAvailability, slotDaySchema } from '../application/availability';
+export type { SlotAvailability } from '../application/availability';
 export {
   agencyBookingSchema,
   bookingListSchema,
@@ -104,7 +77,6 @@ export type {
   Dashboard,
   DayCount,
   ProviderDashboard,
-  SessionToday,
 } from '../application/dashboard';
 export { supportGetBooking, supportListBookings } from '../application/support';
 export {
@@ -124,5 +96,4 @@ export {
   type PoolOccupancy,
   type ReportGroup,
   type ReportRow,
-  type SlotOccupancyRow,
 } from '../application/reports';

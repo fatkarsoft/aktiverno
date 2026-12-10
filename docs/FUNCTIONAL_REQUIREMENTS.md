@@ -49,10 +49,10 @@ IDs: `FR-<AREA>-<NN>`. Status: all **[PROPOSED]** unless marked. Business rules 
 | ID | Requirement |
 |---|---|
 | FR-CAT-01 | Operators define activity types freely (no hardcoded types). Optional platform-level templates (ATV, Horse riding, …) for quick setup. |
-| FR-CAT-02 | Activity: name and description (tr/en), type, duration, preparation time before, buffer time after, min/max participants per booking, age/requirement notes, meeting point, status (`DRAFT`, `ACTIVE`, `ARCHIVED`). |
-| FR-CAT-03 | Participant categories per activity (e.g. Adult, Child, Infant) with capacity weight (does an infant consume a seat?). |
-| FR-CAT-04 | Resource requirements: which resource pool(s) an activity consumes, and how (per participant, per booking, or per N participants — e.g. 1 ATV per 2 riders). |
-| FR-CAT-05 | Optional session-level cap independent of resources (e.g. guide limit: max 30 people per session). |
+| FR-CAT-02 | Activity (ADR-0016): type, name, description, booking duration (≤ 1 day), opening hours per weekday, status (`DRAFT`, `ACTIVE`, `ARCHIVED`). Booked by resource count; the booking party also gives the people count. |
+| FR-CAT-03 | ~~Participant categories~~ — retired (ADR-0015/0016): bookings count resources and people, not categories. |
+| FR-CAT-04 | The resource pool an activity sells: one resource per booked unit (ADR-0016). |
+| FR-CAT-05 | ~~Session-level cap~~ — retired (ADR-0016): capacity is the pool. |
 
 ## RES — Resources and Capacity
 
@@ -68,30 +68,30 @@ IDs: `FR-<AREA>-<NN>`. Status: all **[PROPOSED]** unless marked. Business rules 
 
 | ID | Requirement |
 |---|---|
-| FR-SCH-01 | Recurring schedule per activity: days of week, start times, validity date range, exceptions (closed dates). |
-| FR-SCH-02 | Sessions (bookable time slots) are materialized from schedules for a rolling horizon (90 days, owner decision 2026-12-08) and can be added manually. |
-| FR-SCH-03 | Sessions can be closed for sale, reopened or cancelled (cancellation requires handling existing bookings — BR-SCH-03). |
-| FR-SCH-04 | Booking cut-off time per activity (e.g. no partner bookings within 2 hours of start). [PENDING Q-05 default] |
+| FR-SCH-01 | Start times of a day = the activity's opening ranges stepped by its duration (e.g. 09:00–18:00, 60 min → 09:00 … 17:00), owner decision 2026-12-10 (ADR-0015). Sessions and schedules are retired (ADR-0016). |
+| FR-SCH-02 | Bookable up to 90 days ahead (owner decision 2026-12-08), from today on. |
+| FR-SCH-03 | A time is taken off sale by maintenance windows on the pool or by changing the opening hours. |
+| FR-SCH-04 | Booking cut-off per organization (default 60 minutes before the start; Q-05). |
 
 ## AVL — Availability
 
 | ID | Requirement |
 |---|---|
-| FR-AVL-01 | Query availability by activity, date range: per session remaining capacity (in participant-equivalents) and bookable status. |
+| FR-AVL-01 | Query availability by activity and day: per start time the resources of the pool free for the whole booking (bookings of every activity on the pool and maintenance count) and bookable status. |
 | FR-AVL-02 | Availability is computed from PostgreSQL (optionally cached briefly; cache is never used to accept a booking). |
-| FR-AVL-03 | Partners only see availability for activities they are allowed to sell from operators with an ACTIVE partnership. |
+| FR-AVL-03 | Agencies see availability of activities on sale at active providers (ADR-0012), without booking details. |
 | FR-AVL-04 | Clients are notified via Pubb private organization channels to refetch availability after changes; refetch on reconnect; slow polling fallback. |
 
 ## BKG — Bookings
 
 | ID | Requirement |
 |---|---|
-| FR-BKG-01 | Create booking: session, participant counts per category, lead guest name and phone, optional guest list, hotel/pickup info, notes, partner reference. Requires `Idempotency-Key`. |
+| FR-BKG-01 | Create booking: activity, start time, resource count, people count, lead guest name and phone, hotel/pickup info, notes, agency reference. Optional `Idempotency-Key`. |
 | FR-BKG-02 | Capacity is allocated atomically within the creating transaction; insufficient capacity returns a `409 capacity-exceeded` problem. |
 | FR-BKG-03 | Booking states and transitions per BR-BKG (state machine). |
-| FR-BKG-04 | Modify: change session, participant counts, guest data. Capacity release and re-allocation are atomic. |
+| FR-BKG-04 | Modify: change start time, resource count, people, guest data. Capacity release and re-allocation are atomic. |
 | FR-BKG-05 | Cancel: by partner (within policy) or operator; capacity released per BR-BKG-07. Cancellation reason stored. |
-| FR-BKG-06 | Operator marks bookings Completed or No-show after the session. |
+| FR-BKG-06 | Operator marks bookings Completed or No-show after the start. |
 | FR-BKG-07 | Operator-created direct bookings (walk-ins, own sales) without a partner. |
 | FR-BKG-08 | Optional resource-unit assignment (which ATV/horse) by operations staff; unit double-assignment prevented by DB constraint. |
 | FR-BKG-09 | Booking history (who changed what, when) visible to both sides of the booking. |

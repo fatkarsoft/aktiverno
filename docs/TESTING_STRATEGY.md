@@ -25,7 +25,7 @@ Status: **[PROPOSED]**. Tooling decisions in TECHNOLOGY_DECISIONS.md (Vitest TD-
 1. Booking creation happy path (auto-confirm and manual-confirm).
 2. Overbooking prevention: `N` concurrent requests for capacity `C` (e.g. 50 requests × 1 seat on 20 seats) → exactly `C` succeed, others `409`, DB invariant holds.
 3. Shared pool across two activities with overlapping occupancy windows and buffers.
-4. Modification: move session/increase participants atomically; failure leaves booking unchanged.
+4. Modification: move the start time / increase the resource count atomically; failure leaves the booking unchanged.
 5. Cancellation releases capacity; concurrent cancel + book on last seat.
 6. Capacity reduction / unavailability conflicting with bookings → rejected with conflict list.
 7. Pending hold expiry vs confirmation race.
@@ -35,11 +35,11 @@ Status: **[PROPOSED]**. Tooling decisions in TECHNOLOGY_DECISIONS.md (Vitest TD-
 11. Partnership state enforcement (suspended partner cannot book/modify).
 12. Outbox: event written in the same transaction; dispatcher retries, idempotent consumers, no event on rollback.
 13. Unit assignment exclusion constraint.
-14. Time zones / DST for schedule expansion.
+14. Time zones / DST for start-time computation.
 
 ## 4. Concurrency Test Design
 
-- Seed: one operator, one pool (`quantity = 20`), one session.
+- Seed: one operator, one pool (`quantity = 20`), one activity selling it (fixtures: `tests/integration/fixtures.ts`).
 - Fire `N = 50` booking requests in parallel via `Promise.all` over separate DB connections (pool size ≥ N or batches), each through the real use case.
 - Assert: successful count × seats ≤ 20; `Σ active allocations ≤ 20` via SQL; no deadlock errors leaked; every failure is `CAPACITY_EXCEEDED`.
 - Repeat with mixed operations (book/cancel/modify/reduce capacity) and randomized seeds; run multiple iterations in CI nightly.

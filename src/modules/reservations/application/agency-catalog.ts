@@ -3,28 +3,19 @@ import type { AuthenticatedContext } from '@/modules/identity';
 import { activeProvider, authorizeForKind, type ProviderSummary } from '@/modules/organizations';
 
 /**
- * What an agency sees of a provider's activities (S7, ADR-0012): only activities on sale, only what is needed to choose
- * and book. Internal settings (preparation/buffer times, resource rules, manual prices) stay with the provider.
+ * What an agency sees of a provider's activities (S7, ADR-0012/0016): only activities on sale, only what is needed to
+ * choose and book. Resources and their counts stay with the provider; agencies see free counts per start time.
  */
 export type OfferView = {
   id: string;
   type: string;
   name: string;
   description: string | null;
-  bookingMode: ActivityView['bookingMode'];
-  bookingUnit: ActivityView['bookingUnit'];
-  durationMinutes: number | null;
-  rentalMinMinutes: number | null;
-  rentalMaxMinutes: number | null;
-  rentalStepMinutes: number | null;
+  durationMinutes: number;
   openingHours: ActivityView['openingHours'];
-  minParticipants: number | null;
-  maxParticipantsPerBooking: number | null;
-  meetingPoint: string | null;
-  requirements: string | null;
+  /** The provider's cancellation policy text and cut-off (organization defaults, Q-05/Q-06). */
   cancellationPolicy: string | null;
   cancellationCutoffMinutes: number;
-  categories: { code: string; name: string; minAge: number | null; maxAge: number | null }[];
 };
 
 /** Agencies see no prices (ADR-0014): the provider prices each request when confirming it. */
@@ -34,20 +25,10 @@ function offerOf(a: ActivityView): OfferView {
     type: a.type,
     name: a.name,
     description: a.description,
-    bookingMode: a.bookingMode,
-    bookingUnit: a.bookingUnit,
     durationMinutes: a.durationMinutes,
-    rentalMinMinutes: a.rentalMinMinutes,
-    rentalMaxMinutes: a.rentalMaxMinutes,
-    rentalStepMinutes: a.rentalStepMinutes,
     openingHours: a.openingHours,
-    minParticipants: a.minParticipants,
-    maxParticipantsPerBooking: a.maxParticipantsPerBooking,
-    meetingPoint: a.meetingPoint,
-    requirements: a.requirements,
     cancellationPolicy: a.cancellationPolicy,
-    cancellationCutoffMinutes: a.effectiveCancellationCutoffMinutes,
-    categories: a.categories.map(({ code, name, minAge, maxAge }) => ({ code, name, minAge, maxAge })),
+    cancellationCutoffMinutes: a.cancellationCutoffMinutes,
   };
 }
 

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { Problem } from '@/features/organizations/api-client';
 
-type Namespace = 'resources.errors' | 'activities.errors' | 'activities.sessions.errors';
+type Namespace = 'resources.errors' | 'activities.errors';
 
 /**
  * Runs an /api/v1 action: pending state, translated error (problem `reason` when the namespace has a message for it,

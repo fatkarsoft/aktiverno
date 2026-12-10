@@ -1,25 +1,17 @@
 import { PubbServer } from '@pubb/sdk/server';
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
-import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
-import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/route';
-import { POST as postStatus } from '@/app/api/v1/activities/[id]/status/route';
-import { POST as postActivity } from '@/app/api/v1/activities/route';
 import { POST as postConfirm } from '@/app/api/v1/bookings/[id]/confirm/route';
 import { PATCH as patchBooking } from '@/app/api/v1/bookings/[id]/route';
-import { POST as postBooking } from '@/app/api/v1/bookings/route';
-import { POST as postAgencyBooking } from '@/app/api/v1/providers/[providerId]/bookings/route';
 import { POST as postRealtimeAuth } from '@/app/api/realtime/auth/route';
 import { db } from '@/infrastructure/database/client';
 import { setMailerForTests, type EmailMessage } from '@/infrastructure/email/mailer';
 import { dispatchOutbox } from '@/infrastructure/outbox/outbox';
 import { setRealtimeForTests } from '@/infrastructure/realtime/realtime';
-import { addDays } from '@/modules/reservations';
-import { TIME_ZONE } from '@/shared/locale';
 import { uuidv7 } from '@/shared/ids';
-import { utcToWallTime } from '@/shared/zoned-time';
 import { outboxHandlers } from '@/worker/handlers';
-import { call, createOrganization, verifiedUser } from './api-client';
-import { BASE_URL, restoreAuth, useTestAuth } from './auth-helpers';
+import { call, verifiedUser } from './api-client';
+import { restoreAuth, useTestAuth } from './auth-helpers';
+import { activity, agencyBook as request, book, dayAhead, ok, organization, type Jar } from './fixtures';
 
 /** SPR-009: booking emails to the other party and realtime "refetch" events; channel authorization. */
 describe('booking notifications and realtime', () => {
@@ -57,67 +49,25 @@ describe('booking notifications and realtime', () => {
     }
   };
 
-  type Jar = Parameters<typeof call>[1];
-  const ok = async (response: Response, status = 200) => {
-    if (response.status !== status) throw new Error(`${response.status}: ${await response.text()}`);
-    return response.json();
-  };
-  const day = addDays(utcToWallTime(new Date(), TIME_ZONE).slice(0, 10), 5);
-  const org = async (kind: 'PROVIDER' | 'AGENCY') => {
-    const user = await verifiedUser();
-    const { organizationId } = await createOrganization(user, { kind, name: `${kind} ${Math.random()}` });
-    return { ...user, organizationId };
-  };
+  const day = dayAhead(5);
+  const org = organization;
   /** Another verified member of the organization with the given role. */
   const member = async (organizationId: string, role: string) => {
     const user = await verifiedUser();
     await db().member.create({ data: { id: uuidv7(), organizationId, userId: user.id, role } });
     return user;
   };
-  async function balloon(jar: Jar) {
-    const { id } = await ok(
-      await call(postActivity, jar, {
-        body: { type: 'Balon', name: 'Balon', bookingMode: 'SESSION', bookingUnit: 'PARTICIPANT' },
-      }),
-      201,
-    );
-    await ok(
-      await call(patchActivity, jar, {
-        id,
-        method: 'PATCH',
-        body: { durationMinutes: 60, sessionCapacity: 10, maxParticipantsPerBooking: 10 },
-      }),
-    );
-    await ok(await call(postStatus, jar, { id, body: { status: 'ACTIVE' } }));
-    await ok(
-      await call(postSchedule, jar, {
-        id,
-        body: { validFrom: day, validTo: day, weekdays: [1, 2, 3, 4, 5, 6, 7], startTimes: ['09:00'] },
-      }),
-      201,
-    );
-    const session = await db().activitySession.findFirstOrThrow({ where: { activityId: id } });
-    return { activityId: id as string, sessionId: session.id };
-  }
-  const body = (a: { activityId: string; sessionId: string }) => ({
+  const balloon = (jar: Jar) => activity(jar, { name: 'Balon', units: 10 });
+  const body = (a: { activityId: string }) => ({
     activityId: a.activityId,
-    sessionId: a.sessionId,
-    lines: [{ categoryCode: 'ADULT', quantity: 2 }],
+    start: `${day}T09:00`,
+    units: 2,
+    participants: 4,
     leadGuestName: 'Gizli Misafir',
     leadGuestPhone: '+90 555 000 00 00',
   });
   const agencyBook = async (jar: Jar, providerId: string, payload: Record<string, unknown>) =>
-    ok(
-      await postAgencyBooking(
-        new Request(`${BASE_URL}/api/v1/providers/${providerId}/bookings`, {
-          method: 'POST',
-          headers: { cookie: jar.header(), origin: BASE_URL, 'content-type': 'application/json' },
-          body: JSON.stringify(payload),
-        }),
-        { params: Promise.resolve({ providerId }) },
-      ),
-      201,
-    );
+    ok(await request(jar, providerId, payload), 201);
 
   it('emails the other party only, without guest data, and publishes refetch events by channel', async () => {
     const op = await org('PROVIDER');
@@ -195,7 +145,7 @@ describe('booking notifications and realtime', () => {
       await call(patchBooking, agency.jar, {
         id: b.id,
         method: 'PATCH',
-        body: { sessionId: a.sessionId, lines: [{ categoryCode: 'ADULT', quantity: 3 }] },
+        body: { units: 3 },
       }),
     );
     await drain();
@@ -221,7 +171,7 @@ describe('booking notifications and realtime', () => {
     await drain();
     const mail = sent.find((m) => m.subject.endsWith(` — No ${b.number}`))!;
     expect(mail.text).toContain('İstenen: Balon');
-    expect(mail.text).toContain('3 kişi');
+    expect(mail.text).toContain('3 araç, 4 kişi');
   });
 
   it('sends no email for the provider’s own direct bookings', async () => {
@@ -229,7 +179,7 @@ describe('booking notifications and realtime', () => {
     const a = await balloon(op.jar);
     await drain();
     capture();
-    const b = await ok(await call(postBooking, op.jar, { body: { ...body(a), unitPriceMinor: 100_000 } }), 201);
+    const b = await ok(await book(op.jar, { ...body(a), unitPriceMinor: 100_000 }), 201);
     await drain();
     expect(sent.filter((m) => m.subject.endsWith(` — No ${b.number}`))).toEqual([]);
     expect(await db().outboxEvent.count({ where: { aggregateId: b.id, type: 'booking.notify' } })).toBe(0);

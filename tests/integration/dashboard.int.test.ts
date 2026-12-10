@@ -1,20 +1,16 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { PATCH as patchActivity } from '@/app/api/v1/activities/[id]/route';
-import { POST as postSchedule } from '@/app/api/v1/activities/[id]/schedules/route';
-import { POST as postStatus } from '@/app/api/v1/activities/[id]/status/route';
-import { POST as postActivity } from '@/app/api/v1/activities/route';
 import { GET as getAttention } from '@/app/api/v1/bookings/attention/route';
 import { GET as getParties } from '@/app/api/v1/bookings/parties/route';
 import { GET as searchBookings } from '@/app/api/v1/bookings/search/route';
-import { GET as listBookings, POST as postBooking } from '@/app/api/v1/bookings/route';
+import { GET as listBookings } from '@/app/api/v1/bookings/route';
 import { GET as getDashboard } from '@/app/api/v1/dashboard/route';
-import { POST as postAgencyBooking } from '@/app/api/v1/providers/[providerId]/bookings/route';
 import { db } from '@/infrastructure/database/client';
 import { addDays } from '@/modules/reservations';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime } from '@/shared/zoned-time';
 import { call, createOrganization, verifiedUser } from './api-client';
-import { BASE_URL, restoreAuth, useTestAuth } from './auth-helpers';
+import { restoreAuth, useTestAuth } from './auth-helpers';
+import { activity, agencyBook, book, type Jar } from './fixtures';
 
 /** SPR-010: start page summaries and booking list filters. */
 describe('dashboards and booking filters', () => {
@@ -26,7 +22,6 @@ describe('dashboards and booking filters', () => {
     await restoreAuth();
   });
 
-  type Jar = Parameters<typeof call>[1];
   const ok = async (response: Response, status = 200) => {
     if (response.status !== status) throw new Error(`${response.status}: ${await response.text()}`);
     return response.json();
@@ -39,35 +34,11 @@ describe('dashboards and booking filters', () => {
   const today = () => utcToWallTime(new Date(), TIME_ZONE).slice(0, 10);
   const tomorrow = addDays(today(), 1);
 
-  async function balloon(jar: Jar) {
-    const { id } = await ok(
-      await call(postActivity, jar, {
-        body: { type: 'Balon', name: 'Balon', bookingMode: 'SESSION', bookingUnit: 'PARTICIPANT' },
-      }),
-      201,
-    );
-    await ok(
-      await call(patchActivity, jar, {
-        id,
-        method: 'PATCH',
-        body: { durationMinutes: 60, sessionCapacity: 10, maxParticipantsPerBooking: 10 },
-      }),
-    );
-    await ok(await call(postStatus, jar, { id, body: { status: 'ACTIVE' } }));
-    await ok(
-      await call(postSchedule, jar, {
-        id,
-        body: { validFrom: tomorrow, validTo: tomorrow, weekdays: [1, 2, 3, 4, 5, 6, 7], startTimes: ['09:00'] },
-      }),
-      201,
-    );
-    const session = await db().activitySession.findFirstOrThrow({ where: { activityId: id } });
-    return { activityId: id as string, sessionId: session.id };
-  }
-  const slot = (a: { activityId: string; sessionId: string }, people: number, guest: string) => ({
+  const slot = (a: { activityId: string }, people: number, guest: string) => ({
     activityId: a.activityId,
-    sessionId: a.sessionId,
-    lines: [{ categoryCode: 'ADULT', quantity: people }],
+    start: `${tomorrow}T09:00`,
+    units: people,
+    participants: people,
     leadGuestName: guest,
     leadGuestPhone: '+90 555 000 00 00',
   });
@@ -76,36 +47,19 @@ describe('dashboards and booking filters', () => {
     const op = await org('PROVIDER', 'Balon Org');
     const agency = await org('AGENCY', 'Acente A');
     const other = await org('AGENCY', 'Acente B');
-    const a = await balloon(op.jar);
-    const requested = await ok(
-      await postAgencyBooking(
-        new Request(`${BASE_URL}/api/v1/providers/${op.organizationId}/bookings`, {
-          method: 'POST',
-          headers: { cookie: agency.jar.header(), origin: BASE_URL, 'content-type': 'application/json' },
-          body: JSON.stringify(slot(a, 2, 'Ayşe Yılmaz')),
-        }),
-        { params: Promise.resolve({ providerId: op.organizationId }) },
-      ),
-      201,
-    );
-    const direct = await ok(
-      await call(postBooking, op.jar, { body: { ...slot(a, 3, 'Mehmet Demir'), unitPriceMinor: 100_000 } }),
-      201,
-    );
-    // Move the session and its bookings to later today (shortly after now).
+    const a = await activity(op.jar, { name: 'Balon', units: 10 });
+    const requested = await ok(await agencyBook(agency.jar, op.organizationId, slot(a, 2, 'Ayşe Yılmaz')), 201);
+    const direct = await ok(await book(op.jar, { ...slot(a, 3, 'Mehmet Demir'), unitPriceMinor: 100_000 }), 201);
+    // Move the bookings to later today (shortly after now).
     const start = new Date(Date.now() + 60_000);
     const end = new Date(start.getTime() + 3_600_000);
-    await db().activitySession.update({ where: { id: a.sessionId }, data: { startsAt: start, endsAt: end } });
-    await db().booking.updateMany({ where: { sessionId: a.sessionId }, data: { startsAt: start, endsAt: end } });
+    await db().booking.updateMany({ where: { activityId: a.activityId }, data: { startsAt: start, endsAt: end } });
     const startDay = utcToWallTime(start, TIME_ZONE).slice(0, 10);
 
     const board = await ok(await call(getDashboard, op.jar));
     expect(board).toMatchObject({ kind: 'PROVIDER', pendingDecisions: 1 });
     if (startDay === board.today) {
-      expect(board).toMatchObject({ todayBookings: 2, todayPeople: 5, todayRevenueMinor: 300_000 });
-      expect(board.sessions).toEqual([
-        expect.objectContaining({ id: a.sessionId, activityName: 'Balon', capacity: 10, booked: 5 }),
-      ]);
+      expect(board).toMatchObject({ todayBookings: 2, todayPeople: 5, todayUnits: 5, todayRevenueMinor: 300_000 });
       expect(board.next.map((b: { id: string }) => b.id).sort()).toEqual([requested.id, direct.id].sort());
       expect(board.week[0]).toMatchObject({ bookings: 2, people: 5 });
     }

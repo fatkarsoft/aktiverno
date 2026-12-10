@@ -50,11 +50,11 @@ All areas live in one repository and one deployable application during MVP. [PRO
 5. Partnerships: operator invites a partner organization (or partner requests), activation, suspension, termination.
 6. Activity catalog: configurable activity types, activities, duration, buffers, participant rules, resource requirements.
 7. Resources: resource pools (quantity-based) and individually identifiable resource units; maintenance and unavailability windows.
-8. Scheduling: recurring schedules generating bookable sessions (time slots); manual sessions; session closing.
-9. Availability: real-time remaining capacity per session, computed from PostgreSQL.
-10. Booking engine: create, confirm, modify (date/session/quantity), cancel, complete, no-show; idempotent; overbooking-proof.
-11. Pricing: per-activity base price per participant category; partner-specific price lists (PENDING Q-04 details).
-12. Dashboards: operator (today's sessions, occupancy, bookings), partner (my bookings), admin (organizations).
+8. Scheduling: each activity's start times come from its opening hours stepped by its duration (ADR-0015/0016).
+9. Availability: resources still free per start time, computed from PostgreSQL.
+10. Booking engine: create, confirm, modify (date/time/resource count), cancel, complete, no-show; idempotent; overbooking-proof.
+11. Pricing: the provider enters each booking's price per resource or as a total (ADR-0014).
+12. Dashboards: operator (today's bookings, people, resources, revenue), partner (my bookings), admin (organizations).
 13. Booking calendar and list with filters.
 14. Basic reporting: bookings and revenue by date, activity and partner (on-screen + CSV export).
 15. Audit log for business-critical operations.
@@ -88,7 +88,7 @@ multi-branch resource sharing between organizations · dynamic pricing / yield m
 
 ## 6. Success Criteria for MVP [PROPOSED]
 
-- An operator can onboard, configure an activity with a resource pool, publish sessions and invite a partner in < 30 minutes.
+- An operator can onboard, configure an activity with a resource pool, open it for sale and take a first agency request in < 30 minutes.
 - A partner can see availability and create a booking in < 1 minute.
 - Concurrency test: N parallel booking requests against capacity C never allocate more than C.
 

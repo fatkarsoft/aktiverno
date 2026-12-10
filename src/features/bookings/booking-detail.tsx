@@ -139,12 +139,12 @@ export function BookingDetail({
           </section>
           <section className="flex flex-col gap-2 rounded-xl border border-secondary bg-primary p-4 text-sm shadow-xs md:p-6">
             <h2 className="text-md font-semibold text-primary">{t('detail.price')}</h2>
-            {b.lines.map((l) => (
-              <span key={l.categoryCode ?? 'unit'} className="text-secondary">
-                {l.categoryName ? `${l.quantity} × ${l.categoryName}` : `${l.quantity} ${t('form.perUnit')}`}
+            {b.units > 0 && (
+              <span className="text-secondary">
+                {b.units} {t('form.perUnit')}
               </span>
-            ))}
-            {b.units > 0 && <span className="text-secondary">{t('form.peopleCount', { count: b.participants })}</span>}
+            )}
+            <span className="text-secondary">{t('form.peopleCount', { count: b.participants })}</span>
             {b.totalMinor === null ? (
               <p className="border-t border-secondary pt-2 text-tertiary">
                 {t(isAgency ? 'detail.priceAgencyPending' : 'detail.priceProviderPending')}

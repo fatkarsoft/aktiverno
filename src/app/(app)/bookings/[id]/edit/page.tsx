@@ -40,27 +40,14 @@ export default async function EditBookingPage({ params }: { params: Promise<{ id
     ? (await orNull(getProviderOffer(active, booking.providerId, booking.activityId)))?.activity
     : await orNull(getActivity(active, booking.activityId));
   if (!activity) redirect(`/bookings/${id}`);
-  const option = {
-    id: activity.id,
-    name: activity.name,
-    bookingMode: activity.bookingMode,
-    bookingUnit: activity.bookingUnit,
-    categories: activity.categories.map((c) => ({ code: c.code, name: c.name })),
-  };
+  const option = { id: activity.id, name: activity.name };
   const edit: EditTarget = {
     bookingId: booking.id,
     version: booking.version,
     date: booking.start.slice(0, 10),
-    ...(booking.sessionId
-      ? { sessionId: booking.sessionId }
-      : { start: booking.start.slice(11), end: booking.end.slice(11) }),
-    ...(activity.bookingUnit === 'PARTICIPANT'
-      ? {
-          counts: Object.fromEntries(
-            booking.lines.filter((l) => l.categoryCode).map((l) => [l.categoryCode!, String(l.quantity)]),
-          ),
-        }
-      : { units: String(booking.units), people: String(booking.participants) }),
+    start: booking.start.slice(11),
+    units: booking.units > 0 ? String(booking.units) : '',
+    people: String(booking.participants),
     // The provider's price (ADR-0014); an agency request is priced when it is confirmed, not while editing it.
     priceable: !isAgency && booking.status === 'CONFIRMED',
     unitPrice: booking.unitPriceMinor !== null ? formatLira(booking.unitPriceMinor) : '',

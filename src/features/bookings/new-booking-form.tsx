@@ -7,31 +7,24 @@ import { useRealtime } from '@/features/realtime/realtime-client';
 import { FormAlert } from '@/features/auth/auth-card';
 import { apiRequest, type Problem } from '@/features/organizations/api-client';
 import { formatLira, parseLira } from '@/features/shared/money';
-import type { BookingView, Quote, SessionAvailability, SlotAvailability } from '@/modules/reservations/contracts/views';
+import type { BookingView, Quote, SlotAvailability } from '@/modules/reservations/contracts/views';
 import { Button } from '@/ui/components/base/buttons/button';
 import { Input } from '@/ui/components/base/input/input';
 import { NativeSelect } from '@/ui/components/base/select/select-native';
 import { cx } from '@/ui/utils/cx';
 
-type ActivityOption = {
-  id: string;
-  name: string;
-  bookingMode: 'SESSION' | 'RENTAL';
-  bookingUnit: 'PARTICIPANT' | 'RESOURCE';
-  categories: { code: string; name: string }[];
-};
+type ActivityOption = { id: string; name: string };
 
 const REASONS = [
   'CAPACITY_EXCEEDED',
   'CUTOFF_PASSED',
-  'SESSION_NOT_OPEN',
   'PRICE_REQUIRED',
   'TOTAL_TOO_LARGE',
-  'PARTICIPANTS_REQUIRED',
   'PRICE_ON_CONFIRM',
   'ACTIVITY_NOT_ACTIVE',
-  'RENTAL_RULES',
-  'PARTICIPANTS_OUT_OF_RANGE',
+  'NOT_A_START_TIME',
+  'NO_POOL',
+  'UNITS_REQUIRED',
   'BEYOND_HORIZON',
   'CHANGE_PENDING',
   'MODIFICATION_CUTOFF_PASSED',
@@ -44,13 +37,12 @@ export type EditTarget = {
   bookingId: string;
   version: number;
   date: string;
-  sessionId?: string;
-  start?: string;
-  end?: string;
-  counts?: Record<string, string>;
-  units?: string;
-  /** People of a booking by resource count (e.g. 5 people on 3 ATVs). */
-  people?: string;
+  /** Start time `HH:mm`. */
+  start: string;
+  /** Resources booked; empty for bookings made per person before ADR-0015 (a new time then needs a count). */
+  units: string;
+  /** People coming (e.g. 5 people on 3 ATVs). */
+  people: string;
   /** The provider's price (ADR-0014), in lira as typed; absent on agency edits and unpriced requests. */
   unitPrice?: string;
   total?: string;
@@ -62,7 +54,7 @@ export type EditTarget = {
 };
 
 /**
- * New booking: activity → time → amounts → availability → guest → price → confirm. Provider staff book their own
+ * New booking: activity → day → start time (with free resources) → resources and people → guest → price → confirm. Provider staff book their own
  * activities at the price they enter (`apiBase` = /api/v1, confirmed at once); agencies send a request without a price
  * (`apiBase` = /api/v1/providers/{id}): the provider prices it when confirming (ADR-0014).
  */
@@ -99,18 +91,14 @@ export function NewBookingForm({
   );
   const activity = activities.find((a) => a.id === activityId);
   const [date, setDate] = useState(edit?.date ?? today);
-  // Async results are stored with the request they answer; a stale answer is simply not shown.
-  const [sessionsFor, setSessionsFor] = useState<{ key: string; data: SessionAvailability[] } | null>(null);
-  const [sessionId, setSessionId] = useState(edit?.sessionId ?? '');
-  // Rentals (ADR-0015): a start time picked from the day's free slots; the end follows from the activity's duration.
+  // A start time picked from the day's free slots (ADR-0015); the end follows from the activity's duration. Async
+  // results are stored with the request they answer; a stale answer is simply not shown.
   const [start, setStart] = useState(edit?.start ?? '');
-  const [end, setEnd] = useState(edit?.end ?? '');
   const [slotsFor, setSlotsFor] = useState<{ key: string; data: SlotAvailability[] } | null>(null);
-  const [counts, setCounts] = useState<Record<string, string>>(edit?.counts ?? {});
-  const [units, setUnits] = useState(edit?.units ?? '1');
+  const [units, setUnits] = useState(edit ? edit.units : '1');
   const [quoteFor, setQuoteFor] = useState<{ key: string; quote: Quote | null; error: string | null } | null>(null);
   const [people, setPeople] = useState(edit?.people ?? '');
-  // The provider's price (ADR-0014): per resource / per person; the total follows unless typed over.
+  // The provider's price (ADR-0014): per resource; the total follows unless typed over.
   const canPrice = !forAgency && (edit ? edit.priceable : true);
   const [unitPrice, setUnitPrice] = useState(edit?.unitPrice ?? '');
   const [total, setTotal] = useState(edit?.total ?? '');
@@ -147,21 +135,9 @@ export function NewBookingForm({
     return t('errors.generic');
   };
 
-  // Times of the chosen day (sessions).
-  const sessionsKey = activity?.bookingMode === 'SESSION' && date ? `${activity.id}|${date}` : null;
-  const sessions = sessionsFor && sessionsFor.key === sessionsKey ? sessionsFor.data : null;
-  useEffect(() => {
-    if (!sessionsKey) return;
-    const [id] = sessionsKey.split('|');
-    void apiRequest<{ data: SessionAvailability[] }>(
-      `${apiBase}/activities/${id}/availability/sessions?from=${date}&to=${date}`,
-      { method: 'GET' },
-    ).then((result) => setSessionsFor({ key: sessionsKey, data: result.ok ? result.data.data : [] }));
-  }, [sessionsKey, date, apiBase, availabilityTick]);
-
   // Start times of the chosen day with the vehicles still free (rentals). Times past the sales cut-off are not shown.
   const editingId = edit?.bookingId;
-  const slotsKey = activity?.bookingMode === 'RENTAL' && date ? `${activity.id}|${date}` : null;
+  const slotsKey = activity && date ? `${activity.id}|${date}` : null;
   const daySlots = slotsFor && slotsFor.key === slotsKey ? slotsFor.data : null;
   useEffect(() => {
     if (!slotsKey) return;
@@ -178,32 +154,16 @@ export function NewBookingForm({
     );
   }, [slotsKey, date, apiBase, availabilityTick, editingId]);
 
-  const slot = useMemo(() => {
-    if (!activity) return null;
-    let amounts: { lines: { categoryCode: string; quantity: number }[] } | { units: number };
-    if (activity.bookingUnit === 'PARTICIPANT') {
-      const lines = activity.categories
-        .map((c) => ({ categoryCode: c.code, quantity: Number(counts[c.code] || 0) }))
-        .filter((l) => l.quantity > 0);
-      if (lines.length === 0) return null;
-      amounts = { lines };
-    } else {
-      if (!(Number(units) > 0)) return null;
-      amounts = { units: Number(units) };
-    }
-    if (activity.bookingMode === 'SESSION') {
-      return sessionId ? { activityId: activity.id, sessionId, ...amounts } : null;
-    }
-    if (!start || !end) return null;
-    const endDate = end === '00:00' ? nextDay(date) : date;
-    return { activityId: activity.id, start: `${date}T${start}`, end: `${endDate}T${end}`, ...amounts };
-  }, [activity, counts, units, sessionId, date, start, end]);
+  const slot = useMemo(
+    () =>
+      activity && start && Number(units) > 0
+        ? { activityId: activity.id, start: `${date}T${start}`, units: Number(units) }
+        : null,
+    [activity, date, start, units],
+  );
 
-  // Total shown while only the unit price is typed: unit × resources (by resource count) or × people.
-  const priceCount =
-    activity?.bookingUnit === 'RESOURCE'
-      ? Number(units) || 0
-      : Object.values(counts).reduce((sum, v) => sum + (Number(v) || 0), 0);
+  // Total shown while only the unit price is typed: unit × resources.
+  const priceCount = Number(units) || 0;
   const unitMinorShown = parseLira(unitPrice);
   const computedTotal =
     unitMinorShown !== null && !Number.isNaN(unitMinorShown) ? formatLira(unitMinorShown * priceCount) : '';
@@ -244,9 +204,8 @@ export function NewBookingForm({
     }
     const priceFields = { unitPriceMinor: unitMinor, totalMinor };
     if (canPrice && unitMinor === null && totalMinor === null) return setError(t('errors.priceRequired'));
-    const byResource = activity?.bookingUnit === 'RESOURCE';
     const peopleCount = Number(people);
-    if (byResource && !(peopleCount > 0)) return setError(t('errors.peopleRequired'));
+    if (!(peopleCount > 0)) return setError(t('errors.peopleRequired'));
     setBusy(true);
     setError(null);
     const guestFields = {
@@ -255,7 +214,7 @@ export function NewBookingForm({
       pickupInfo: guest.pickup.trim() || null,
       notes: guest.notes.trim() || null,
       ...(forAgency ? { agencyReference: guest.reference.trim() || null } : {}),
-      ...(byResource ? { participants: peopleCount } : {}),
+      participants: peopleCount,
     };
     const priceChanged = unitPrice !== (edit?.unitPrice ?? '') || (totalTyped ? total : '') !== (edit?.total ?? '');
     try {
@@ -268,7 +227,7 @@ export function NewBookingForm({
             expectedVersion: edit.version,
             ...guestFields,
             ...(slotChanged ? slotFields : {}),
-            // The price is sent only when edited: otherwise a price per resource / per person follows the new count.
+            // The price is sent only when edited: otherwise a price per resource follows the new count.
             ...(canPrice && priceChanged ? priceFields : {}),
           },
         });
@@ -315,10 +274,7 @@ export function NewBookingForm({
             value={activityId}
             onChange={(event) => {
               setActivityId(event.target.value);
-              setCounts({});
-              setSessionId('');
               setStart('');
-              setEnd('');
             }}
             options={activities.map((a) => ({ value: a.id, label: a.name }))}
             disabled={!!edit}
@@ -330,15 +286,13 @@ export function NewBookingForm({
               value={date}
               onChange={(value) => {
                 setDate(value);
-                setSessionId('');
                 setStart('');
-                setEnd('');
               }}
               isRequired
               hideRequiredIndicator
             />
           </div>
-          {activity?.bookingMode === 'RENTAL' && (
+          {activity && (
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium text-secondary">{t('time')}</span>
               {daySlots === null ? (
@@ -351,16 +305,13 @@ export function NewBookingForm({
                     const startTime = s.start.slice(11);
                     const selected = start === startTime;
                     const wanted = Number(units) || 1;
-                    const enough = s.remaining === null || s.remaining >= wanted;
+                    const enough = s.remaining >= wanted;
                     return (
                       <button
                         key={s.start}
                         type="button"
                         disabled={!s.bookable || (!enough && !selected)}
-                        onClick={() => {
-                          setStart(startTime);
-                          setEnd(s.end.slice(11));
-                        }}
+                        onClick={() => setStart(startTime)}
                         className={cx(
                           'flex flex-col items-start rounded-lg border px-3 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50',
                           selected
@@ -374,11 +325,9 @@ export function NewBookingForm({
                         <span className="text-xs text-tertiary">
                           {!s.bookable
                             ? t(`unavailable.${s.reason ?? 'FULL'}`)
-                            : s.remaining === null
-                              ? t('open')
-                              : enough
-                                ? t('vehiclesLeft', { count: s.remaining })
-                                : t('notEnough', { count: s.remaining })}
+                            : enough
+                              ? t('vehiclesLeft', { count: s.remaining })
+                              : t('notEnough', { count: s.remaining })}
                         </span>
                       </button>
                     );
@@ -387,65 +336,14 @@ export function NewBookingForm({
               )}
             </div>
           )}
-          {activity?.bookingMode === 'SESSION' && (
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-secondary">{t('time')}</span>
-              {sessions === null ? (
-                <span className="text-sm text-tertiary">{t('loading')}</span>
-              ) : sessions.length === 0 ? (
-                <span className="text-sm text-tertiary">{t('noTimes')}</span>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {sessions.map((s) => (
-                    <button
-                      key={s.sessionId}
-                      type="button"
-                      disabled={!s.bookable}
-                      onClick={() => setSessionId(s.sessionId)}
-                      className={cx(
-                        'flex flex-col items-start rounded-lg border px-3 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50',
-                        sessionId === s.sessionId
-                          ? 'border-brand bg-brand-primary text-brand-secondary'
-                          : 'border-secondary hover:bg-primary_hover',
-                      )}
-                    >
-                      <span className="font-semibold tabular-nums">{s.start.slice(11)}</span>
-                      <span className="text-xs text-tertiary">
-                        {s.bookable
-                          ? s.remaining === null
-                            ? t('open')
-                            : t('left', { count: s.remaining })
-                          : t(`unavailable.${s.reason ?? 'FULL'}`)}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </section>
 
         <section className={section}>
           <h2 className="text-md font-semibold text-primary">{t('what')}</h2>
-          {activity?.bookingUnit === 'PARTICIPANT' ? (
-            <div className="grid gap-4 sm:grid-cols-3">
-              {activity.categories.map((c) => (
-                <Input
-                  key={c.code}
-                  label={c.name}
-                  type="number"
-                  value={counts[c.code] ?? ''}
-                  placeholder="0"
-                  onChange={(v) => setCounts((current) => ({ ...current, [c.code]: v }))}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Input label={t('units')} type="number" value={units} onChange={setUnits} />
-              <Input label={t('people')} type="number" value={people} placeholder="0" onChange={setPeople} />
-            </div>
-          )}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input label={t('units')} type="number" value={units} onChange={setUnits} />
+            <Input label={t('people')} type="number" value={people} placeholder="0" onChange={setPeople} />
+          </div>
         </section>
 
         <section className={section}>
@@ -500,20 +398,16 @@ export function NewBookingForm({
           {quoteError && <FormAlert>{quoteError}</FormAlert>}
           {quote && (
             <div className="flex flex-col gap-1 rounded-lg bg-secondary_subtle px-4 py-3 text-sm text-secondary">
-              {quote.lines.map((l) => (
-                <span key={l.categoryCode ?? 'unit'}>
-                  {l.categoryName ? `${l.quantity} × ${l.categoryName}` : `${l.quantity} ${t('perUnit')}`}
-                </span>
-              ))}
-              {activity?.bookingUnit === 'RESOURCE' && Number(people) > 0 && (
-                <span>{t('peopleCount', { count: Number(people) })}</span>
-              )}
+              <span className="tabular-nums">
+                {quote.start.slice(11)}–{quote.end.slice(11)} · {quote.units} {t('perUnit')}
+              </span>
+              {Number(people) > 0 && <span>{t('peopleCount', { count: Number(people) })}</span>}
             </div>
           )}
           {canPrice && (quote || !slotChanged) && (
             <div className="flex flex-col gap-4">
               <Input
-                label={activity?.bookingUnit === 'RESOURCE' ? t('unitPriceResource') : t('unitPricePerson')}
+                label={t('unitPriceResource')}
                 inputMode="decimal"
                 placeholder="0"
                 value={unitPrice}
@@ -557,9 +451,3 @@ export function NewBookingForm({
     </form>
   );
 }
-
-const nextDay = (date: string) => {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-};

@@ -12,18 +12,12 @@ export {
   listSellableActivities,
   lockActivity,
   readActivityForBooking,
-  participantCategoriesSchema,
-  replaceParticipantCategories,
   setActivityStatusInTx,
   statusSchema,
   updateActivity,
   updateActivitySchema,
   updateCatalogSettings,
 } from '../application/activities';
-export type {
-  ActivityTimingChange,
-  ActivityView,
-  CatalogSettingsView,
-  ParticipantCategoryView,
-} from '../application/activities';
-export type { BookingMode, BookingUnit, OpeningHours, ReadinessIssue, RequirementMode } from '../domain/activity';
+export type { ActivityView, CatalogSettingsView } from '../application/activities';
+export { MAX_DURATION_MINUTES } from '../domain/activity';
+export type { OpeningHours, ReadinessIssue } from '../domain/activity';

@@ -266,51 +266,12 @@ function BarList({
 
 export async function OccupancyView({ report }: { report: OccupancyReport }) {
   const t = await getTranslations('reports.occupancy');
-  const tr = await getTranslations('reports');
   const fmt = await getFormatter();
   const pct = (rate: number | null) => (rate === null ? '—' : `%${Math.round(rate * 100)}`);
   const dayLabel = (d: string) =>
     fmt.dateTime(new Date(`${d}T12:00:00Z`), { day: 'numeric', month: 'short', weekday: 'short', timeZone: 'UTC' });
-  const slots = report.groupBy === 'day' ? report.slots.filter((s) => s.sessions > 0) : report.slots;
   return (
     <div className="flex flex-col gap-6">
-      <Panel
-        title={t('slotsTitle')}
-        action={<span className="text-md font-semibold text-primary">{pct(report.slotTotals.rate)}</span>}
-      >
-        <p className="-mt-3 text-sm text-tertiary">{t('slotsHint')}</p>
-        {slots.length === 0 ? (
-          <p className="text-sm text-tertiary">{tr('empty')}</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-secondary">
-            {slots.map((s) => (
-              <li
-                key={s.key}
-                className="grid gap-2 py-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_10rem] sm:items-center sm:gap-4"
-              >
-                <span className="truncate text-sm font-medium text-primary">
-                  {report.groupBy === 'day' ? dayLabel(s.key) : s.label}
-                </span>
-                <div className="h-2.5 overflow-hidden rounded-full bg-quaternary" title={pct(s.rate)}>
-                  {s.rate !== null && (
-                    <div
-                      className="h-full rounded-full bg-utility-brand-600"
-                      style={{ width: `${Math.round(s.rate * 100)}%` }}
-                    />
-                  )}
-                </div>
-                <span className="text-sm text-secondary tabular-nums sm:text-right">
-                  {s.rate === null
-                    ? t('noCapacity')
-                    : t('slotValue', { rate: pct(s.rate), booked: s.bookedCapped, capacity: s.capacity })}
-                  <span className="block text-xs text-tertiary">{t('slotSessions', { count: s.sessions })}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
-
       <Panel title={t('poolsTitle')}>
         <p className="-mt-3 text-sm text-tertiary">{t('poolsHint')}</p>
         {report.pools.length === 0 ? (

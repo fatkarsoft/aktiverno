@@ -16,26 +16,18 @@ import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
 import { CURRENCY, TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime, wallTimeToUtc } from '@/shared/zoned-time';
-import { freeUnits, occupancy, rentalIssues } from '../domain/availability';
-import {
-  agencyMayCancel,
-  bookingNumberOf,
-  enteredPrice,
-  holdExpiry,
-  participantsOf,
-  participantsWithinLimits,
-  seatsOf,
-  unitsNeeded,
-} from '../domain/booking';
-import { addDays, isoWeekday, SESSION_HORIZON_DAYS } from '../domain/schedule';
+import { freeUnits, slotAt } from '../domain/availability';
+import { agencyMayCancel, bookingNumberOf, enteredPrice, holdExpiry } from '../domain/booking';
+import { addDays, BOOKING_HORIZON_DAYS, isoWeekday } from '../domain/calendar';
 import { enqueueBookingEvents } from './booking-events';
 import { busyWindows, lockPools } from './busy';
 
 /**
- * Bookings (UI: "randevu", FR-BKG, SPR-006). The core invariant (BR-CAP-01) is enforced here, in one transaction:
- * activity share-locked → session row locked → required pool rows locked (stable order) → free units recomputed from
- * unavailability and active allocations → booking, lines, allocations and session seats written → audit.
- * PostgreSQL is the only source of truth; nothing is cached or pre-reserved elsewhere (ADR-0004).
+ * Bookings (UI: "randevu", FR-BKG, ADR-0016). The core invariant (BR-CAP-01) is enforced here, in one transaction:
+ * activity share-locked → its pool row locked → free units recomputed from unavailability and active allocations →
+ * booking and allocation written → audit. PostgreSQL is the only source of truth; nothing is cached or pre-reserved
+ * elsewhere (ADR-0004). A booking takes `units` resources of the activity's pool for one of the day's start times; the
+ * end follows from the activity's duration.
  * Direct bookings by the provider's staff are CONFIRMED (owner decision 2026-12-08). Agency bookings (S7) start PENDING,
  * hold their capacity for 24 h (or until the cut-off) and are confirmed or rejected by the provider; the worker cancels
  * expired holds. Agencies see every active provider (ADR-0012) but only their own bookings.
@@ -44,22 +36,10 @@ import { busyWindows, lockPools } from './busy';
 const WALL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const slotFields = {
   activityId: z.uuid(),
-  /** SESSION mode. */
-  sessionId: z.uuid().optional(),
-  /** RENTAL mode: wall times in Europe/Istanbul. */
-  start: z.string().regex(WALL).optional(),
-  end: z.string().regex(WALL).optional(),
-  /** Activities booked by people. */
-  lines: z
-    .array(
-      z
-        .object({ categoryCode: z.string().trim().min(1).max(20), quantity: z.number().int().min(1).max(1000) })
-        .strict(),
-    )
-    .max(20)
-    .optional(),
-  /** Activities booked by resource count. */
-  units: z.number().int().min(1).max(1000).optional(),
+  /** One of the day's start times (`GET …/availability/slots`), wall time in Europe/Istanbul. */
+  start: z.string().regex(WALL),
+  /** Resources booked, e.g. 3 ATVs. */
+  units: z.number().int().min(1).max(1000),
 };
 
 export const quoteSchema = z.object(slotFields).strict();
@@ -86,8 +66,8 @@ export const createBookingSchema = z
       .min(5)
       .max(40)
       .regex(/^[+0-9 ()-]+$/),
-    /** People: required for activities booked by resource count (e.g. 3 ATVs for 5 people); from the lines otherwise. */
-    participants: z.number().int().min(1).max(10_000).optional(),
+    /** People coming (e.g. 5 for 3 ATVs); recorded, no rule between people and resources. */
+    participants: z.number().int().min(1).max(10_000),
     pickupInfo: z.string().trim().max(500).nullish(),
     notes: z.string().trim().max(2000).nullish(),
     agencyReference: z.string().trim().max(60).nullish(),
@@ -126,20 +106,8 @@ export const bookingListSchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 
-export type QuoteLine = {
-  categoryCode: string | null;
-  categoryName: string | null;
-  quantity: number;
-};
-/** Feasibility of a slot (times, seats, resources); no price (ADR-0014). */
-export type Quote = {
-  start: string;
-  end: string;
-  seats: number;
-  units: number;
-  participants: number;
-  lines: QuoteLine[];
-};
+/** Feasibility of a slot (time and resources); no price (ADR-0014). */
+export type Quote = { start: string; end: string; units: number };
 
 export type BookingView = {
   id: string;
@@ -148,10 +116,9 @@ export type BookingView = {
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
   activityId: string;
   activityName: string;
-  sessionId: string | null;
   start: string;
   end: string;
-  seats: number;
+  /** Resources booked; 0 only on bookings made per person before ADR-0015. */
   units: number;
   participants: number;
   leadGuestName: string;
@@ -160,11 +127,10 @@ export type BookingView = {
   notes: string | null;
   agencyReference: string | null;
   currency: string;
-  /** Price per resource / per person as entered by the provider; null when only a total was entered. */
+  /** Price per resource as entered by the provider (per person on bookings before ADR-0015); null for a typed total. */
   unitPriceMinor: number | null;
   /** Null while an agency request waits for the provider (agencies see prices only once confirmed). */
   totalMinor: number | null;
-  lines: QuoteLine[];
   createdAt: string;
   cancelReason: string | null;
   cancelledAt: string | null;
@@ -187,10 +153,8 @@ export type PendingChangeView = {
   id: string;
   start: string;
   end: string;
-  seats: number;
   units: number;
   participants: number;
-  lines: QuoteLine[];
   holdExpiresAt: string;
   createdAt: string;
 };
@@ -198,7 +162,7 @@ export type PendingChangeView = {
 export type BookingPage = { data: BookingView[]; nextCursor: string | null };
 
 export const bookingError = (
-  code: 'CONFLICT' | 'CAPACITY_EXCEEDED' | 'CUTOFF_PASSED' | 'SESSION_NOT_BOOKABLE' | 'INVALID_STATE_TRANSITION',
+  code: 'CONFLICT' | 'CAPACITY_EXCEEDED' | 'CUTOFF_PASSED' | 'INVALID_STATE_TRANSITION',
   message: string,
   reason: string,
   extra: Record<string, unknown> = {},
@@ -209,183 +173,68 @@ export const invalid = (pointer: string, code: string, message: string) =>
 export type SlotInput = z.infer<typeof quoteSchema>;
 
 /**
- * What a booking already holds, counted as available to its own change request (S8): its seats in a session and, when
- * the occupied range stays exactly the same, its units per pool. Anything else is held in addition until decided.
+ * What a booking already holds, counted as available to its own change request (S8): its units of the pool when the
+ * occupied range stays exactly the same. Anything else is held in addition until decided.
  */
-export type Credit = {
-  sessionId: string | null;
-  seats: number;
-  range: { start: number; end: number };
-  perPool: Map<string, number>;
-};
+export type Credit = { range: { start: number; end: number }; poolId: string | null; units: number };
 
 /**
- * Validate the requested slot and amounts against the activity, lock what has to be locked and compute everything a
- * booking needs. Throws domain errors; never writes. With a `credit`, only what exceeds it must be free (`heldSeats`,
- * `extraAllocations`).
+ * Validate the requested slot and amount against the activity, lock what has to be locked and compute everything a
+ * booking needs. Throws domain errors; never writes. With a `credit`, only what exceeds it must be free (`extraUnits`).
  */
 export async function plan(tx: TransactionClient, organizationId: string, input: SlotInput, credit?: Credit) {
   const activity = await readActivityForBooking(tx, organizationId, input.activityId);
   if (activity.status !== 'ACTIVE') {
     throw bookingError('CONFLICT', 'This activity is not on sale.', 'ACTIVITY_NOT_ACTIVE');
   }
-  const byPeople = activity.bookingUnit === 'PARTICIPANT';
-
-  // What is booked: participant lines (snapshot of category names and weights) or a resource count.
-  let lines: { categoryCode: string | null; categoryName: string | null; quantity: number; capacityWeight: number }[];
-  if (byPeople) {
-    if (!input.lines?.length || input.units !== undefined)
-      throw invalid('/lines', 'LINES_REQUIRED', 'Choose participants.');
-    const seen = new Set<string>();
-    lines = input.lines.map((line, index) => {
-      const code = line.categoryCode.toUpperCase();
-      const category = activity.categories.find((c) => c.code === code);
-      if (!category || seen.has(code))
-        throw invalid(`/lines/${index}/categoryCode`, 'UNKNOWN_CATEGORY', 'Unknown participant type.');
-      seen.add(code);
-      return {
-        categoryCode: code,
-        categoryName: category.name,
-        quantity: line.quantity,
-        capacityWeight: category.capacityWeight,
-      };
+  // When: one of the day's start times; the end follows from the duration.
+  const date = input.start.slice(0, 10);
+  const slot = slotAt(activity.openingHours, isoWeekday(date), activity.durationMinutes, input.start.slice(11));
+  if (!slot) {
+    throw new AppError('VALIDATION_FAILED', 'Choose one of the start times offered.', {
+      errors: [{ pointer: '/start', code: 'NOT_A_START_TIME' }],
+      extensions: { reason: 'NOT_A_START_TIME' },
     });
-  } else {
-    if (!input.units || input.lines !== undefined)
-      throw invalid('/units', 'UNITS_REQUIRED', 'Choose how many to book.');
-    lines = [{ categoryCode: null, categoryName: null, quantity: input.units, capacityWeight: 0 }];
   }
-  const seats = byPeople ? seatsOf(lines) : 0;
-  const units = byPeople ? 0 : input.units!;
-  const participants = byPeople ? participantsOf(lines) : 0;
-  if (
-    byPeople &&
-    !participantsWithinLimits(participants, activity.minParticipants, activity.maxParticipantsPerBooking)
-  ) {
-    throw invalid('/lines', 'PARTICIPANTS_OUT_OF_RANGE', 'The number of participants is outside the limits.');
+  const startsAt = wallTimeToUtc(input.start, TIME_ZONE);
+  const endsAt = wallTimeToUtc(slot.end === '24:00' ? `${addDays(date, 1)}T00:00` : `${date}T${slot.end}`, TIME_ZONE);
+  if (!startsAt || !endsAt) throw invalid('/start', 'NOT_A_START_TIME', 'This time does not exist on that day.');
+  if (startsAt.getTime() <= Date.now() + activity.bookingCutoffMinutes * 60_000)
+    throw bookingError('CUTOFF_PASSED', 'Booking for this time has closed.', 'CUTOFF_PASSED');
+  if (date > addDays(utcToWallTime(new Date(), TIME_ZONE).slice(0, 10), BOOKING_HORIZON_DAYS)) {
+    throw invalid('/start', 'BEYOND_HORIZON', 'Too far ahead.');
   }
 
-  // When: a session (locked: its seats change) or a rental range checked against the rules.
-  const latest = Date.now() + activity.effectiveBookingCutoffMinutes * 60_000;
-  let startsAt: Date;
-  let endsAt: Date;
-  let session: { id: string; capacityCap: number | null; bookedSeats: number } | null = null;
-  if (activity.bookingMode === 'SESSION') {
-    if (!input.sessionId || input.start || input.end) throw invalid('/sessionId', 'SESSION_REQUIRED', 'Choose a time.');
-    await tx.$queryRaw(
-      Prisma.sql`SELECT id FROM activity_session WHERE id = ${input.sessionId}::uuid AND organization_id = ${organizationId} FOR UPDATE`,
-    );
-    const row = await tx.activitySession.findFirst({
-      where: { id: input.sessionId, organizationId, activityId: activity.id },
+  // Resources: lock the activity's pool, recount what is free over the booking, compute the allocation.
+  const range = { start: startsAt.getTime(), end: endsAt.getTime() };
+  const link = await tx.activityPool.findFirst({ where: { organizationId, activityId: activity.id } });
+  const [pool] = link ? await lockPools(tx, organizationId, [link.poolId]) : [];
+  if (!pool || pool.archivedAt) {
+    throw bookingError('CONFLICT', 'This activity has no resources to sell.', 'NO_POOL');
+  }
+  const busy = await busyWindows(tx, organizationId, [pool.id], startsAt, endsAt);
+  const free = freeUnits(pool.quantity, busy.get(pool.id) ?? [], range);
+  const sameRange =
+    credit !== undefined &&
+    credit.poolId === pool.id &&
+    credit.range.start === range.start &&
+    credit.range.end === range.end;
+  const held = sameRange ? Math.min(input.units, credit.units) : 0;
+  if (input.units - held > free) {
+    throw bookingError('CAPACITY_EXCEEDED', 'Not enough resources are free for this time.', 'CAPACITY_EXCEEDED', {
+      poolId: pool.id,
+      needed: input.units,
+      free: free + held,
     });
-    if (!row) throw new AppError('NOT_FOUND', 'Session not found.');
-    if (row.status !== 'OPEN')
-      throw bookingError('SESSION_NOT_BOOKABLE', 'This time is not open for booking.', 'SESSION_NOT_OPEN');
-    if (row.startsAt.getTime() <= latest)
-      throw bookingError('CUTOFF_PASSED', 'Booking for this time has closed.', 'CUTOFF_PASSED');
-    const cap = row.capacityCap ?? activity.sessionCapacity;
-    const own = credit?.sessionId === row.id ? credit.seats : 0;
-    if (byPeople && cap !== null && row.bookedSeats - own + seats > cap) {
-      throw bookingError('CAPACITY_EXCEEDED', 'Not enough places left at this time.', 'CAPACITY_EXCEEDED', {
-        remaining: Math.max(0, cap - row.bookedSeats + own),
-      });
-    }
-    startsAt = row.startsAt;
-    endsAt = row.endsAt;
-    session = row;
-  } else {
-    if (!input.start || !input.end || input.sessionId)
-      throw invalid('/start', 'RANGE_REQUIRED', 'Choose start and end.');
-    const start = wallTimeToUtc(input.start, TIME_ZONE);
-    const end = wallTimeToUtc(input.end, TIME_ZONE);
-    if (!start || !end || end <= start) throw invalid('/end', 'RANGE_INVALID', 'Invalid time range.');
-    const issues = rentalIssues(
-      {
-        minMinutes: activity.rentalMinMinutes,
-        maxMinutes: activity.rentalMaxMinutes,
-        stepMinutes: activity.rentalStepMinutes,
-        openingHours: activity.openingHours,
-      },
-      input.start,
-      input.end,
-      isoWeekday(input.start.slice(0, 10)),
-    );
-    if (issues.length > 0) {
-      throw new AppError('VALIDATION_FAILED', 'This time range cannot be rented.', {
-        errors: [{ pointer: '/start', code: issues[0]! }],
-        extensions: { reason: 'RENTAL_RULES', issues },
-      });
-    }
-    if (start.getTime() <= latest)
-      throw bookingError('CUTOFF_PASSED', 'Booking for this time has closed.', 'CUTOFF_PASSED');
-    if (input.start.slice(0, 10) > addDays(utcToWallTime(new Date(), TIME_ZONE).slice(0, 10), SESSION_HORIZON_DAYS)) {
-      throw invalid('/start', 'BEYOND_HORIZON', 'Too far ahead.');
-    }
-    startsAt = start;
-    endsAt = end;
   }
-
-  // Resources: lock the required pools, recount what is free over the occupied range, compute allocations.
-  const range = occupancy(startsAt.getTime(), endsAt.getTime(), activity.preparationMinutes, activity.bufferMinutes);
-  const requirements = await tx.activityResourceRequirement.findMany({
-    where: { organizationId, activityId: activity.id },
-  });
-  const pools = new Map(
-    (
-      await lockPools(
-        tx,
-        organizationId,
-        requirements.map((r) => r.poolId),
-      )
-    ).map((p) => [p.id, p]),
-  );
-  const busy = await busyWindows(tx, organizationId, [...pools.keys()], new Date(range.start), new Date(range.end));
-  const allocations: { poolId: string; quantity: number }[] = [];
-  const extraAllocations: { poolId: string; quantity: number }[] = [];
-  const sameRange = credit !== undefined && credit.range.start === range.start && credit.range.end === range.end;
-  for (const r of requirements) {
-    const needed = unitsNeeded(r, { seats, units });
-    if (needed === 0) continue;
-    const pool = pools.get(r.poolId);
-    const free = pool && !pool.archivedAt ? freeUnits(pool.quantity, busy.get(r.poolId) ?? [], range) : 0;
-    const held = sameRange ? Math.min(needed, credit.perPool.get(r.poolId) ?? 0) : 0;
-    if (needed - held > free) {
-      throw bookingError('CAPACITY_EXCEEDED', 'Not enough resources are free for this time.', 'CAPACITY_EXCEEDED', {
-        poolId: r.poolId,
-        needed,
-        free: free + held,
-      });
-    }
-    allocations.push({ poolId: r.poolId, quantity: needed });
-    if (needed > held) extraAllocations.push({ poolId: r.poolId, quantity: needed - held });
-  }
-  const heldSeats =
-    session && seats > 0 ? Math.max(0, seats - (credit?.sessionId === session.id ? credit.seats : 0)) : 0;
-
-  return {
-    activity,
-    session,
-    startsAt,
-    endsAt,
-    range,
-    seats,
-    units,
-    participants,
-    lines,
-    allocations,
-    extraAllocations,
-    heldSeats,
-  };
+  return { activity, startsAt, endsAt, range, poolId: pool.id, units: input.units, extraUnits: input.units - held };
 }
 export type Plan = Awaited<ReturnType<typeof plan>>;
 
 export const quoteOf = (p: Plan): Quote => ({
   start: utcToWallTime(p.startsAt, TIME_ZONE),
   end: utcToWallTime(p.endsAt, TIME_ZONE),
-  seats: p.seats,
   units: p.units,
-  participants: p.participants,
-  lines: p.lines.map(({ categoryCode, categoryName, quantity }) => ({ categoryCode, categoryName, quantity })),
 });
 
 export class RollbackWith<T> extends Error {
@@ -468,7 +317,7 @@ export function checkedTotal<T extends { totalMinor: number | null }>(price: T):
   return price;
 }
 
-/** Count a price per unit multiplies: resources for bookings by resource count, people otherwise. */
+/** Count a price per unit multiplies: resources; people only on bookings made per person before ADR-0015. */
 export const priceBasis = (b: { units: number; participants: number }) => (b.units > 0 ? b.units : b.participants);
 
 async function createAs(
@@ -504,17 +353,13 @@ async function createAs(
     // Agencies: the provider must be active, and stay so until commit (a suspension waits for this transaction).
     if (agencyId) await activeProvider(providerId, tx);
     const p = await plan(tx, providerId, input);
-    // Bookings by resource count also record how many people come (e.g. 3 ATVs for 5 people); no rule between them.
-    if (p.units > 0 && !input.participants) {
-      throw invalid('/participants', 'PARTICIPANTS_REQUIRED', 'Enter the number of people.');
-    }
-    const participants = p.participants || input.participants!;
+    const participants = input.participants;
     const bookingId = uuidv7();
     // Agencies send no price (schema); the provider's own bookings always carry one (checked above).
-    const entered = agencyId ? null : enteredPrice(input, priceBasis({ units: p.units, participants }));
+    const entered = agencyId ? null : enteredPrice(input, p.units);
     const price = entered && checkedTotal(entered);
     const holdExpiresAt = agencyId
-      ? new Date(holdExpiry(Date.now(), p.startsAt.getTime(), p.activity.effectiveBookingCutoffMinutes))
+      ? new Date(holdExpiry(Date.now(), p.startsAt.getTime(), p.activity.bookingCutoffMinutes))
       : null;
     await tx.booking.create({
       data: {
@@ -522,12 +367,10 @@ async function createAs(
         organizationId: providerId,
         agencyOrganizationId: agencyId,
         activityId: p.activity.id,
-        sessionId: p.session?.id ?? null,
         startsAt: p.startsAt,
         endsAt: p.endsAt,
         status: agencyId ? 'PENDING' : 'CONFIRMED',
         holdExpiresAt,
-        seats: p.seats,
         units: p.units,
         participants,
         leadGuestName: input.leadGuestName,
@@ -541,30 +384,18 @@ async function createAs(
         createdByUserId: orgCtx.user.id,
         idempotencyKey: storedKey,
         requestHash: storedKey ? requestHash : null,
-        lines: {
-          create: p.lines.map((l) => ({
-            id: uuidv7(),
-            categoryCode: l.categoryCode,
-            categoryName: l.categoryName,
-            quantity: l.quantity,
-            capacityWeight: l.capacityWeight,
-          })),
-        },
         allocations: {
-          create: p.allocations.map((a) => ({
+          create: {
             id: uuidv7(),
             organizationId: providerId,
-            poolId: a.poolId,
-            quantity: a.quantity,
-            startsAt: new Date(p.range.start),
-            endsAt: new Date(p.range.end),
-          })),
+            poolId: p.poolId,
+            quantity: p.units,
+            startsAt: p.startsAt,
+            endsAt: p.endsAt,
+          },
         },
       },
     });
-    if (p.session && p.seats > 0) {
-      await tx.activitySession.update({ where: { id: p.session.id }, data: { bookedSeats: { increment: p.seats } } });
-    }
     await audit(
       tx,
       orgCtx,
@@ -575,7 +406,6 @@ async function createAs(
         activityId: p.activity.id,
         start: utcToWallTime(p.startsAt, TIME_ZONE),
         status: agencyId ? 'PENDING' : 'CONFIRMED',
-        seats: p.seats,
         units: p.units,
         participants,
         ...(price ? { unitPriceMinor: price.unitPriceMinor, totalMinor: price.totalMinor } : {}),
@@ -604,26 +434,19 @@ export async function lockBooking(tx: TransactionClient, orgCtx: OrganizationCon
   return booking;
 }
 
-/** Give back what a booking holds: its resource allocations and session seats (BR-BKG-07). Booking row is locked. */
+/** Give back what a booking holds: its resource allocations (BR-BKG-07). Booking row is locked. */
 export async function release(tx: TransactionClient, booking: LockedBooking, now: Date) {
   await tx.resourceAllocation.updateMany({
     where: { bookingId: booking.id, changeId: null, releasedAt: null },
     data: { releasedAt: now },
   });
-  if (booking.sessionId && booking.seats > 0) {
-    await tx.$queryRaw(Prisma.sql`SELECT id FROM activity_session WHERE id = ${booking.sessionId}::uuid FOR UPDATE`);
-    await tx.activitySession.update({
-      where: { id: booking.sessionId },
-      data: { bookedSeats: { decrement: booking.seats } },
-    });
-  }
 }
 
 export const notInState = (status: string, reason = 'INVALID_STATE') =>
   bookingError('INVALID_STATE_TRANSITION', 'This booking cannot be changed this way.', reason, { status });
 
 /**
- * Cancel a booking (`booking:cancel`); resources and seats are released at once (BR-BKG-07). Providers may cancel any
+ * Cancel a booking (`booking:cancel`); its resources are released at once (BR-BKG-07). Providers may cancel any
  * pending or confirmed booking until it ends; agencies only their own, a pending request until the start and a confirmed
  * booking until the activity's cancellation cut-off (BR-BKG-08).
  */
@@ -645,12 +468,7 @@ export async function cancelBooking(
     if (byAgency) {
       const activity = await readActivityForBooking(tx, booking.organizationId, booking.activityId);
       if (
-        !agencyMayCancel(
-          booking.status,
-          now.getTime(),
-          booking.startsAt.getTime(),
-          activity.effectiveCancellationCutoffMinutes,
-        )
+        !agencyMayCancel(booking.status, now.getTime(), booking.startsAt.getTime(), activity.cancellationCutoffMinutes)
       ) {
         throw bookingError(
           'INVALID_STATE_TRANSITION',
@@ -659,7 +477,6 @@ export async function cancelBooking(
         );
       }
     }
-    await lockBookingSessions(tx, booking);
     await discardPendingChange(tx, booking.id, 'WITHDRAWN', 'BOOKING_CANCELLED', now);
     await release(tx, booking, now);
     const source = byAgency ? 'AGENCY_CANCELLED' : 'PROVIDER_CANCELLED';
@@ -759,18 +576,6 @@ export async function expireHeldBookings(limit = 100): Promise<{ expired: number
     const changes = await tx.bookingChange.findMany({
       where: { bookingId: { in: dueChanges.map((d) => d.id) }, status: 'PENDING' },
     });
-    // Lock the affected sessions in id order before releasing, so concurrent batches never wait on each other in a cycle.
-    const sessionIds = [
-      ...new Set([
-        ...bookings.flatMap((b) => (b.sessionId && b.seats > 0 ? [b.sessionId] : [])),
-        ...changes.flatMap((c) => (c.sessionId && c.heldSeats > 0 ? [c.sessionId] : [])),
-      ]),
-    ].sort();
-    if (sessionIds.length > 0) {
-      await tx.$queryRaw(
-        Prisma.sql`SELECT id FROM activity_session WHERE id = ANY(${sessionIds}::uuid[]) ORDER BY id FOR UPDATE`,
-      );
-    }
     for (const booking of bookings) {
       const id = booking.id;
       await release(tx, booking, now);
@@ -797,10 +602,7 @@ export async function expireHeldBookings(limit = 100): Promise<{ expired: number
 
 /* ---------- reads ---------- */
 
-export const bookingInclude = {
-  lines: { orderBy: { id: 'asc' } },
-  changes: { where: { status: 'PENDING' } },
-} as const;
+export const bookingInclude = { changes: { where: { status: 'PENDING' } } } as const;
 type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
 
 /** Text search of bookings: the exact booking number when the text is one, else / also the lead guest's name. */
@@ -830,10 +632,8 @@ export async function toViews(rows: BookingRow[]): Promise<BookingView[]> {
     status: row.status,
     activityId: row.activityId,
     activityName: activities.get(row.activityId) ?? '—',
-    sessionId: row.sessionId,
     start: utcToWallTime(row.startsAt, TIME_ZONE),
     end: utcToWallTime(row.endsAt, TIME_ZONE),
-    seats: row.seats,
     units: row.units,
     participants: row.participants,
     leadGuestName: row.leadGuestName,
@@ -844,7 +644,6 @@ export async function toViews(rows: BookingRow[]): Promise<BookingView[]> {
     currency: row.currency,
     unitPriceMinor: row.unitPriceMinor,
     totalMinor: row.totalMinor,
-    lines: row.lines.map((l) => ({ categoryCode: l.categoryCode, categoryName: l.categoryName, quantity: l.quantity })),
     createdAt: row.createdAt.toISOString(),
     cancelReason: row.cancelReason,
     cancelledAt: row.cancelledAt?.toISOString() ?? null,
@@ -996,55 +795,24 @@ export async function audit(
 
 /* ---------- change requests (S8): shared helpers ---------- */
 
-/** Lock sessions in id order before touching seats: transactions that touch two sessions never wait in a cycle. */
-export async function lockSessions(tx: TransactionClient, ids: (string | null | undefined)[]) {
-  const sorted = [...new Set(ids.filter((id): id is string => !!id))].sort();
-  if (sorted.length > 0) {
-    await tx.$queryRaw(
-      Prisma.sql`SELECT id FROM activity_session WHERE id = ANY(${sorted}::uuid[]) ORDER BY id FOR UPDATE`,
-    );
-  }
-}
-
-/** Lock the booking's session and its pending change's session (if any) in id order. Booking row is locked. */
-export async function lockBookingSessions(tx: TransactionClient, booking: LockedBooking) {
-  const change = await tx.bookingChange.findFirst({
-    where: { bookingId: booking.id, status: 'PENDING' },
-    select: { sessionId: true },
-  });
-  await lockSessions(tx, [booking.sessionId, change?.sessionId]);
-}
-
 type ChangeRow = Prisma.BookingChangeGetPayload<object>;
-export type ChangeLine = QuoteLine & { capacityWeight: number };
-
-export const changeLines = (row: ChangeRow) => row.lines as unknown as ChangeLine[];
 
 const changeView = (row: ChangeRow): PendingChangeView => ({
   id: row.id,
   start: utcToWallTime(row.startsAt, TIME_ZONE),
   end: utcToWallTime(row.endsAt, TIME_ZONE),
-  seats: row.seats,
   units: row.units,
   participants: row.participants,
-  lines: changeLines(row).map(({ categoryCode, categoryName, quantity }) => ({ categoryCode, categoryName, quantity })),
   holdExpiresAt: utcToWallTime(row.holdExpiresAt, TIME_ZONE),
   createdAt: row.createdAt.toISOString(),
 });
 
-/** Give back what a change request holds: its extra allocations and the seats it added. Booking row is locked. */
+/** Give back what a change request holds: its extra allocations. Booking row is locked. */
 export async function releaseChange(tx: TransactionClient, change: ChangeRow, now: Date) {
   await tx.resourceAllocation.updateMany({
     where: { changeId: change.id, releasedAt: null },
     data: { releasedAt: now },
   });
-  if (change.sessionId && change.heldSeats > 0) {
-    await tx.$queryRaw(Prisma.sql`SELECT id FROM activity_session WHERE id = ${change.sessionId}::uuid FOR UPDATE`);
-    await tx.activitySession.update({
-      where: { id: change.sessionId },
-      data: { bookedSeats: { decrement: change.heldSeats } },
-    });
-  }
 }
 
 /** Close the booking's open change request (if any) and release what it holds. Booking row is locked. */

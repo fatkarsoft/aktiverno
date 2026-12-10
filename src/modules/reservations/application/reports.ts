@@ -2,21 +2,21 @@ import { z } from 'zod';
 import { Prisma } from '@/generated/prisma/client';
 import { db, inTransaction } from '@/infrastructure/database/client';
 import { recordAudit } from '@/modules/audit';
-import { activityNames, listActivities } from '@/modules/catalog';
+import { activityNames } from '@/modules/catalog';
 import { requirePlatformAdmin, userNames, type AuthenticatedContext } from '@/modules/identity';
 import { authorize, organizationNames, requireKind, type OrganizationContext } from '@/modules/organizations';
 import { AppError } from '@/shared/errors';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime, wallTimeToUtc } from '@/shared/zoned-time';
-import { addDays } from '../domain/schedule';
+import { addDays } from '../domain/calendar';
 
 /**
  * Reports (S12, FR-RPT, owner decisions 2026-12-09):
  * - Amounts belong to the **activity day** (booking start, Europe/Istanbul).
  * - Revenue: confirmed bookings are "expected", completed ones "realized"; pending, cancelled and no-show bookings are
  *   counted but carry no revenue.
- * - Occupancy (providers): time-slot capacity (seats of confirmed, completed and no-show bookings against the session
- *   capacity) and resource pools (daily peak of units in use, resource-hours).
+ * - Occupancy (providers): resource pools — daily peak of units in use and resource-hours (ADR-0016: capacity is the
+ *   pool, so there is no separate time-slot capacity).
  * - `report:read` sees the whole organization; `report:read-own` (sales staff) only the bookings they entered.
  */
 
@@ -38,11 +38,7 @@ export const bookingReportSchema = z.object({
   groupBy: z.enum(REPORT_GROUPS).default('day'),
 });
 
-export const occupancyReportSchema = z.object({
-  from: day,
-  to: day,
-  groupBy: z.enum(['day', 'activity']).default('day'),
-});
+export const occupancyReportSchema = z.object({ from: day, to: day });
 
 export const bookingExportSchema = z.object({ from: day, to: day });
 
@@ -258,21 +254,6 @@ async function labelsFor(
 // ---------------------------------------------------------------------------------------------------------------------
 // Occupancy (providers, `report:read`)
 
-export type SlotOccupancyRow = {
-  key: string;
-  label: string;
-  sessions: number;
-  /** Sessions with a participant capacity; only these count towards the rate. */
-  cappedSessions: number;
-  capacity: number;
-  /** Seats taken by confirmed, completed and no-show bookings (a no-show still held the place). */
-  booked: number;
-  /** Seats taken in sessions with a capacity (the numerator of the rate). */
-  bookedCapped: number;
-  /** bookedCapped / capacity, 0..1; null without capacity. */
-  rate: number | null;
-};
-
 export type PoolOccupancy = {
   poolId: string;
   name: string;
@@ -293,9 +274,6 @@ export type PoolOccupancy = {
 export type OccupancyReport = {
   from: string;
   to: string;
-  groupBy: 'day' | 'activity';
-  slots: SlotOccupancyRow[];
-  slotTotals: Omit<SlotOccupancyRow, 'key' | 'label'>;
   pools: PoolOccupancy[];
 };
 
@@ -316,79 +294,11 @@ export async function occupancyReport(
   const { start, end } = period(q.from, q.to, OCCUPANCY_MAX_DAYS);
   const organizationId = orgCtx.organization.organizationId;
 
-  // Time slots: sessions of the period (cancelled ones left out) with their taken seats.
-  const [sessions, activities] = await Promise.all([
-    db().activitySession.findMany({
-      where: { organizationId, startsAt: { gte: start, lt: end }, status: { not: 'CANCELLED' } },
-      select: { id: true, activityId: true, startsAt: true, capacityCap: true },
-    }),
-    listActivities(ctx),
-  ]);
-  const seats = await db().booking.groupBy({
-    by: ['sessionId'],
-    where: {
-      organizationId,
-      sessionId: { in: sessions.map((s) => s.id) },
-      status: { in: [...OCCUPYING] },
-    },
-    _sum: { seats: true },
-  });
-  const seatsBySession = new Map(seats.map((s) => [s.sessionId, s._sum.seats ?? 0]));
-  const activityById = new Map(activities.map((a) => [a.id, a]));
-  const slotMap = new Map<string, SlotOccupancyRow>();
-  const blankSlot = (key: string, label: string): SlotOccupancyRow => ({
-    key,
-    label,
-    sessions: 0,
-    cappedSessions: 0,
-    capacity: 0,
-    booked: 0,
-    bookedCapped: 0,
-    rate: null,
-  });
-  if (q.groupBy === 'day') for (const k of periodKeys(q.from, q.to, 'day')) slotMap.set(k, blankSlot(k, k));
-  for (const s of sessions) {
-    const key = q.groupBy === 'day' ? utcToWallTime(s.startsAt, TIME_ZONE).slice(0, 10) : s.activityId;
-    const row = slotMap.get(key) ?? blankSlot(key, q.groupBy === 'day' ? key : (activityById.get(key)?.name ?? key));
-    slotMap.set(key, row);
-    const capacity = s.capacityCap ?? activityById.get(s.activityId)?.sessionCapacity ?? null;
-    const booked = seatsBySession.get(s.id) ?? 0;
-    row.sessions += 1;
-    row.booked += booked;
-    if (capacity !== null) {
-      row.cappedSessions += 1;
-      row.capacity += capacity;
-      row.bookedCapped += booked;
-    }
-  }
-  const slots = [...slotMap.values()].map((r) => ({ ...r, rate: rateOf(r) }));
-  if (q.groupBy === 'activity') slots.sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1));
-  const slotTotals = slots.reduce(
-    (t, r) => ({
-      sessions: t.sessions + r.sessions,
-      cappedSessions: t.cappedSessions + r.cappedSessions,
-      capacity: t.capacity + r.capacity,
-      booked: t.booked + r.booked,
-      bookedCapped: t.bookedCapped + r.bookedCapped,
-      rate: null,
-    }),
-    { sessions: 0, cappedSessions: 0, capacity: 0, booked: 0, bookedCapped: 0, rate: null as number | null },
-  );
-  slotTotals.rate = rateOf(slotTotals);
-
   return {
     from: q.from,
     to: q.to,
-    groupBy: q.groupBy,
-    slots,
-    slotTotals,
     pools: await poolOccupancy(organizationId, q, start, end),
   };
-}
-
-/** Rate over capped sessions only: seats of uncapped sessions have no capacity to compare with. */
-function rateOf(r: { capacity: number; bookedCapped: number }): number | null {
-  return r.capacity === 0 ? null : Math.min(1, r.bookedCapped / r.capacity);
 }
 
 async function poolOccupancy(

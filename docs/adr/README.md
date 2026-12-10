@@ -21,3 +21,4 @@ Never edit the decision of an accepted ADR silently.
 | [0013](ADR-0013-support-access.md) | Support access (no impersonation) and account blocking | Accepted |
 | [0014](ADR-0014-provider-entered-prices.md) | Providers price each booking; agencies book without a price | Accepted |
 | [0015](ADR-0015-one-activity-model-booking-numbers.md) | One activity model (resources × fixed duration) and plain booking numbers | Accepted |
+| [0016](ADR-0016-retire-session-model.md) | Retire the session / per-person model from code, API and schema | Accepted |
