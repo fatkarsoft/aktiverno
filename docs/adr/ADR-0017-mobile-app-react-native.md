@@ -20,7 +20,7 @@ The backend is already API-first (REST + OpenAPI, ADR-0004); all business rules 
 - **React Native with Expo** (managed workflow, Expo Router, development builds; EAS Build for store builds).
   Same language (TypeScript) and React model as the web app. Flutter (Dart, no shared code) and a PWA (no store
   presence, limited iOS push) were rejected.
-- **UI kit: HeroUI Native** (MIT; stable since v1.0.0, March 2026), styled with **Uniwind** (Tailwind CSS v4, Expo
+- **UI kit: HeroUI Native** (Apache-2.0 on npm; stable since v1.0.0, March 2026), styled with **Uniwind** (Tailwind CSS v4, Expo
   only), i.e. the same Tailwind version and class-name model as the web app. Compared with gluestack-ui,
   React Native Reusables, Tamagui, React Native Paper and Expo UI (comparison in the owner conversation of
   2026-12-10): ready components for every first-release screen (lists, forms, select, bottom sheet, toast), Tailwind v4,
@@ -31,7 +31,8 @@ The backend is already API-first (REST + OpenAPI, ADR-0004); all business rules 
   `docs/UI_GUIDELINES.md` §5 and is the only place colors are defined for mobile; screens use semantic classes, never
   raw colors. A unit test compares the mobile theme with `src/ui/styles/theme.css` so the two cannot drift.
   Untitled UI React itself stays web only (it is built on HTML/React Aria and cannot run in React Native).
-- **Code location**: `mobile/` in this repository (own `package.json`, pnpm workspace). The app talks only to
+- **Code location**: `mobile/` in this repository as its own project (own `package.json` and `pnpm-lock.yaml`, not a
+  pnpm workspace: the web's install, Docker image and checks stay unchanged; root tooling ignores `mobile/`). The app talks only to
   `/api/v1`; request/response types are generated from the OpenAPI document. No server code is imported into the app,
   and the server never imports from `mobile/`.
 - **Authentication**: Better Auth with its Expo plugin (`@better-auth/expo` on the server, client plugin in the app);
@@ -45,8 +46,8 @@ The backend is already API-first (REST + OpenAPI, ADR-0004); all business rules 
   foreground, on pull-to-refresh and when a push notification arrives (ADR-0010 still governs the web).
 - **Routing by who signs in** (owner, 2026-12-10), from `GET /api/v1/me` exactly as on the web: the active
   organization's kind decides the tabs (provider: today's bookings, new booking, approvals with the permission;
-  agency: providers and free times, requests, own bookings), permissions decide what is shown, the organization
-  switcher changes the kind, and a user without membership sees the same "no organization" message. **Platform
+  agency: providers and free times, requests, own bookings), permissions decide what is shown, and a user without membership sees the same "no organization" message. A user
+  belongs to one organization (ADR-0012), so the app has no organization switcher. **Platform
   administration is not in the app**: a platform admin without a membership sees "Yönetim paneli web'de kullanılabilir"
   and a button that opens the web panel. Menus are convenience only; the API enforces every check.
 - Language: Turkish only, like the web (ADR-0012); texts from a catalogue, error messages mapped from the API's
@@ -74,3 +75,18 @@ Results are recorded in this ADR (Consequences) and TECHNOLOGY_DECISIONS.md (TD-
   temporary tunnel.
 - Two design systems now exist (Untitled UI on the web, HeroUI Native on mobile), held together by one set of design
   tokens. Design changes are made to the web tokens first and the mobile theme follows (the test enforces it).
+
+## M0 spike results (SPR-015-T001, 2026-12-10)
+- Versions: Expo SDK 58.1 (React Native 0.88.2, React 19.3.0, Expo Router 58), HeroUI Native 1.1.2 (Apache-2.0),
+  Uniwind 1.14.1 (MIT; the free package is enough, no Pro tier used), Tailwind CSS 4.3.5 (same as the web),
+  `better-auth` / `@better-auth/expo` 1.7.30 (same as the server), `@expo-google-fonts/inter` (MIT + OFL).
+- `@untitledui/icons` is MIT but renders DOM `<svg>`; the app needs React Native versions (react-native-svg) — decided
+  in M1.
+- Runs in Expo Go: BottomSheet's `@lodev09/react-native-true-sheet` is optional and not installed; HeroUI loads it only
+  when present. Push (M5) needs a development build.
+- Theme: `mobile/src/global.css` holds the web token values; `src/ui/styles/mobile-theme.test.ts` (web unit tests)
+  compares all 21 colors in light and dark with `src/ui/styles/theme.css` and fails on any difference.
+- Server: Better Auth Expo plugin, trusted origins `aktiverno://` (+ `exp://` outside production), `/api/v1` writes
+  accept `expo-origin` (SECURITY.md §1); `tests/integration/mobile-auth.int.test.ts`.
+- Verified in the cloud workspace: `tsc` and `expo export` for iOS and Android. Still open: the owner's iPhone (Expo
+  Go) and an Android emulator; Pubb in React Native.

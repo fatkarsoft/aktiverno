@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Aktiverno",
+    "slug": "aktiverno",
+    "scheme": "aktiverno",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": { "bundleIdentifier": "com.aktiverno.app", "supportsTablet": false },
+    "android": { "package": "com.aktiverno.app" },
+    "experiments": { "typedRoutes": true },
+    "plugins": ["expo-router", "expo-status-bar", "expo-font", "expo-splash-screen", "expo-secure-store"]
+  }
+}

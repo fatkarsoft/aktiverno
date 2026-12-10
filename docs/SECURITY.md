@@ -47,6 +47,11 @@ Status: **[PROPOSED]**. Baseline: OWASP ASVS 4.x Level 2 as a guideline, OWASP T
   address in `BETTER_AUTH_URL` does not lock out localhost (`appOrigins`, 2026-12-09); production accepts only `BETTER_AUTH_URL`.
   `/api/v1` writes (POST/PUT/PATCH/DELETE) apply the same rule in `authenticate()` (`Origin` must equal the app origin, or
   `Sec-Fetch-Site: same-origin` when Origin is absent); session cookies are also `SameSite=Lax`.
+- Mobile app (ADR-0017): native requests carry no `Origin`; they send `expo-origin` with the app's own origin
+  (`aktiverno://`, and Expo Go `exp://…` outside production). Better Auth's Expo plugin turns it into `Origin` for
+  `/api/auth` (trusted origins include these), and `/api/v1` writes accept it only when no `Origin` is present (a browser
+  `Origin` always wins). A cross-site page cannot send that custom header without a CORS preflight, which the server
+  never allows. The session cookie is kept in the device's secure storage and sent in the `Cookie` header.
   Redirect/callback URLs outside the app are rejected (tested).
 - Implemented in Sprint 2 (`src/infrastructure/authentication/auth.ts`): verification required before sign-in, reset links valid 1 h and
   single-use, password reset revokes all sessions, `isPlatformAdmin` cannot be set through auth endpoints.

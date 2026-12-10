@@ -61,6 +61,28 @@ jobs:
   # Verifies docker-compose.yml (SPR-001-T003) and the production image (SPR-001-T008) end to end:
   # local infrastructure starts healthy, the image builds, runs as non-root against it, reports ready,
   # becomes healthy and stops gracefully.
+
+  # Mobile app (ADR-0017): its own project in mobile/ with its own lockfile; typecheck and bundle for iOS and Android.
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_OFFLINE: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm export
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 25

@@ -1,0 +1,35 @@
+import * as Linking from 'expo-linking';
+import { authClient } from './auth-client';
+import { apiBaseUrl } from './config';
+
+/** RFC 9457 problem details as the server sends them; `reason` selects the message (same codes as the web). */
+export type Problem = { status: number; title?: string; detail?: string; code?: string; reason?: string };
+
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; problem: Problem };
+
+/**
+ * Calls `/api/v1` with the stored session. Writes carry `expo-origin` (the app's own origin): the server accepts a
+ * cookie-authenticated write without an `Origin` header only with this header, which a browser cannot send to another
+ * site without a CORS preflight the server never allows (SECURITY.md §1).
+ */
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<ApiResult<T>> {
+  const method = init.method ?? 'GET';
+  const headers: Record<string, string> = { accept: 'application/json' };
+  const cookie = await authClient.getCookie();
+  if (cookie) headers.cookie = cookie;
+  if (method !== 'GET') headers['expo-origin'] = Linking.createURL('', { scheme: 'aktiverno' });
+  if (init.body !== undefined) headers['content-type'] = 'application/json';
+  try {
+    const response = await fetch(`${apiBaseUrl()}/api/v1${path}`, {
+      method,
+      headers,
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      credentials: 'omit', // the cookie travels in the header above
+    });
+    const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
+    if (response.ok) return { ok: true, data: body as T };
+    return { ok: false, problem: { ...(body as object), status: response.status } };
+  } catch {
+    return { ok: false, problem: { status: 0, reason: 'NETWORK' } };
+  }
+}

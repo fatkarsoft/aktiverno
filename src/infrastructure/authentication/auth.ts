@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { appOrigins } from './origins';
+import { appOrigins, nativeAppOrigins } from './origins';
+import { expo } from '@better-auth/expo';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
@@ -99,7 +100,8 @@ export function createAuth(deps: AuthDependencies) {
     appName: 'Aktiverno',
     secret: deps.secret,
     baseURL: deps.baseURL,
-    trustedOrigins: appOrigins(deps.baseURL, deps.production),
+    // Web origins plus the mobile app (ADR-0017); the Expo plugin turns the app's `expo-origin` header into `Origin`.
+    trustedOrigins: [...appOrigins(deps.baseURL, deps.production), ...nativeAppOrigins(deps.production)],
     database: prismaAdapter(deps.prisma, { provider: 'postgresql' }),
     telemetry: { enabled: false },
     advanced: {
@@ -199,6 +201,7 @@ export function createAuth(deps: AuthDependencies) {
         allowUserToCreateOrganization: false, // created by the organizations module (profile + audit in one transaction)
         invitationExpiresIn: 60 * 60 * 24 * 7, // FR-ORG-04: 7 days
       }),
+      expo(), // mobile app sign-in (ADR-0017): native requests send `expo-origin` instead of a browser `Origin`
       nextCookies(),
     ],
   });

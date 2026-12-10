@@ -1,5 +1,5 @@
 import { serverEnv } from '@/config/env';
-import { appOrigins } from '@/infrastructure/authentication/origins';
+import { appOrigins, isNativeAppOrigin } from '@/infrastructure/authentication/origins';
 import { auth } from '@/infrastructure/authentication/auth';
 import { AppError } from '@/shared/errors';
 import type { RequestContext } from '@/shared/request-context';
@@ -82,12 +82,21 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  * CSRF defence for cookie-authenticated `/api/v1` writes (SECURITY.md §1), in addition to SameSite=Lax cookies:
  * a state-changing request must come from the app's own origin (`Origin` header, or `Sec-Fetch-Site: same-origin`
  * when a browser omits Origin). Mirrors Better Auth's origin check for `/api/auth`.
+ * The mobile app (ADR-0017) sends no `Origin`; it sends `expo-origin` with its own scheme. A browser page on another
+ * site cannot add that custom header without a CORS preflight, which this server never allows.
  */
 function assertSameOriginForUnsafeMethod(request: Request) {
   if (SAFE_METHODS.has(request.method.toUpperCase())) return;
   const origin = request.headers.get('origin');
   const env = serverEnv();
-  const allowed = appOrigins(env.BETTER_AUTH_URL, env.NODE_ENV === 'production');
-  if (origin ? allowed.includes(origin) : request.headers.get('sec-fetch-site') === 'same-origin') return;
+  const production = env.NODE_ENV === 'production';
+  const allowed = appOrigins(env.BETTER_AUTH_URL, production);
+  if (origin) {
+    if (allowed.includes(origin)) return;
+  } else {
+    if (request.headers.get('sec-fetch-site') === 'same-origin') return;
+    const appOrigin = request.headers.get('expo-origin');
+    if (appOrigin && isNativeAppOrigin(appOrigin, production)) return;
+  }
   throw new AppError('FORBIDDEN', 'Cross-origin request rejected.', { extensions: { reason: 'INVALID_ORIGIN' } });
 }

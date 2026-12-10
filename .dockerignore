@@ -12,3 +12,4 @@ src/generated
 !.env.example
 Dockerfile
 docker-compose.yml
+mobile

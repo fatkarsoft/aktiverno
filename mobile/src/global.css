@@ -1,0 +1,86 @@
+/*
+ * Mobile theme (ADR-0017): HeroUI Native + Uniwind, set to the web's Untitled UI tokens (docs/UI_GUIDELINES.md §5).
+ * The web theme (src/ui/styles/theme.css) is the source: `src/ui/styles/mobile-theme.test.ts` fails when a color here
+ * differs from the web token it maps to. Change the web token first, then this file.
+ */
+@import 'tailwindcss';
+@import 'uniwind';
+@import 'heroui-native/styles';
+
+@source './';
+
+@theme {
+  /* Inter, as on the web (bundled faces, loaded before the provider). All four weights are set on purpose. */
+  --font-normal: 'Inter_400Regular';
+  --font-medium: 'Inter_500Medium';
+  --font-semibold: 'Inter_600SemiBold';
+  --font-bold: 'Inter_700Bold';
+
+  /* Untitled UI: 8 px buttons and fields (rounded-lg), 1 px field border (ring-primary). */
+  --radius: 0.5rem;
+  --field-radius: 0.5rem;
+  --field-border-width: 1px;
+}
+
+@layer theme {
+  :root {
+    @variant light {
+      --background: #fff; /* bg-primary */
+      --foreground: oklch(20.5% 0 0); /* text-primary: neutral-900 */
+      --surface: #fff; /* bg-primary_alt */
+      --surface-secondary: oklch(98.5% 0 0); /* bg-secondary: neutral-50 */
+      --surface-tertiary: oklch(97% 0 0); /* bg-tertiary: neutral-100 */
+      --overlay: #fff; /* bg-primary_alt */
+      --muted: oklch(43.9% 0 0); /* text-tertiary: neutral-600 */
+      --default: oklch(97% 0 0); /* bg-tertiary: neutral-100 */
+      --default-foreground: oklch(20.5% 0 0);
+      --accent: #7f56d9; /* bg-brand-solid: brand-600 */
+      --accent-foreground: #fff;
+      --focus: #9e77ed; /* focus-ring: brand-500 */
+      --link: #6941c6; /* text-brand-secondary: brand-700 */
+      --border: oklch(92.2% 0 0); /* border-secondary: neutral-200 */
+      --separator: oklch(92.2% 0 0); /* border-secondary */
+      --field-background: #fff; /* bg-primary */
+      --field-foreground: oklch(20.5% 0 0); /* text-primary */
+      --field-placeholder: oklch(55.6% 0 0); /* text-placeholder: neutral-500 */
+      --field-border: oklch(87% 0 0); /* border-primary: neutral-300 */
+      --danger: oklch(57.7% 0.245 27.325); /* bg-error-solid: red-600 */
+      --danger-foreground: #fff;
+      --warning: oklch(68.1% 0.162 75.834); /* fg-warning-primary: yellow-600 */
+      --success: oklch(62.7% 0.194 149.214); /* fg-success-primary: green-600 */
+
+      /* shadow-xs on fields and buttons, shadow-sm on cards */
+      --field-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);
+      --surface-shadow: 0px 1px 3px rgba(0, 0, 0, 0.1), 0px 1px 2px -1px rgba(0, 0, 0, 0.1);
+    }
+
+    @variant dark {
+      --background: oklch(14.5% 0 0); /* bg-primary: neutral-950 */
+      --foreground: oklch(98.5% 0 0); /* text-primary: neutral-50 */
+      --surface: oklch(20.5% 0 0); /* bg-primary_alt → bg-secondary: neutral-900 */
+      --surface-secondary: oklch(20.5% 0 0); /* bg-secondary: neutral-900 */
+      --surface-tertiary: oklch(26.9% 0 0); /* bg-tertiary: neutral-800 */
+      --overlay: oklch(20.5% 0 0); /* bg-primary_alt */
+      --muted: oklch(70.8% 0 0); /* text-tertiary: neutral-400 */
+      --default: oklch(26.9% 0 0); /* bg-tertiary: neutral-800 */
+      --default-foreground: oklch(98.5% 0 0);
+      --accent: #7f56d9; /* bg-brand-solid: brand-600 */
+      --accent-foreground: #fff;
+      --focus: #9e77ed; /* focus-ring: brand-500 */
+      --link: oklch(87% 0 0); /* text-brand-secondary: neutral-300 */
+      --border: oklch(26.9% 0 0); /* border-secondary: neutral-800 */
+      --separator: oklch(26.9% 0 0); /* border-secondary */
+      --field-background: oklch(14.5% 0 0); /* bg-primary */
+      --field-foreground: oklch(98.5% 0 0); /* text-primary */
+      --field-placeholder: oklch(55.6% 0 0); /* text-placeholder: neutral-500 */
+      --field-border: oklch(37.1% 0 0); /* border-primary: neutral-700 */
+      --danger: oklch(57.7% 0.245 27.325); /* bg-error-solid: red-600 */
+      --danger-foreground: #fff;
+      --warning: oklch(79.5% 0.184 86.047); /* fg-warning-primary: yellow-500 */
+      --success: oklch(72.3% 0.219 149.579); /* fg-success-primary: green-500 */
+
+      --field-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);
+      --surface-shadow: 0px 1px 3px rgba(0, 0, 0, 0.1), 0px 1px 2px -1px rgba(0, 0, 0, 0.1);
+    }
+  }
+}

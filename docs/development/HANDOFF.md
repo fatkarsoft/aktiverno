@@ -16,18 +16,21 @@ Claude Code (Claude Opus 5.5) — 2026-12-10, S15 planning: mobile app (ADR-0017
   tell the owner explicitly each time. The agent cannot reach the owner's local PostgreSQL.
 
 ## Current Task
-Mobile app plan (owner 2026-12-10): ADR-0017 (React Native + Expo, HeroUI Native + Uniwind, design = web tokens),
-UI_GUIDELINES §5 (HeroUI theme variable ↔ Untitled UI token mapping), ROADMAP S15, TASKS SPR-015-T001…T007, TD-034,
-AGENTS.md approved technologies. Owner decisions: users = provider staff, provider managers, agency sales (no guest
-app); first release = today's bookings, booking form, approvals, push; online only; production launch (S14) on hold.
-No platform administration in the app (owner, 2026-12-10): admins without membership see a "use the web panel" screen.
+SPR-015-T001 (M0 spike, ADR-0017) on `feat/mobile-spike`:
+- `mobile/`: Expo SDK 58 app (own pnpm project), HeroUI Native + Uniwind with the web tokens (`src/global.css`), Inter,
+  Better Auth Expo client (session cookie in SecureStore), `/me` routing (provider/agency → today's bookings; platform
+  admin → "web panel" screen; no membership → message), today's bookings list (pull, focus and foreground refresh).
+- Server: `@better-auth/expo` plugin, trusted origins `aktiverno://` (+ `exp://` outside production), `/api/v1` writes
+  accept `expo-origin` when no `Origin` is present (SECURITY.md §1).
+- Root tooling ignores `mobile/` (tsconfig, ESLint, Docker); Prettier formats it. CI job `mobile`: typecheck + export.
+- Verified here: `pnpm check` ✓ (157 unit incl. `mobile-theme.test.ts`), `pnpm test:integration` ✓ (18 files, 111),
+  `pnpm build` ✓; in `mobile/`: `tsc --noEmit` ✓, `expo export --platform ios --platform android` ✓ (EXPO_OFFLINE=1;
+  the sandbox cannot reach api.expo.dev). Not verified: running on a device.
 
 ## Next Action
-Merge the plan PR, then SPR-015-T001 (M0 spike): set up `mobile/` as a pnpm workspace, verify the licences (Uniwind,
-HeroUI Native, Untitled UI icons), Better Auth Expo sign-in, Pubb in React Native, and build the spike screen with the
-web tokens. Ask the owner which test phones exist (2 iPhones + 2 Androids planned) or whether to use a cloud device
-service. Inkspect credits ran out (owner adds them later); PR #41's last commit `4a0512d` waits for its review —
-fix any findings in a follow-up PR.
+Owner runs the app on the iPhone (Expo Go) and an Android emulator (mobile/README.md); fix what shows up, record the
+results in ADR-0017, then SPR-015-T002 (M1). Owner after pulling: `pnpm install` (root: `@better-auth/expo`), restart
+`pnpm dev`; `cd mobile && pnpm install && pnpm start`.
 
 ## Last Completed Task
 SPR-013-T005 (ADR-0016) merged as PR #41 (`7d623f8`): review rounds 2–4 fixed (legacy headcount held until approval,
