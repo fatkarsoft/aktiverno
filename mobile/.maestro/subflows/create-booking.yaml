@@ -10,10 +10,12 @@ appId: ${APP_ID}
 - tapOn: { id: 'slot-05:00' }
 - tapOn: { id: form-name }
 - inputText: 'Mobil E2E'
-- hideKeyboard
+- pressKey: Enter
+- scrollUntilVisible:
+    element: { id: form-phone }
 - tapOn: { id: form-phone }
 - inputText: '05000000000'
-- hideKeyboard
+- pressKey: Enter
 - scrollUntilVisible:
     element: { id: form-submit }
 - runFlow:
@@ -22,7 +24,7 @@ appId: ${APP_ID}
     commands:
       - tapOn: { id: form-total }
       - inputText: '1250'
-      - hideKeyboard
+      - pressKey: Enter
 - runFlow:
     when:
       true: ${Number(AGENCY) === 1}

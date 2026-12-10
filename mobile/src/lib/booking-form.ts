@@ -18,7 +18,7 @@ export function shiftDay(day: string, delta: number) {
 
 function priceMinor(value: string) {
   const raw = value.trim();
-  const grouped = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(raw);
+  const grouped = /^[1-9]\d{0,2}(\.\d{3})+(,\d{1,2})?$/.test(raw);
   const normalized = (grouped ? raw.replaceAll('.', '') : raw).replace(',', '.');
   if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return NaN;
   return Math.round(Number(normalized) * 100);
@@ -31,7 +31,7 @@ export function bookingPayload(activityId: string, slot: Slot, fields: GuestFiel
     !/^\d+$/.test(fields.units) ||
     !/^\d+$/.test(fields.people) ||
     units < 1 ||
-    units > Math.min(slot.remaining, 1000) ||
+    units > 1000 ||
     people < 1 ||
     people > 10000
   )

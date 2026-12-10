@@ -24,16 +24,25 @@ it('omits prices for agency requests', () => {
 });
 it('rejects invalid capacity, guest, people and price inputs', () => {
   for (const patch of [
-    { units: '4' },
+    { units: '1001' },
     { units: '1.2' },
     { people: '0' },
     { phone: 'wrong' },
     { total: '' },
     { total: '-1' },
+    { total: '0.500' },
+    { total: '01.250' },
     { total: '10000001' },
   ])
     expect(bookingPayload('id', slot, { ...fields, ...patch }, false).ok).toBe(false);
 });
 it('steps across month and year boundaries', () => {
   expect(shiftDay('2026-12-31', 1)).toBe('2027-01-01');
+});
+
+it('lets the server evaluate capacity that changed after selection', () => {
+  expect(bookingPayload('id', { ...slot, remaining: 1 }, fields, false)).toMatchObject({
+    ok: true,
+    body: { units: 2 },
+  });
 });

@@ -202,7 +202,11 @@ try {
     $metro = Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', "npx expo start $metroArgs > `"$Out\metro.log`" 2>&1") -WorkingDirectory $MobileDir -PassThru -WindowStyle Minimized
     $deadline = (Get-Date).AddMinutes(3)
     while ($true) {
-      try { if ((Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 -Uri "http://127.0.0.1:$MetroPort/status").Content -match 'running') { break } } catch {}
+      try {
+        $statusContent = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 -Uri "http://127.0.0.1:$MetroPort/status").Content
+        if ($statusContent -is [byte[]]) { $statusContent = [Text.Encoding]::UTF8.GetString($statusContent) }
+        if ($statusContent -match 'packager-status:running') { break }
+      } catch {}
       if ((Get-Date) -gt $deadline) { Write-Step 'metro' 'FAILED' 'see metro.log'; throw 'metro' }
       Start-Sleep -Seconds 2
     }
