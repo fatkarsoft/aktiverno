@@ -6,7 +6,7 @@ import { BookingStatusChip } from '@/components/booking-status-chip';
 import { Screen } from '@/components/screen';
 import { messages, problemMessage } from '@/i18n';
 import { api } from '@/lib/api';
-import { canRecordOutcome } from '@/lib/booking-outcome';
+import { canRecordOutcome, outcomeRefreshDelay } from '@/lib/booking-outcome';
 import { activeMembership, useSession } from '@/lib/session';
 import type { Booking } from '@/lib/types';
 import { useBookingRead } from '@/lib/use-booking-read';
@@ -45,10 +45,9 @@ function BookingDetail({ id }: { id: string }) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (booking?.status !== 'CONFIRMED') return;
-    const start = Date.parse(booking.start + '+03:00');
-    const delay = start - (performance.now() + clockOffset);
-    if (delay <= 0 || delay > 2147483647) return;
-    const timer = setTimeout(() => tick((value) => value + 1), delay + 1);
+    const delay = outcomeRefreshDelay(booking.start, performance.now() + clockOffset);
+    if (delay === null) return;
+    const timer = setTimeout(() => tick((value) => value + 1), delay);
     return () => clearTimeout(timer);
   }, [booking, clockOffset]);
   const submit = async (outcome: Outcome) => {

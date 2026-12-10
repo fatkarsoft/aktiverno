@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { canRecordOutcome } from '../../mobile/src/lib/booking-outcome';
+import { canRecordOutcome, outcomeRefreshDelay } from '../../mobile/src/lib/booking-outcome';
 
 it('allows a permitted provider to record the outcome from the Istanbul start minute', () => {
   const booking = { status: 'CONFIRMED' as const, start: '2026-12-10T12:00' };
@@ -11,4 +11,12 @@ it('allows a permitted provider to record the outcome from the Istanbul start mi
   expect(canRecordOutcome('PROVIDER', [], booking, start)).toBe(false);
   for (const status of ['PENDING', 'COMPLETED', 'NO_SHOW', 'CANCELLED'] as const)
     expect(canRecordOutcome('PROVIDER', permissions, { ...booking, status }, start)).toBe(false);
+});
+
+it('schedules an immediate update if the start passes before the effect runs', () => {
+  const start = '2026-12-10T12:00';
+  const time = Date.parse('2026-12-10T09:00:00Z');
+  expect(outcomeRefreshDelay(start, time - 0.5)).toBe(1);
+  expect(outcomeRefreshDelay(start, time + 0.5)).toBe(0);
+  expect(outcomeRefreshDelay('invalid', time)).toBeNull();
 });

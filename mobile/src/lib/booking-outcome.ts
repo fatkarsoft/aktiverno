@@ -14,3 +14,9 @@ export function canRecordOutcome(
     Date.parse(booking.start + '+03:00') <= now
   );
 }
+
+/** Schedule one render even when the start passed between rendering and installing the effect. */
+export function outcomeRefreshDelay(start: string, now: number) {
+  const delay = Date.parse(start + '+03:00') - now;
+  return Number.isFinite(delay) && delay < 2147483647 ? Math.max(0, Math.ceil(delay)) : null;
+}
