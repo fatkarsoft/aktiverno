@@ -25,7 +25,6 @@ export const tr = {
   dates: {
     today: 'Bugün',
     weekdayShort: ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'],
-    monthShort: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
     previousWeek: 'Önceki hafta',
     nextWeek: 'Sonraki hafta',
     long: (day: string) =>

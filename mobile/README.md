@@ -9,11 +9,15 @@ This folder is its own project (own `package.json` and `pnpm-lock.yaml`); the we
 
 1. Start the web server as usual in the repository root (`docker compose up -d`, `pnpm dev`). The phone calls it on
    port 3030 of this computer; allow Node.js through the firewall on private networks if the system asks.
-2. In this folder: `pnpm install` once, then `pnpm start`.
+2. In this folder: `pnpm install` once, then `pnpm start`. After pulling new screens, start with a clean cache
+   (`pnpm start -c`): Metro caches the compiled styles by `src/global.css`, so new class names stay unstyled otherwise.
 3. iPhone: scan the QR code with the camera (Expo Go installed, same Wi-Fi as the computer).
    Android emulator: press `a` in the terminal (Android Studio emulator running, Expo Go is installed automatically).
 4. Sign in with a seeded account (`pnpm db:seed`, password = email), e.g. `organizasyon@aktiverno.test` (provider)
    or `acente@aktiverno.test` (agency).
+
+Expo Go shows its own floating developer-tools button (gear) on top of the app; it is not part of Aktiverno and is
+not in store builds.
 
 The API address is the computer that runs `expo start`, port 3030. Set `EXPO_PUBLIC_API_URL` to use another server.
 

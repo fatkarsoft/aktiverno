@@ -7,6 +7,10 @@
 @import 'uniwind';
 @import 'heroui-native/styles';
 
+/*
+ * Classes are collected from every file under src/ when Metro compiles this file. Metro caches the result by this
+ * file's content, so after pulling screens with new classes start Expo with a clean cache (`npx expo start -c`).
+ */
 @source './';
 
 @theme {

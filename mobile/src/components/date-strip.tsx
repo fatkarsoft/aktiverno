@@ -71,9 +71,6 @@ export function DateStrip({
             <Text className={`text-lg font-semibold ${active ? 'text-accent-foreground' : 'text-foreground'}`}>
               {Number(day.slice(8, 10))}
             </Text>
-            <Text className={`text-[10px] ${active ? 'text-accent-foreground' : 'text-muted'}`}>
-              {messages.dates.monthShort[Number(day.slice(5, 7)) - 1]}
-            </Text>
           </Pressable>
         );
       })}
