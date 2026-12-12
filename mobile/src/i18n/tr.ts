@@ -75,6 +75,7 @@ export const tr = {
     total: 'Toplam fiyat (TL)',
     totalHint: 'Değiştirmezseniz araç başı fiyat yeni araç sayısına uygulanır; toplam fiyatlı randevu tutarını korur.',
     noChange: 'Değişiklik yok.',
+    pickTime: 'Seçtiğiniz gün için bir başlangıç saati seçin.',
   },
   providersList: {
     title: 'Organizasyonlar',

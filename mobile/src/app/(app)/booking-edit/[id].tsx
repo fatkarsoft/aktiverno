@@ -149,6 +149,8 @@ function EditBooking({ id }: { id: string }) {
 
   const save = async () => {
     if (sending.current || !booking) return;
+    // Another day was picked but no start time on it yet: nothing would move, so ask for the time.
+    if (day !== booking.start.slice(0, 10) && !start) return setError(t.pickTime);
     const units = Number(fields.units);
     const people = Number(fields.people);
     if (slotChanged && !(/^\d+$/.test(fields.units) && units >= 1 && units <= 1000))
