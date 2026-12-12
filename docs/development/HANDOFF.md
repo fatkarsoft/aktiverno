@@ -7,6 +7,9 @@ Codex — SPR-015-T005 mobile provider decisions). The owner confirmed Turkish f
 ## Current Branch
 `feat/mobile-push` from `main` `847a793` (PR #57 merged).
 
+## Sign-in illustration clearance (SPR-015-T008)
+PR #60 merged at `71fd596`. No bot commits in the ten inspected at startup. The illustration and signature occupy separate rows so the wordmark cannot cover the ATV. `pnpm --dir mobile typecheck` and Android Maestro `01-smoke-sign-in-screen.yaml` passed. Verified both wheels, rider and balloon in `mobile/e2e-results/signature-spacing/login.png`. Next: merge after CI and review.
+
 ## Centered sign-in signature (SPR-015-T008 follow-up)
 Branch `feat/mobile-signature` from PR #59. No bot-authored commits in the ten inspected at startup. The wordmark overlaps the illustration and uses the platform script face. Headings are centered and input labels keep their leading alignment. Android Maestro flows 01 and 02 passed (2/2), and the screenshot was visually inspected. `pnpm --dir mobile typecheck` passed. The first local export process terminated unexpectedly. `pnpm --dir mobile exec expo export --platform ios --platform android --max-workers 1 --output-dir dist` passed. Local evidence: `mobile/e2e-results/signature/`. Physical iOS rendering was not checked. Next: merge when CI and review pass.
 

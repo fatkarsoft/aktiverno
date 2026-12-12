@@ -36,7 +36,7 @@ export default function SignIn() {
     try {
       const result = await authClient.signIn.email({ email: email.trim(), password });
       if (result.error) {
-        if (__DEV__) console.warn(`[auth] sign-in â†’ ${result.error.status} ${result.error.code ?? ''}`);
+        if (__DEV__) console.warn(`[auth] sign-in Ã¢â€ â€™ ${result.error.status} ${result.error.code ?? ''}`);
         setError(errorMessage(result.error.code));
       }
     } catch {
@@ -55,7 +55,7 @@ export default function SignIn() {
           contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
         >
           <View className="w-full max-w-md self-center gap-5 px-2 py-5">
-            <View className="items-center">
+            <View className="items-center gap-2">
               {!keyboardOpen && (
                 <Image
                   source={require('../../assets/cappadocia.jpg')}
@@ -64,18 +64,16 @@ export default function SignIn() {
                   resizeMode="cover"
                 />
               )}
-              <View className={keyboardOpen ? 'self-center' : '-mt-5 self-center rounded-full bg-background px-6'}>
-                <NativeText
-                  className="text-center text-accent"
-                  style={{
-                    fontFamily: Platform.select({ ios: 'Snell Roundhand', android: 'cursive', default: 'cursive' }),
-                    fontSize: keyboardOpen ? 32 : 46,
-                    paddingHorizontal: 4,
-                  }}
-                >
-                  {messages.appName}
-                </NativeText>
-              </View>
+              <NativeText
+                className="text-center text-accent"
+                style={{
+                  fontFamily: Platform.select({ ios: 'Snell Roundhand', android: 'cursive', default: 'cursive' }),
+                  fontSize: keyboardOpen ? 32 : 46,
+                  paddingHorizontal: 4,
+                }}
+              >
+                {messages.appName}
+              </NativeText>
             </View>
             <View className="items-center gap-1">
               <Text type="h3" accessibilityRole="header" className="text-center">
