@@ -50,7 +50,7 @@ export default function Bookings() {
   const { me } = useSession();
   const membership = me ? activeMembership(me) : undefined;
   const router = useRouter();
-  const params = useLocalSearchParams<{ date?: string }>();
+  const params = useLocalSearchParams<{ date?: string; at?: string }>();
   const today = todayInIstanbul();
   const [day, setDay] = useState(today);
   const [filter, setFilter] = useState<Filter>('all');
@@ -60,10 +60,14 @@ export default function Bookings() {
   const muted = useToneColor('muted');
   const isAgency = membership?.kind === 'AGENCY';
 
-  // The start page links here with a day.
+  // The start page links here with a day (`at` makes each tap a new link): show that day, not an earlier search.
   useEffect(() => {
-    if (params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)) setDay(params.date);
-  }, [params.date]);
+    if (!params.date || !/^\d{4}-\d{2}-\d{2}$/.test(params.date)) return;
+    setDay(params.date);
+    setSearching(false);
+    setText('');
+    setQuery('');
+  }, [params.date, params.at]);
   // Search after a short pause in typing.
   useEffect(() => {
     const timer = setTimeout(() => setQuery(text.trim()), 350);

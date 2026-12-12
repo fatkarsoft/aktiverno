@@ -159,8 +159,11 @@ export function BookingForm({ agency = false }: { agency?: boolean }) {
   const router = useRouter();
   const params = useLocalSearchParams<{ providerId?: string; providerName?: string }>();
   const [provider, setProvider] = useState<Choice | null>(null);
-  // Opened from a provider's page (agencies): start at that provider's activities.
+  // Opened from a provider's page (agencies): start at that provider's activities. Ignored while a request is being
+  // sent or awaits a retry, so the retry keeps sending what the screen shows.
+  const lockedRef = useRef(false);
   useEffect(() => {
+    if (lockedRef.current) return;
     if (agency && params.providerId && params.providerName) {
       setProvider({ id: params.providerId, name: params.providerName });
       setActivity(null);
@@ -179,6 +182,7 @@ export function BookingForm({ agency = false }: { agency?: boolean }) {
   const today = todayInIstanbul();
   const canCreate = !!me?.permissions.includes('booking:create');
   const locked = busy || !!pending;
+  lockedRef.current = locked;
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const top = () => scroll.current?.scrollTo({ y: 0, animated: false });
   const back = () => {

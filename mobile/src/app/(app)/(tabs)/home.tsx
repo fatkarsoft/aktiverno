@@ -61,7 +61,8 @@ export default function Home() {
   const tabs = member && me ? workspaceTabs(member.kind, me.permissions) : null;
   const agency = member?.kind === 'AGENCY';
   const open = (b: Booking) => router.push({ pathname: '/booking/[id]', params: { id: b.id } });
-  const showDay = (date: string) => router.navigate({ pathname: '/bookings', params: { date } });
+  const showDay = (date: string) =>
+    router.navigate({ pathname: '/bookings', params: { date, at: String(Date.now()) } });
 
   return (
     <Screen>
