@@ -19,6 +19,9 @@ export default function SignedInLayout() {
   if (!signedIn) return <Redirect href="/sign-in" />;
   if (!me) return <Redirect href="/" />;
   const destination = destinationOf(me);
+  const member = activeMembership(me);
+  const active = member?.status === 'ACTIVE';
+  const provider = member?.kind === 'PROVIDER';
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={destination === 'provider' || destination === 'agency'}>
@@ -29,6 +32,23 @@ export default function SignedInLayout() {
       </Stack.Protected>
       <Stack.Protected guard={activeMembership(me)?.status === 'ACTIVE' && me.permissions.includes('booking:update')}>
         <Stack.Screen name="booking-edit/[id]" />
+      </Stack.Protected>
+      {/* Management screens (SPR-015-T011/T012): provider operations, reports and settings; the API rechecks each. */}
+      <Stack.Protected guard={active && provider}>
+        <Stack.Screen name="manage/activities" />
+        <Stack.Screen name="manage/activity/[id]" />
+        <Stack.Screen name="manage/resources" />
+        <Stack.Screen name="manage/pool/[id]" />
+        <Stack.Screen name="manage/booking-settings" />
+      </Stack.Protected>
+      <Stack.Protected
+        guard={active && (me.permissions.includes('report:read') || me.permissions.includes('report:read-own'))}
+      >
+        <Stack.Screen name="manage/reports" />
+      </Stack.Protected>
+      <Stack.Protected guard={active}>
+        <Stack.Screen name="manage/organization" />
+        <Stack.Screen name="manage/team" />
       </Stack.Protected>
       <Stack.Protected guard={destination === 'web-only'}>
         <Stack.Screen name="web-only" />

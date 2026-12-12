@@ -1,8 +1,10 @@
 import Constants from 'expo-constants';
 import { Button, Text } from 'heroui-native';
+import { useRouter, type Href } from 'expo-router';
 import { Linking, ScrollView, View } from 'react-native';
+import type { IconName } from '@/components/icon';
 import { Screen } from '@/components/screen';
-import { IconTile, ListRow, PageHeader, Section } from '@/components/ui';
+import { ListRow, PageHeader, Section, type Tone } from '@/components/ui';
 import { messages } from '@/i18n';
 import { apiBaseUrl } from '@/lib/config';
 import { activeMembership, useSession } from '@/lib/session';
@@ -19,9 +21,77 @@ const initials = (name: string) =>
 /** Menu (SPR-015-T009): who is signed in, for which organization, the web panel and sign-out. */
 export default function Menu() {
   const { me, signOut } = useSession();
+  const router = useRouter();
   const member = me ? activeMembership(me) : undefined;
   if (!me || !member) return null;
   const roles = member.roles.map((role) => t.roles[role]).join(', ');
+  const can = (permission: string) => me.permissions.includes(permission);
+  const provider = member.kind === 'PROVIDER';
+  type Row = { href: Href; icon: IconName; tone?: Tone; title: string; subtitle?: string; testID: string };
+  const manage: Row[] = [
+    ...(provider && can('activity:read')
+      ? [
+          {
+            href: '/manage/activities' as Href,
+            icon: 'ticket' as const,
+            title: messages.manage.activities.title,
+            subtitle: messages.manage.activities.subtitle,
+            testID: 'menu-activities',
+          },
+        ]
+      : []),
+    ...(provider
+      ? [
+          {
+            href: '/manage/resources' as Href,
+            icon: 'cube' as const,
+            tone: 'success' as const,
+            title: messages.manage.resources.title,
+            subtitle: messages.manage.resources.subtitle,
+            testID: 'menu-resources',
+          },
+        ]
+      : []),
+    ...(can('report:read') || can('report:read-own')
+      ? [
+          {
+            href: '/manage/reports' as Href,
+            icon: 'chart' as const,
+            tone: 'warning' as const,
+            title: messages.manage.reports.title,
+            subtitle: messages.manage.reports.subtitle,
+            testID: 'menu-reports',
+          },
+        ]
+      : []),
+  ];
+  const settings: Row[] = [
+    {
+      href: '/manage/organization',
+      icon: 'building',
+      title: messages.manage.organization.title,
+      subtitle: messages.manage.organization.subtitle,
+      testID: 'menu-organization',
+    },
+    {
+      href: '/manage/team',
+      icon: 'users',
+      title: messages.manage.team.title,
+      subtitle: messages.manage.team.subtitle,
+      testID: 'menu-team',
+    },
+    ...(provider
+      ? [
+          {
+            href: '/manage/booking-settings' as Href,
+            icon: 'settings' as const,
+            title: messages.manage.bookingSettings.title,
+            subtitle: messages.manage.bookingSettings.subtitle,
+            testID: 'menu-booking-settings',
+          },
+        ]
+      : []),
+  ];
   return (
     <Screen>
       <ScrollView contentContainerClassName="gap-5 pb-10" showsVerticalScrollIndicator={false}>
@@ -38,14 +108,24 @@ export default function Menu() {
         <Section title={member.kind === 'AGENCY' ? t.agency : t.provider} flush>
           <ListRow icon="building" title={member.name} subtitle={roles} last />
         </Section>
-        <Section title={t.web}>
-          <View className="flex-row items-start gap-3">
-            <IconTile name="globe" tone="default" size={36} />
-            <Text className="flex-1 text-sm text-muted">{t.webBody}</Text>
-          </View>
-          <Button variant="outline" onPress={() => void Linking.openURL(apiBaseUrl())}>
-            {t.openWeb}
-          </Button>
+        {manage.length > 0 && (
+          <Section title={messages.manage.section} flush>
+            {manage.map((row, i) => (
+              <ListRow key={row.testID} {...row} onPress={() => router.push(row.href)} last={i === manage.length - 1} />
+            ))}
+          </Section>
+        )}
+        <Section title={messages.manage.settingsSection} flush>
+          {settings.map((row) => (
+            <ListRow key={row.testID} {...row} onPress={() => router.push(row.href)} />
+          ))}
+          <ListRow
+            icon="globe"
+            tone="default"
+            title={t.openWeb}
+            onPress={() => void Linking.openURL(apiBaseUrl())}
+            last
+          />
         </Section>
         <Button testID="sign-out" variant="danger-soft" size="lg" onPress={() => void signOut()}>
           {messages.signOut}
