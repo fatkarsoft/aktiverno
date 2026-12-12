@@ -18,7 +18,7 @@ export default function Providers() {
   const { me } = useSession();
   const canBook = !!me?.permissions.includes('booking:create');
   const load = useCallback((signal: AbortSignal) => readApi('/providers', undefined, signal), []);
-  const { data, error, refreshing, refresh } = useBookingRead(load);
+  const { data, error, pulling, pull } = useBookingRead(load);
   const [muted, accent] = [useToneColor('muted'), useToneColor('accent')];
   return (
     <Screen>
@@ -32,7 +32,7 @@ export default function Providers() {
           data={data?.data ?? []}
           keyExtractor={(p) => p.id}
           contentContainerClassName="gap-3 pb-10"
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+          refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} />}
           ListHeaderComponent={error ? <Text className="text-danger">{error}</Text> : undefined}
           ListEmptyComponent={error ? undefined : <EmptyState icon="building" title={t.empty} />}
           renderItem={({ item }) => (

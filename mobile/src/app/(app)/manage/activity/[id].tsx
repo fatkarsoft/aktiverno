@@ -48,7 +48,7 @@ export default function ActivityScreen() {
   const { me } = useSession();
   const canManage = !!me?.permissions.includes('activity:manage');
   const path = '/activities/' + encodeURIComponent(id);
-  const { data, error, refreshing, refresh, acceptWrite } = useRead<ActivityDetail>(path);
+  const { data, error, acceptWrite, pulling, pull } = useRead<ActivityDetail>(path);
   const pools = useRead<{ data: PoolView[] }>(canManage ? '/resource-pools' : null);
   const [form, setForm] = useState<{ type: string; name: string; description: string; duration: string } | null>(null);
   const [hours, setHours] = useState<OpeningRange[]>([]);
@@ -124,7 +124,7 @@ export default function ActivityScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerClassName="gap-5 pb-16"
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+          refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} />}
         >
           {data.readiness.length > 0 ? (
             <View className="gap-1.5 rounded-2xl border border-warning bg-warning-soft p-4">

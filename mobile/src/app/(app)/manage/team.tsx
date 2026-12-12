@@ -34,7 +34,7 @@ export default function Team() {
   const canInvite = perms.includes('member:invite');
   const canUpdate = perms.includes('member:update');
   const canRemove = perms.includes('member:remove');
-  const { data, error, refreshing, refresh } = useRead<{ data: MemberView[] }>('/members');
+  const { data, error, refresh, pulling, pull } = useRead<{ data: MemberView[] }>('/members');
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', role: 'salesStaff' as Role });
   const [link, setLink] = useState<(Link & { name: string }) | null>(null);
@@ -89,7 +89,7 @@ export default function Team() {
     <Screen>
       <SubHeader
         title={t.title}
-        subtitle={t.subtitle}
+        subtitle={t.subtitle[(me && activeMembership(me)?.kind) ?? 'PROVIDER']}
         testID="team-title"
         onBack={() => router.back()}
         action={canInvite ? <IconButton icon="plus" label={t.add} onPress={() => setAdding((a) => !a)} /> : undefined}
@@ -98,7 +98,7 @@ export default function Team() {
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerClassName="gap-4 pb-16"
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+          refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} />}
         >
           {error && <Text className="text-danger">{error}</Text>}
           {message && <Text className={message.ok ? 'text-success' : 'text-danger'}>{message.text}</Text>}

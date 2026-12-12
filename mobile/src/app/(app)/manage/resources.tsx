@@ -18,7 +18,7 @@ export default function Resources() {
   const router = useRouter();
   const { me } = useSession();
   const canManage = !!me?.permissions.includes('resource:manage');
-  const { data, error, refreshing, refresh } = useRead<{ data: PoolView[] }>('/resource-pools?archived=true');
+  const { data, error, pulling, pull } = useRead<{ data: PoolView[] }>('/resource-pools?archived=true');
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ name: '', kind: '', quantity: '1', tracksUnits: false });
   const [busy, setBusy] = useState(false);
@@ -71,7 +71,7 @@ export default function Resources() {
             keyExtractor={(p) => p.id}
             keyboardShouldPersistTaps="handled"
             contentContainerClassName="gap-3 pb-10"
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+            refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} />}
             ListHeaderComponent={
               <View className="gap-3">
                 {error && <Text className="text-danger">{error}</Text>}

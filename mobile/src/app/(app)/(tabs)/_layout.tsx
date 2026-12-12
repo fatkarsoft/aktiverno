@@ -1,6 +1,6 @@
 import { Redirect, Tabs } from 'expo-router';
 import type { TabsScreenOptions } from 'expo-router/js-tabs';
-import { useThemeColor } from 'heroui-native';
+import { Text, useThemeColor } from 'heroui-native';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/icon';
@@ -23,6 +23,17 @@ function options(name: TabName): TabsScreenOptions {
     title: messages.tabs[name],
     tabBarButtonTestID: 'tab-' + name,
     tabBarIcon: ({ color }) => <Icon name={ICON[name]} color={color ?? undefined} size={26} />,
+    // Long names ("Organizasyonlar") shrink to fit their tab instead of being cut off.
+    tabBarLabel: ({ color }) => (
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+        style={{ color, fontFamily: 'Inter_500Medium', fontSize: 12, marginTop: 2 }}
+      >
+        {messages.tabs[name]}
+      </Text>
+    ),
   };
 }
 
@@ -79,6 +90,8 @@ export default function WorkspaceTabs() {
             tabBarButtonTestID: 'tab-newBooking',
             tabBarAccessibilityLabel: newLabel,
             tabBarLabel: () => null,
+            // The round button needs less room than a labelled tab, so the side tabs get a little more.
+            tabBarItemStyle: { flex: 0.8 },
             tabBarButton: ({ onPress, testID, accessibilityLabel, accessibilityState, style }) => (
               <Pressable
                 accessibilityRole="button"

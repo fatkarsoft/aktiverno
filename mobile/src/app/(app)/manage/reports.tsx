@@ -51,7 +51,7 @@ export default function Reports() {
       <ScrollView
         contentContainerClassName="gap-4 pb-12"
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={active.refreshing} onRefresh={() => void active.refresh()} />}
+        refreshControl={<RefreshControl refreshing={active.pulling} onRefresh={() => void active.pull()} />}
       >
         {canOccupancy && (
           <ChipRow

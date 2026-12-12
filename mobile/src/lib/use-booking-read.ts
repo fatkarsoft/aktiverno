@@ -56,5 +56,16 @@ export function useBookingRead<T>(load: (signal: AbortSignal) => Promise<ApiResu
     setError(null);
     setRefreshing(false);
   };
-  return { data, error, refreshing, refresh, refreshIfFocused, acceptWrite };
+  // The pull-to-refresh spinner shows only for a pull: on iOS a RefreshControl that starts out refreshing (the first
+  // read) leaves a blank band above the list after the read ends.
+  const [pulling, setPulling] = useState(false);
+  const pull = useCallback(async () => {
+    setPulling(true);
+    try {
+      await refresh();
+    } finally {
+      setPulling(false);
+    }
+  }, [refresh]);
+  return { data, error, refreshing, refresh, refreshIfFocused, acceptWrite, pulling, pull };
 }

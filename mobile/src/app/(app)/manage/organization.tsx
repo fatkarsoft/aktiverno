@@ -8,7 +8,7 @@ import { InfoRow, Section, SubHeader } from '@/components/ui';
 import { messages, problemMessage } from '@/i18n';
 import { api } from '@/lib/api';
 import { useRead, type OrganizationView } from '@/lib/manage';
-import { useSession } from '@/lib/session';
+import { activeMembership, useSession } from '@/lib/session';
 
 const t = messages.manage.organization;
 const empty = { name: '', legalName: '', taxNumber: '', contactEmail: '', contactPhone: '' };
@@ -18,6 +18,7 @@ export default function OrganizationSettings() {
   const router = useRouter();
   const { me, reload } = useSession();
   const canEdit = !!me?.permissions.includes('organization:update');
+  const kind = (me && activeMembership(me)?.kind) ?? 'PROVIDER';
   // `GET /organization` answers `{ organization, membership }`.
   const { data: read, error, acceptWrite } = useRead<{ organization: OrganizationView }>('/organization');
   const data = read?.organization ?? null;
@@ -71,7 +72,7 @@ export default function OrganizationSettings() {
 
   return (
     <Screen>
-      <SubHeader title={t.title} subtitle={t.subtitle} testID="organization-title" onBack={() => router.back()} />
+      <SubHeader title={t.title[kind]} subtitle={t.subtitle} testID="organization-title" onBack={() => router.back()} />
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-5 pb-16">
           {error && <Text className="text-danger">{error}</Text>}
@@ -83,7 +84,7 @@ export default function OrganizationSettings() {
                 <InfoRow icon="building" label={t.kind} value={t.kinds[data.kind]} />
               </Section>
               <Section>
-                {field('name', t.name, 120)}
+                {field('name', t.name[kind], 120)}
                 {field('legalName', t.legalName, 200)}
                 {field('taxNumber', t.taxNumber, 40)}
                 {field('contactEmail', t.contactEmail, 254, 'email-address')}
