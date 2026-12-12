@@ -1,8 +1,8 @@
 import { uuid } from 'expo';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Input, Label, Spinner, Text, TextField } from 'heroui-native';
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { messages, problemMessage } from '@/i18n';
 import { api, type ApiResult } from '@/lib/api';
 import { bookingPayload, shiftDay, type GuestFields, type Slot } from '@/lib/booking-form';
@@ -10,7 +10,10 @@ import { todayInIstanbul } from '@/lib/config';
 import { useSession } from '@/lib/session';
 import type { Booking } from '@/lib/types';
 import { useBookingRead } from '@/lib/use-booking-read';
+import { DateStrip } from './date-strip';
+import { Icon } from './icon';
 import { Screen } from './screen';
+import { EmptyState, ListRow, PageHeader, Section, useToneColor } from './ui';
 
 const t = messages.form;
 type Choice = { id: string; name: string };
@@ -52,29 +55,33 @@ function Options({
   );
   const { data, error, refresh } = useBookingRead(load);
   return (
-    <>
-      <Text type="h4" testID="form-options">
-        {kind === 'providers' ? t.provider : t.activity}
-      </Text>
+    <Section title={kind === 'providers' ? t.provider : t.activity} flush>
+      <View testID="form-options" />
       {error ? (
-        <>
+        <View className="gap-3 p-4">
           <Text className="text-danger">{error}</Text>
           <Button variant="outline" onPress={() => void refresh()}>
             {messages.retry}
           </Button>
-        </>
+        </View>
       ) : data === null ? (
-        <Spinner />
+        <View className="items-center p-6">
+          <Spinner />
+        </View>
       ) : data.length === 0 ? (
-        <Text>{t.none}</Text>
+        <EmptyState icon="inbox" title={t.none} />
       ) : (
-        data.map((item) => (
-          <Button key={item.id} variant="outline" onPress={() => onPick(item)}>
-            {item.name}
-          </Button>
+        data.map((item, i) => (
+          <ListRow
+            key={item.id}
+            icon={kind === 'providers' ? 'building' : 'ticket'}
+            title={item.name}
+            last={i === data.length - 1}
+            onPress={() => onPick(item)}
+          />
         ))
       )}
-    </>
+    </Section>
   );
 }
 
@@ -83,8 +90,7 @@ function StartTimes({ path, onPick, canCreate }: { path: string; onPick: (slot: 
   const { data, error, refresh } = useBookingRead(load);
   const available = data?.data.filter((s) => s.bookable && s.remaining > 0);
   return (
-    <>
-      <Text type="h4">{t.time}</Text>
+    <Section title={t.time}>
       {error ? (
         <>
           <Text className="text-danger">{error}</Text>
@@ -95,29 +101,75 @@ function StartTimes({ path, onPick, canCreate }: { path: string; onPick: (slot: 
       ) : !available ? (
         <Spinner />
       ) : available.length === 0 ? (
-        <Text>{t.noSlots}</Text>
+        <Text className="text-muted">{t.noSlots}</Text>
       ) : (
-        available.map((s) => (
-          <Button
-            key={s.start}
-            variant="outline"
-            testID={'slot-' + s.start.slice(11, 16)}
-            isDisabled={!canCreate}
-            onPress={() => onPick(s)}
-          >
-            {s.start.slice(11, 16)}–{s.end.slice(11, 16)} · {t.available(s.remaining)}
-          </Button>
-        ))
+        <View className="flex-row flex-wrap gap-2">
+          {available.map((s) => (
+            <Pressable
+              key={s.start}
+              accessibilityRole="button"
+              testID={'slot-' + s.start.slice(11, 16)}
+              disabled={!canCreate}
+              onPress={() => onPick(s)}
+              className={`min-w-[30%] flex-1 items-center gap-0.5 rounded-xl border border-border bg-background-secondary px-3 py-2.5 active:bg-accent-soft ${canCreate ? '' : 'opacity-50'}`}
+            >
+              <Text className="text-base font-semibold text-foreground">{s.start.slice(11, 16)}</Text>
+              <Text className="text-xs text-success">{t.available(s.remaining)}</Text>
+            </Pressable>
+          ))}
+        </View>
       )}
-      {!canCreate && <Text>{t.readOnly}</Text>}
-    </>
+      {!canCreate && <Text className="text-muted">{t.readOnly}</Text>}
+    </Section>
+  );
+}
+
+/** One chosen step of the wizard (provider, activity, time), tappable to go back to it. */
+function Picked({
+  label,
+  value,
+  onPress,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  onPress: () => void;
+  disabled: boolean;
+}) {
+  const muted = useToneColor('muted');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 active:bg-surface-secondary"
+    >
+      <Icon name="checkCircle" color={useToneColor('success')} size={20} />
+      <View className="flex-1">
+        <Text className="text-xs text-muted">{label}</Text>
+        <Text className="text-base font-medium text-foreground">{value}</Text>
+      </View>
+      <Icon name="edit" color={muted} size={18} />
+    </Pressable>
   );
 }
 
 export function BookingForm({ agency = false }: { agency?: boolean }) {
   const { me } = useSession();
   const router = useRouter();
+  const params = useLocalSearchParams<{ providerId?: string; providerName?: string }>();
   const [provider, setProvider] = useState<Choice | null>(null);
+  // Opened from a provider's page (agencies): start at that provider's activities. Ignored while a request is being
+  // sent or awaits a retry, so the retry keeps sending what the screen shows.
+  const lockedRef = useRef(false);
+  useEffect(() => {
+    if (lockedRef.current) return;
+    if (agency && params.providerId && params.providerName) {
+      setProvider({ id: params.providerId, name: params.providerName });
+      setActivity(null);
+      setSlot(null);
+    }
+  }, [agency, params.providerId, params.providerName]);
   const [activity, setActivity] = useState<Choice | null>(null);
   const [day, setDay] = useState(todayInIstanbul);
   const [slot, setSlot] = useState<Slot | null>(null);
@@ -130,6 +182,7 @@ export function BookingForm({ agency = false }: { agency?: boolean }) {
   const today = todayInIstanbul();
   const canCreate = !!me?.permissions.includes('booking:create');
   const locked = busy || !!pending;
+  lockedRef.current = locked;
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const top = () => scroll.current?.scrollTo({ y: 0, animated: false });
   const back = () => {
@@ -216,17 +269,41 @@ export function BookingForm({ agency = false }: { agency?: boolean }) {
   return (
     <Screen>
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4 py-4 pb-12">
-          <Text type="h3" testID="booking-form-title">
-            {agency ? (provider ? t.requestTitle : messages.tabs.providers) : messages.tabs.newBooking}
-          </Text>
-          {(provider || activity) && (
-            <Button variant="ghost" isDisabled={locked} onPress={back}>
-              {t.back}
-            </Button>
+        <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4 pb-32">
+          <PageHeader testID="booking-form-title" title={agency ? t.requestTitle : messages.tabs.newBooking} />
+          {provider && (
+            <Picked
+              label={messages.detail.provider}
+              value={provider.name}
+              disabled={locked}
+              onPress={() => {
+                setSlot(null);
+                setActivity(null);
+                setProvider(null);
+                setError(null);
+              }}
+            />
           )}
-          {provider && <Text>{provider.name}</Text>}
-          {activity && <Text type="h4">{activity.name}</Text>}
+          {activity && (
+            <Picked
+              label={messages.detail.activity}
+              value={activity.name}
+              disabled={locked}
+              onPress={() => {
+                setSlot(null);
+                setActivity(null);
+                setError(null);
+              }}
+            />
+          )}
+          {slot && (
+            <Picked
+              label={messages.detail.time}
+              value={messages.detail.when(slot.start, slot.end)}
+              disabled={locked}
+              onPress={back}
+            />
+          )}
           {agency && !provider ? (
             <Options
               kind="providers"
@@ -249,23 +326,21 @@ export function BookingForm({ agency = false }: { agency?: boolean }) {
             />
           ) : !slot ? (
             <>
-              <Text type="h4">{t.day}</Text>
-              <Text>{t.dayLabel(day)}</Text>
-              <View className="flex-row gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  isDisabled={day <= today}
-                  onPress={() => {
-                    setDay(shiftDay(day, -1));
+              <Section title={t.day}>
+                <Text className="text-base font-medium text-foreground">{messages.dates.long(day)}</Text>
+                <DateStrip
+                  today={today}
+                  value={day}
+                  back={0}
+                  count={30}
+                  onChange={(d) => {
+                    setDay(d);
                     setError(null);
                   }}
-                >
-                  {t.previous}
-                </Button>
+                />
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="ghost"
                   testID="form-next-day"
                   isDisabled={day >= shiftDay(today, 90)}
                   onPress={() => {
@@ -275,7 +350,7 @@ export function BookingForm({ agency = false }: { agency?: boolean }) {
                 >
                   {t.next}
                 </Button>
-              </View>
+              </Section>
               <StartTimes
                 key={day}
                 path={base + '/activities/' + encodeURIComponent(activity.id) + '/availability/slots?date=' + day}
@@ -289,16 +364,20 @@ export function BookingForm({ agency = false }: { agency?: boolean }) {
             </>
           ) : (
             <>
-              <Text>
-                {messages.detail.when(slot.start, slot.end)} · {t.available(slot.remaining)}
-              </Text>
-              {field('units', t.units, 4, 'number-pad')}
-              {field('people', t.people, 5, 'number-pad')}
-              {field('name', t.guest, 120)}
-              {field('phone', t.phone, 40, 'phone-pad')}
-              {field('pickup', t.pickup, 500)}
-              {field('notes', t.notes, 2000)}
-              {agency ? field('reference', t.reference, 60) : field('total', t.total, 18, 'decimal-pad')}
+              <Section title={messages.detail.schedule}>
+                <Text className="text-sm text-success">{t.available(slot.remaining)}</Text>
+                <View className="flex-row gap-3">
+                  <View className="flex-1">{field('units', t.units, 4, 'number-pad')}</View>
+                  <View className="flex-1">{field('people', t.people, 5, 'number-pad')}</View>
+                </View>
+              </Section>
+              <Section title={messages.detail.guestSection}>
+                {field('name', t.guest, 120)}
+                {field('phone', t.phone, 40, 'phone-pad')}
+                {field('pickup', t.pickup, 500)}
+                {field('notes', t.notes, 2000)}
+                {agency ? field('reference', t.reference, 60) : field('total', t.total, 18, 'decimal-pad')}
+              </Section>
             </>
           )}
           {error && (
@@ -307,7 +386,7 @@ export function BookingForm({ agency = false }: { agency?: boolean }) {
             </Text>
           )}
           {slot && (
-            <Button testID="form-submit" isDisabled={busy || !canCreate} onPress={() => void submit()}>
+            <Button testID="form-submit" size="lg" isDisabled={busy || !canCreate} onPress={() => void submit()}>
               {pending ? messages.retry : agency ? t.request : t.create}
             </Button>
           )}

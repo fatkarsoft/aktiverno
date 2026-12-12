@@ -11,10 +11,14 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { HeroUINativeProvider } from 'heroui-native';
 import { useEffect } from 'react';
+import { Uniwind } from 'uniwind';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SessionProvider } from '@/lib/session';
 
 void SplashScreen.preventAutoHideAsync();
+
+// The app is light only (owner decision 2026-12-13, SPR-015-T009): the phone's dark setting does not change it.
+Uniwind.setTheme('light');
 
 /** Root: Inter (as on the web) must be loaded before HeroUI renders text (UI_GUIDELINES §5). */
 export default function RootLayout() {
@@ -30,7 +34,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <HeroUINativeProvider>
         <SessionProvider>
-          <StatusBar style="auto" />
+          <StatusBar style="dark" />
           <Stack screenOptions={{ headerShown: false }} />
         </SessionProvider>
       </HeroUINativeProvider>

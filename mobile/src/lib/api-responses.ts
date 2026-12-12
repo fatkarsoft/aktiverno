@@ -61,4 +61,116 @@ export interface ApiResponses {
     }[];
     nextCursor: string | null;
   };
+  '/dashboard':
+    | {
+        kind: 'PROVIDER';
+        today: string;
+        todayBookings: number;
+        todayPeople: number;
+        todayUnits: number;
+        todayRevenueMinor: number;
+        pendingDecisions: number;
+        next: {
+          id: string;
+          number: number;
+          status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
+          activityId: string;
+          activityName: string;
+          start: string;
+          end: string;
+          units: number;
+          participants: number;
+          leadGuestName: string;
+          leadGuestPhone: string;
+          pickupInfo: string | null;
+          notes: string | null;
+          agencyReference: string | null;
+          currency: string;
+          unitPriceMinor: number | null;
+          totalMinor: number | null;
+          createdAt: string;
+          cancelReason: string | null;
+          cancelledAt: string | null;
+          cancelSource: ('PROVIDER_CANCELLED' | 'PROVIDER_REJECTED' | 'AGENCY_CANCELLED' | 'HOLD_EXPIRED') | null;
+          providerId: string;
+          providerName: string;
+          agencyId: string | null;
+          agencyName: string | null;
+          holdExpiresAt: string | null;
+          version: number;
+          pendingChange: {
+            id: string;
+            start: string;
+            end: string;
+            units: number;
+            participants: number;
+            holdExpiresAt: string;
+            createdAt: string;
+          } | null;
+        }[];
+        week: {
+          date: string;
+          bookings: number;
+          people: number;
+          units: number;
+        }[];
+      }
+    | {
+        kind: 'AGENCY';
+        today: string;
+        upcomingBookings: number;
+        waiting: number;
+        next: {
+          id: string;
+          number: number;
+          status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
+          activityId: string;
+          activityName: string;
+          start: string;
+          end: string;
+          units: number;
+          participants: number;
+          leadGuestName: string;
+          leadGuestPhone: string;
+          pickupInfo: string | null;
+          notes: string | null;
+          agencyReference: string | null;
+          currency: string;
+          unitPriceMinor: number | null;
+          totalMinor: number | null;
+          createdAt: string;
+          cancelReason: string | null;
+          cancelledAt: string | null;
+          cancelSource: ('PROVIDER_CANCELLED' | 'PROVIDER_REJECTED' | 'AGENCY_CANCELLED' | 'HOLD_EXPIRED') | null;
+          providerId: string;
+          providerName: string;
+          agencyId: string | null;
+          agencyName: string | null;
+          holdExpiresAt: string | null;
+          version: number;
+          pendingChange: {
+            id: string;
+            start: string;
+            end: string;
+            units: number;
+            participants: number;
+            holdExpiresAt: string;
+            createdAt: string;
+          } | null;
+        }[];
+        week: {
+          date: string;
+          bookings: number;
+          people: number;
+          units: number;
+        }[];
+      };
+  '/providers': {
+    data: {
+      id: string;
+      name: string;
+      contactEmail: string | null;
+      contactPhone: string | null;
+    }[];
+  };
 }

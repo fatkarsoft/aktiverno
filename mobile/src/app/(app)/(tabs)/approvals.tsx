@@ -1,7 +1,9 @@
-import { Button, Card, Input, Label, Spinner, Text, TextField } from 'heroui-native';
+import { Button, Chip, Input, Label, Spinner, Text, TextField } from 'heroui-native';
 import { useCallback, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, RefreshControl, View } from 'react-native';
 import { Screen } from '@/components/screen';
+import { Icon } from '@/components/icon';
+import { EmptyState, IconButton, PageHeader, useToneColor } from '@/components/ui';
 import { messages, problemMessage } from '@/i18n';
 import { api, readApi, type ApiResult } from '@/lib/api';
 import { blankApprovalTotal, decisionRequest, type Decision } from '@/lib/approval';
@@ -102,17 +104,25 @@ export default function Approvals() {
       setBusy(false);
     }
   };
+  const muted = useToneColor('muted');
+  const warning = useToneColor('warning');
   return (
     <Screen>
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View className="flex-row items-center justify-between py-3">
-          <Text type="h3" testID="approvals-title">
-            {messages.tabs.approvals}
-          </Text>
-          <Button size="sm" variant="ghost" isDisabled={busy || refreshing} onPress={startRefresh}>
-            {t.refresh}
-          </Button>
-        </View>
+        <PageHeader
+          testID="approvals-title"
+          title={messages.tabs.approvals}
+          subtitle={data ? messages.home.pendingBanner(data.length) : undefined}
+          action={
+            <IconButton
+              icon="arrowPath"
+              label={t.refresh}
+              onPress={() => {
+                if (!busy && !refreshing) startRefresh();
+              }}
+            />
+          }
+        />
         {notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
         {error && <Text className="text-danger">{error}</Text>}
         <FlatList
@@ -121,7 +131,9 @@ export default function Approvals() {
           keyboardShouldPersistTaps="handled"
           contentContainerClassName="gap-3 pb-10"
           refreshControl={<RefreshControl refreshing={refreshing} enabled={!busy} onRefresh={startRefresh} />}
-          ListEmptyComponent={refreshing && !data ? <Spinner /> : error ? undefined : <Text>{t.empty}</Text>}
+          ListEmptyComponent={
+            refreshing && !data ? <Spinner /> : error ? undefined : <EmptyState icon="checkCircle" title={t.empty} />
+          }
           renderItem={({ item: b }) => {
             const change = b.pendingChange;
             const active = editor?.id === b.id && editor.version === b.version ? editor : null;
@@ -130,91 +142,108 @@ export default function Approvals() {
             // What a blank amount approves, computed like the server (shown before saving).
             const blankTotal = change ? blankApprovalTotal(b) : null;
             return (
-              <Card testID={'approval-' + b.number}>
-                <Card.Header>
-                  <Card.Title>
-                    #{b.number} · {change ? t.changeRequest : t.newRequest}
-                  </Card.Title>
-                  <Card.Description>
-                    {b.agencyName} · {b.activityName}
-                  </Card.Description>
-                </Card.Header>
-                <Card.Body className="gap-2">
-                  <Text>{b.leadGuestName}</Text>
-                  <Text>{change ? t.current : t.requested}</Text>
-                  <Text>{interval(b)}</Text>
+              <View
+                testID={'approval-' + b.number}
+                className="gap-3 rounded-2xl border border-border bg-surface p-4"
+                style={{ boxShadow: '0px 1px 2px rgba(10, 13, 18, 0.05)' }}
+              >
+                <View className="flex-row items-start justify-between gap-2">
+                  <View className="flex-1 gap-0.5">
+                    <Text className="text-base font-semibold text-foreground">{b.activityName}</Text>
+                    <Text className="text-sm text-muted">
+                      #{b.number} · {b.agencyName}
+                    </Text>
+                  </View>
+                  <Chip size="sm" variant="soft" color={change ? 'accent' : 'warning'}>
+                    {change ? t.changeRequest : t.newRequest}
+                  </Chip>
+                </View>
+                <View className="flex-row items-center gap-2">
+                  <Icon name="user" color={muted} size={16} />
+                  <Text className="text-sm text-foreground">{b.leadGuestName}</Text>
+                </View>
+                <View className="gap-2 rounded-xl bg-background-secondary p-3">
+                  <View className="gap-0.5">
+                    <Text className="text-xs text-muted">{change ? t.current : t.requested}</Text>
+                    <Text className={`text-sm ${change ? 'text-muted line-through' : 'font-medium text-foreground'}`}>
+                      {interval(b)}
+                    </Text>
+                  </View>
+                  {change && (
+                    <View className="gap-0.5">
+                      <Text className="text-xs text-muted">{t.requested}</Text>
+                      <Text className="text-sm font-medium text-foreground">{interval(change)}</Text>
+                    </View>
+                  )}
                   {b.totalMinor !== null && (
-                    <Text>
+                    <Text className="text-sm text-foreground">
                       {messages.detail.total} · {messages.detail.price(b.totalMinor, b.currency)}
                     </Text>
                   )}
-                  {change && (
-                    <>
-                      <Text>{t.requested}</Text>
-                      <Text>{interval(change)}</Text>
-                    </>
-                  )}
-                  {expiry && (
-                    <Text className="text-muted">
+                </View>
+                {expiry && (
+                  <View className="flex-row items-center gap-2">
+                    <Icon name="clock" color={warning} size={16} />
+                    <Text className="text-xs text-muted">
                       {t.holdUntil} · {messages.approvals.deadline(expiry)}
                     </Text>
-                  )}
-                  {active ? (
-                    <>
-                      <TextField isDisabled={busy}>
-                        <Label>{active.decision === 'approve' ? messages.form.total : t.reason}</Label>
-                        <Input
-                          testID="approval-input"
-                          editable={!busy}
-                          value={active.value}
-                          maxLength={active.decision === 'approve' ? 18 : 500}
-                          keyboardType={active.decision === 'approve' ? 'decimal-pad' : 'default'}
-                          onChangeText={(value) => {
-                            setEditor({ ...active, value });
-                            setValidation(null);
-                          }}
-                        />
-                      </TextField>
-                      {active.decision === 'approve' && blankTotal !== null && (
-                        <Text testID="approval-blank-total">
-                          {t.preserveRate(messages.detail.price(blankTotal, b.currency))}
-                        </Text>
-                      )}
-                      {validation && <Text className="text-danger">{validation}</Text>}
-                      <Button testID="approval-save" isDisabled={disabled} onPress={() => void submit(b)}>
-                        {t.save}
+                  </View>
+                )}
+                {active ? (
+                  <>
+                    <TextField isDisabled={busy}>
+                      <Label>{active.decision === 'approve' ? messages.form.total : t.reason}</Label>
+                      <Input
+                        testID="approval-input"
+                        editable={!busy}
+                        value={active.value}
+                        maxLength={active.decision === 'approve' ? 18 : 500}
+                        keyboardType={active.decision === 'approve' ? 'decimal-pad' : 'default'}
+                        onChangeText={(value) => {
+                          setEditor({ ...active, value });
+                          setValidation(null);
+                        }}
+                      />
+                    </TextField>
+                    {active.decision === 'approve' && blankTotal !== null && (
+                      <Text testID="approval-blank-total">
+                        {t.preserveRate(messages.detail.price(blankTotal, b.currency))}
+                      </Text>
+                    )}
+                    {validation && <Text className="text-danger">{validation}</Text>}
+                    <Button testID="approval-save" isDisabled={disabled} onPress={() => void submit(b)}>
+                      {t.save}
+                    </Button>
+                    <Button variant="ghost" isDisabled={busy} onPress={() => setEditor(null)}>
+                      {messages.detail.cancel}
+                    </Button>
+                  </>
+                ) : (
+                  <View className="flex-row gap-2">
+                    {me?.permissions.includes('booking:update') && (
+                      <Button
+                        testID={'approve-' + b.number}
+                        isDisabled={disabled}
+                        className="flex-1"
+                        onPress={() => open(b, 'approve')}
+                      >
+                        {t.approve}
                       </Button>
-                      <Button variant="ghost" isDisabled={busy} onPress={() => setEditor(null)}>
-                        {messages.detail.cancel}
+                    )}
+                    {me?.permissions.includes('booking:cancel') && (
+                      <Button
+                        testID={'reject-' + b.number}
+                        isDisabled={disabled}
+                        className="flex-1"
+                        variant="outline"
+                        onPress={() => open(b, 'reject')}
+                      >
+                        {t.reject}
                       </Button>
-                    </>
-                  ) : (
-                    <View className="flex-row gap-2">
-                      {me?.permissions.includes('booking:update') && (
-                        <Button
-                          testID={'approve-' + b.number}
-                          isDisabled={disabled}
-                          size="sm"
-                          onPress={() => open(b, 'approve')}
-                        >
-                          {t.approve}
-                        </Button>
-                      )}
-                      {me?.permissions.includes('booking:cancel') && (
-                        <Button
-                          testID={'reject-' + b.number}
-                          isDisabled={disabled}
-                          size="sm"
-                          variant="outline"
-                          onPress={() => open(b, 'reject')}
-                        >
-                          {t.reject}
-                        </Button>
-                      )}
-                    </View>
-                  )}
-                </Card.Body>
-              </Card>
+                    )}
+                  </View>
+                )}
+              </View>
             );
           }}
         />
