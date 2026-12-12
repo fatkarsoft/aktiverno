@@ -13,7 +13,10 @@ This folder is its own project (own `package.json` and `pnpm-lock.yaml`); the we
    (`pnpm start -c`): Metro caches the compiled styles by `src/global.css`, so new class names stay unstyled otherwise.
 3. iPhone: scan the QR code with the camera (Expo Go installed, same Wi-Fi as the computer).
    Android emulator: press `a` in the terminal (Android Studio emulator running, Expo Go is installed automatically).
-4. Sign in with a seeded account (`pnpm db:seed`, password = email), e.g. `organizasyon@aktiverno.test` (provider)
+4. Optional: `pnpm db:seed:demo` in the repository root adds sample bookings in every state (past, today, upcoming,
+   agency requests and change requests, cancellations), extra activities, a unit-tracked pool and unavailability
+   windows to the seeded organizations. It runs once per database.
+5. Sign in with a seeded account (`pnpm db:seed`, password = email), e.g. `organizasyon@aktiverno.test` (provider)
    or `acente@aktiverno.test` (agency).
 
 Expo Go shows its own floating developer-tools button (gear) on top of the app; it is not part of Aktiverno and is
