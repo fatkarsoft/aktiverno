@@ -7,10 +7,10 @@ _Last updated: 2026-12-13 (SPR-015-T009 mobile redesign phase 1) by Claude Code_
 | Current phase | Sprint 15 — Mobile app |
 | Current sprint | S15 |
 | Current task | SPR-015-T009 (mobile redesign + web parity, phase 1); T006 push delivery still pending the owner's EAS/FCM/APNs setup |
-| Branch | `feat/mobile-redesign-shell` |
+| Branch | `feat/mobile-operations` |
 
 ## Mobile redesign (SPR-015-T009…T012)
-Owner request 2026-12-13: light theme only, a more modern look, new bookings easier to reach, and everything a provider or agency can see and do on the web also in the app. Phase 1 (T009) adds the screen kit, the new tabs (Home, Bookings, centre "+", Approvals/Providers, Menu), the start page, day-by-day bookings with filters and search, and redesigned detail, approval and booking screens. Phases 2–4 (T010–T012) add booking edit/cancel/history, activities, resources, reports and settings.
+Owner request 2026-12-13: light theme only, a more modern look, new bookings easier to reach, and everything a provider or agency can see and do on the web also in the app. Phase 1 (T009) adds the screen kit, the new tabs (Home, Bookings, centre "+", Approvals/Providers, Menu), the start page, day-by-day bookings with filters and search, and redesigned detail, approval and booking screens. Phase 2 (T010, PR #63) adds booking edit/cancel/withdraw/history; phases 3–4 (T011/T012) add activities, resources, reports, organization, team and booking-rule settings from the Menu tab. Web-only for now: CSV exports, weekly calendar, support-access list.
 
 ## Mobile sign-in design
 The owner-requested sign-in refresh (SPR-015-T008) runs on the Android emulator with local Cappadocia artwork above a centered native script wordmark and a scrollable email/password form.

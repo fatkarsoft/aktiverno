@@ -1,6 +1,7 @@
 import { Text, useThemeColor } from 'heroui-native';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import { messages } from '@/i18n';
 import { Icon, type IconName } from './icon';
 
 /**
@@ -282,5 +283,37 @@ export function IconButton({
     >
       <Icon name={icon} color={color} size={20} />
     </Pressable>
+  );
+}
+
+/** Screen title row of pushed screens: back button, title and subtitle, optional trailing action. */
+export function SubHeader({
+  title,
+  subtitle,
+  onBack,
+  action,
+  testID,
+}: {
+  title: string;
+  subtitle?: string | null;
+  onBack: () => void;
+  action?: ReactNode;
+  testID?: string;
+}) {
+  return (
+    <View className="flex-row items-center gap-3 py-3">
+      <IconButton icon="back" label={messages.detail.back} testID="screen-back" onPress={onBack} />
+      <View className="flex-1">
+        <Text className="text-lg font-semibold text-foreground" testID={testID} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text className="text-xs text-muted" numberOfLines={1}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {action}
+    </View>
   );
 }

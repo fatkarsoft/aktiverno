@@ -35,7 +35,19 @@ T012 (settings: organization, team, booking settings).
 - Detail: actions section, inline cancel reason, history timeline (`GET /bookings/{id}/history`).
 - `DateStrip browse`: week arrows, month labels, scrolls to the selected day.
 - Verified: mobile `tsc` ✓, `expo export` iOS+Android ✓, `pnpm check` ✓ (39 files, 175 tests).
-- Next: T011 (activities, resources, reports), T012 (settings).
+- Merged as PR #63 (`361fdfb`); Codex P2 (another day without a time) fixed before merge.
+
+## Mobile parity phases 3–4 (2026-12-13, Claude Code) — SPR-015-T011/T012 IN_PROGRESS
+- Branch `feat/mobile-operations`. Screens under `mobile/src/app/(app)/manage/`, reached from the Menu tab
+  (Yönetim: activities, resources, reports; Ayarlar: organization, team, booking rules, web panel). Guards in
+  `(app)/_layout.tsx`: provider operations need an active provider membership; reports `report:read` or
+  `report:read-own`; organization and team any active member. Write buttons follow the same permissions as the web.
+- Response types in `lib/manage.ts` mirror the server views (no OpenAPI schemas for them yet); pure helpers in
+  `lib/manage-format.ts` (opening-hours check, Turkish date-time ↔ wall time, report presets) are unit-tested.
+- Team: the set-password link is shown once and shared with the OS share sheet; it is never logged.
+- Verified: mobile `tsc` ✓, `expo export` iOS + Android ✓, `pnpm check` ✓ (40 files, 178 tests).
+- Not covered on mobile (web only): CSV exports, the weekly calendar view, support-access list.
+- Next: owner device check in Codex; follow-ups from that.
 
 ## Sign-in illustration clearance (SPR-015-T008)
 PR #60 merged at `71fd596`. No bot commits in the ten inspected at startup. The illustration and signature occupy separate rows so the wordmark cannot cover the ATV. `pnpm --dir mobile typecheck` and Android Maestro `01-smoke-sign-in-screen.yaml` passed. Verified both wheels, rider and balloon in `mobile/e2e-results/signature-spacing/login.png`. Next: merge after CI and review.
