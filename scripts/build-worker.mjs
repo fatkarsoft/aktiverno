@@ -9,6 +9,7 @@ await build({
     worker: 'src/worker/index.ts',
     'create-platform-admin': 'src/cli/create-platform-admin.ts',
     'seed-dev': 'src/cli/seed-dev.ts', // development only; not copied into the image
+    'seed-demo': 'src/cli/seed-demo.ts', // development only: sample bookings for every screen state
   },
   outdir: 'dist',
   outExtension: { '.js': '.mjs' },

@@ -5,6 +5,7 @@ Format based on Keep a Changelog. Versions follow SemVer once the application is
 ## [Unreleased]
 
 ### Changed
+- 2026-12-13: `pnpm db:seed:demo` (development only): sample data for every screen state on the `pnpm db:seed` organizations, through the normal use cases; no new users. (owner request)
 - 2026-12-13: Mobile management and settings: providers manage activities (details, duration, opening hours, sold pool, status), resource pools (units, unavailability windows) and read reports (revenue, breakdowns, occupancy); everyone gets organization details, team members (add with a set-password link, roles, removal) and providers their booking rules, all from the Menu tab. (SPR-015-T011, T012)
 - 2026-12-13: Mobile booking actions: edit a booking (day, time, vehicles, people, guest, provider's total), cancel with a reason, withdraw an agency change request, and a history timeline on the booking screen; the bookings list can browse any week. (SPR-015-T010)
 - 2026-12-13: Mobile redesign, phase 1: the app is always light; new tabs Home, Bookings, a raised "+" for a new booking or request, Approvals (providers) or Providers (agencies), and Menu (account, organization, web panel, sign-out). A start page with today's figures, the coming week and the next bookings; bookings for any day with status filters and search; redesigned booking detail, approval cards and booking wizard. `GET /dashboard` and `GET /providers` now document their response shapes in OpenAPI. (SPR-015-T009)

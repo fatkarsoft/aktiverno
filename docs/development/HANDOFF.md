@@ -58,6 +58,15 @@ Branch `feat/mobile-signature` from PR #59. No bot-authored commits in the ten i
 ## Mobile sign-in refresh (2026-12-12, SPR-015-T008)
 Branch `feat/mobile-sign-in-design` started at `c96277a`; no review-bot commits in the last ten at startup. The bundled illustration and native form use the existing Turkish catalogue, theme and account provisioning. No server changes, new packages or migrations. Verified with `pnpm --dir mobile typecheck`, `pnpm --dir mobile export` (iOS and Android), and `maestro test` on Android API 35. Flow 01 passed. Flow 02 initially exposed the keyboard covering the password field; the illustration now collapses during keyboard entry, and the targeted flow 02 rerun passed. Local reports and screenshots: `mobile/e2e-results/signin-redesign/`. Next: review and merge PR #59 when required checks pass.
 
+## Demo data (2026-12-13)
+`pnpm db:seed:demo` (`src/cli/seed-demo.ts`, bundled by `scripts/build-worker.mjs`) adds samples to the seeded
+organizations through the use cases: extra activities (active, draft with readiness issues, archived), a unit-tracked
+buggy pool (one unit retired), three unavailability windows, and ~180 bookings: 30 days back (completed, no-show,
+unclosed, cancelled; made 45 days ahead and moved back), today, and 14 days ahead with every agency request and change
+state (pending, confirmed, rejected, cancelled, expired; change pending/approved/rejected). Runs once (guard: activity
+"ATV Gece Turu"). Verified on a scratch database: `pnpm db:seed` then `db:seed:demo` → 183 bookings, 1 expected skip
+(Buggy closed on Sundays); second run stops at the guard.
+
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
 - Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.
