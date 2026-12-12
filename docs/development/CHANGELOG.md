@@ -5,6 +5,7 @@ Format based on Keep a Changelog. Versions follow SemVer once the application is
 ## [Unreleased]
 
 ### Changed
+- 2026-12-13: Mobile booking actions: edit a booking (day, time, vehicles, people, guest, provider's total), cancel with a reason, withdraw an agency change request, and a history timeline on the booking screen; the bookings list can browse any week. (SPR-015-T010)
 - 2026-12-13: Mobile redesign, phase 1: the app is always light; new tabs Home, Bookings, a raised "+" for a new booking or request, Approvals (providers) or Providers (agencies), and Menu (account, organization, web panel, sign-out). A start page with today's figures, the coming week and the next bookings; bookings for any day with status filters and search; redesigned booking detail, approval cards and booking wizard. `GET /dashboard` and `GET /providers` now document their response shapes in OpenAPI. (SPR-015-T009)
 - 2026-12-11: Mobile push notifications: the app registers the phone after sign-in and the server sends the same booking events as the emails (booking number only); tapping opens the booking. Needs the owner's Expo/Firebase/Apple setup before phones receive them. (SPR-015-T006)
 - 2026-12-10: Mobile app planned (ADR-0017): React Native + Expo app for provider staff, managers and agency sales (today's bookings, booking form, approvals, push notifications), styled with HeroUI Native to match the web design. Nothing built yet. (S15 plan)

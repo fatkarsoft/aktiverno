@@ -129,7 +129,7 @@ export default function Bookings() {
         </View>
       ) : (
         <View className="mb-3 gap-3">
-          <DateStrip today={today} value={day} onChange={setDay} back={7} count={30} />
+          <DateStrip today={today} value={day} onChange={setDay} back={3} count={21} browse />
           <ChipRow options={FILTERS} value={filter} onChange={setFilter} testID="filter" />
         </View>
       )}
