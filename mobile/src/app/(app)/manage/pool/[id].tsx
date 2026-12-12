@@ -9,7 +9,7 @@ import { Screen } from '@/components/screen';
 import { messages, problemMessage } from '@/i18n';
 import { api } from '@/lib/api';
 import { useRead, type PoolView, type UnavailabilityView, type UnitView } from '@/lib/manage';
-import { turkishFromWall, wallFromTurkish } from '@/lib/manage-format';
+import { turkishFromIso, wallFromTurkish } from '@/lib/manage-format';
 import { useSession } from '@/lib/session';
 
 const t = messages.manage.resources;
@@ -232,7 +232,7 @@ export default function PoolScreen() {
               <View key={w.id} className="flex-row items-start gap-3 border-t border-border pt-3">
                 <View className="flex-1 gap-0.5">
                   <Text className="text-sm font-medium text-foreground">
-                    {turkishFromWall(w.startsAt)} – {turkishFromWall(w.endsAt)}
+                    {turkishFromIso(w.startsAt)} – {turkishFromIso(w.endsAt)}
                   </Text>
                   <Text className="text-xs text-muted">
                     {t.reasons[w.reason]} · {w.unitCode ?? `${w.quantity} ${t.quantity.toLocaleLowerCase('tr-TR')}`}

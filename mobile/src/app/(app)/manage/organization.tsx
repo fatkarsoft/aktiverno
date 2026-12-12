@@ -18,7 +18,9 @@ export default function OrganizationSettings() {
   const router = useRouter();
   const { me, reload } = useSession();
   const canEdit = !!me?.permissions.includes('organization:update');
-  const { data, error, acceptWrite } = useRead<OrganizationView>('/organization');
+  // `GET /organization` answers `{ organization, membership }`.
+  const { data: read, error, acceptWrite } = useRead<{ organization: OrganizationView }>('/organization');
+  const data = read?.organization ?? null;
   const [form, setForm] = useState(empty);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
@@ -51,7 +53,7 @@ export default function OrganizationSettings() {
     });
     setBusy(false);
     if (!result.ok) return setMessage({ text: problemMessage(result.problem), ok: false });
-    acceptWrite(result.data.organization);
+    acceptWrite({ organization: result.data.organization });
     setMessage({ text: messages.manage.saved, ok: true });
     // The name shows in the app's header and menu.
     void reload();

@@ -60,3 +60,23 @@ export function presetRange(
       return { from: today, to: shiftDay(today, 29) };
   }
 }
+
+/** A UTC instant from the API (`2026-12-13T06:00:00.000Z`) as `13.12.2026 09:00` in Europe/Istanbul. */
+export function turkishFromIso(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Istanbul',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(date)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts.day}.${parts.month}.${parts.year} ${parts.hour}:${parts.minute}`;
+}
