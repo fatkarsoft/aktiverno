@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router';
 import { Button, Input, Label, Text, TextField } from 'heroui-native';
-import { type ComponentRef, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Screen } from '@/components/screen';
 import { errorMessage, messages } from '@/i18n';
@@ -17,6 +17,15 @@ export default function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const passwordInput = useRef<ComponentRef<typeof Input>>(null);
   const submitting = useRef(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   if (signedIn) return <Redirect href="/" />;
 
@@ -41,7 +50,7 @@ export default function SignIn() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1">
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
@@ -62,12 +71,14 @@ export default function SignIn() {
               </View>
               <Text className="font-semibold text-xl">{messages.appName}</Text>
             </View>
-            <Image
-              source={require('../../assets/cappadocia.jpg')}
-              accessible={false}
-              style={{ width: '100%', height: undefined, aspectRatio: 2.35, borderRadius: 16 }}
-              resizeMode="cover"
-            />
+            {!keyboardOpen && (
+              <Image
+                source={require('../../assets/cappadocia.jpg')}
+                accessible={false}
+                style={{ width: '100%', height: undefined, aspectRatio: 2.35, borderRadius: 16 }}
+                resizeMode="cover"
+              />
+            )}
             <View className="gap-1">
               <Text type="h3" accessibilityRole="header">
                 {messages.signIn.title}
