@@ -7,6 +7,9 @@ Codex — SPR-015-T005 mobile provider decisions). The owner confirmed Turkish f
 ## Current Branch
 `feat/mobile-push` from `main` `847a793` (PR #57 merged).
 
+## Centered sign-in signature (SPR-015-T008 follow-up)
+Branch `feat/mobile-signature` from PR #59. No bot-authored commits in the ten inspected at startup. The wordmark overlaps the illustration and uses the platform script face. Headings are centered and input labels keep their leading alignment. Android Maestro flows 01 and 02 passed (2/2), and the screenshot was visually inspected. `pnpm --dir mobile typecheck` passed. The first local export process terminated unexpectedly. `pnpm --dir mobile exec expo export --platform ios --platform android --max-workers 1 --output-dir dist` passed. Local evidence: `mobile/e2e-results/signature/`. Physical iOS rendering was not checked. Next: merge when CI and review pass.
+
 ## Mobile sign-in refresh (2026-12-12, SPR-015-T008)
 Branch `feat/mobile-sign-in-design` started at `c96277a`; no review-bot commits in the last ten at startup. The bundled illustration and native form use the existing Turkish catalogue, theme and account provisioning. No server changes, new packages or migrations. Verified with `pnpm --dir mobile typecheck`, `pnpm --dir mobile export` (iOS and Android), and `maestro test` on Android API 35. Flow 01 passed. Flow 02 initially exposed the keyboard covering the password field; the illustration now collapses during keyboard entry, and the targeted flow 02 rerun passed. Local reports and screenshots: `mobile/e2e-results/signin-redesign/`. Next: review and merge PR #59 when required checks pass.
 

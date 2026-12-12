@@ -1,8 +1,7 @@
 import { Redirect } from 'expo-router';
 import { Button, Input, Label, Text, TextField } from 'heroui-native';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, Text as NativeText, View } from 'react-native';
 import { Screen } from '@/components/screen';
 import { errorMessage, messages } from '@/i18n';
 import { authClient } from '@/lib/auth-client';
@@ -37,7 +36,7 @@ export default function SignIn() {
     try {
       const result = await authClient.signIn.email({ email: email.trim(), password });
       if (result.error) {
-        if (__DEV__) console.warn(`[auth] sign-in → ${result.error.status} ${result.error.code ?? ''}`);
+        if (__DEV__) console.warn(`[auth] sign-in â†’ ${result.error.status} ${result.error.code ?? ''}`);
         setError(errorMessage(result.error.code));
       }
     } catch {
@@ -55,35 +54,34 @@ export default function SignIn() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
         >
-          <View className="w-full max-w-lg self-center gap-5 px-1 py-6">
-            <View className="flex-row items-center gap-2">
-              <View className="size-8 items-center justify-center rounded-lg bg-accent">
-                <Svg width={32} height={32} viewBox="0 0 32 32" accessible={false}>
-                  <Path
-                    d="M9 23 16 9l7 14M12 18h8"
-                    fill="none"
-                    stroke="white"
-                    strokeWidth={2.5}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </Svg>
+          <View className="w-full max-w-md self-center gap-5 px-2 py-5">
+            <View className="items-center">
+              {!keyboardOpen && (
+                <Image
+                  source={require('../../assets/cappadocia.jpg')}
+                  accessible={false}
+                  style={{ width: '100%', height: undefined, aspectRatio: 2.35, borderRadius: 20 }}
+                  resizeMode="cover"
+                />
+              )}
+              <View className={keyboardOpen ? 'self-center' : '-mt-5 self-center rounded-full bg-background px-6'}>
+                <NativeText
+                  className="text-center text-accent"
+                  style={{
+                    fontFamily: Platform.select({ ios: 'Snell Roundhand', android: 'cursive', default: 'cursive' }),
+                    fontSize: keyboardOpen ? 32 : 46,
+                    paddingHorizontal: 4,
+                  }}
+                >
+                  {messages.appName}
+                </NativeText>
               </View>
-              <Text className="font-semibold text-xl">{messages.appName}</Text>
             </View>
-            {!keyboardOpen && (
-              <Image
-                source={require('../../assets/cappadocia.jpg')}
-                accessible={false}
-                style={{ width: '100%', height: undefined, aspectRatio: 2.35, borderRadius: 16 }}
-                resizeMode="cover"
-              />
-            )}
-            <View className="gap-1">
-              <Text type="h3" accessibilityRole="header">
+            <View className="items-center gap-1">
+              <Text type="h3" accessibilityRole="header" className="text-center">
                 {messages.signIn.title}
               </Text>
-              <Text className="text-muted">{messages.signIn.subtitle}</Text>
+              <Text className="text-center text-muted">{messages.signIn.subtitle}</Text>
             </View>
             <View className="gap-4">
               <TextField isRequired>
@@ -117,7 +115,7 @@ export default function SignIn() {
                 />
               </TextField>
               {error ? (
-                <Text testID="sign-in-error" accessibilityLiveRegion="polite" className="text-danger">
+                <Text testID="sign-in-error" accessibilityLiveRegion="polite" className="text-center text-danger">
                   {error}
                 </Text>
               ) : null}
