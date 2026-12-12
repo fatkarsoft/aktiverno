@@ -2,6 +2,7 @@ import { Redirect, Tabs } from 'expo-router';
 import type { TabsScreenOptions } from 'expo-router/js-tabs';
 import { useThemeColor } from 'heroui-native';
 import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/icon';
 import { MessageScreen } from '@/components/message-screen';
 import { messages } from '@/i18n';
@@ -21,7 +22,7 @@ function options(name: TabName): TabsScreenOptions {
   return {
     title: messages.tabs[name],
     tabBarButtonTestID: 'tab-' + name,
-    tabBarIcon: ({ color }) => <Icon name={ICON[name]} color={color ?? undefined} size={24} />,
+    tabBarIcon: ({ color }) => <Icon name={ICON[name]} color={color ?? undefined} size={26} />,
   };
 }
 
@@ -31,6 +32,7 @@ function options(name: TabName): TabsScreenOptions {
  */
 export default function WorkspaceTabs() {
   const { me } = useSession();
+  const insets = useSafeAreaInsets();
   const [accent, accentForeground, muted, surface, border] = useThemeColor([
     'accent',
     'accent-foreground',
@@ -55,8 +57,16 @@ export default function WorkspaceTabs() {
         headerShown: false,
         tabBarActiveTintColor: accent,
         tabBarInactiveTintColor: muted,
-        tabBarStyle: { backgroundColor: surface, borderTopColor: border, height: undefined },
-        tabBarLabelStyle: { fontFamily: 'Inter_500Medium', fontSize: 11 },
+        // Room for the icon and its label above the home indicator: 64 pt plus the bottom safe area.
+        tabBarStyle: {
+          backgroundColor: surface,
+          borderTopColor: border,
+          height: 64 + insets.bottom,
+          paddingTop: 8,
+          paddingBottom: Math.max(insets.bottom, 8),
+        },
+        tabBarItemStyle: { paddingVertical: 2 },
+        tabBarLabelStyle: { fontFamily: 'Inter_500Medium', fontSize: 12, marginTop: 2 },
       }}
     >
       <Tabs.Screen name="home" options={options('home')} />
@@ -80,10 +90,10 @@ export default function WorkspaceTabs() {
                 className="items-center justify-center"
               >
                 <View
-                  className="size-14 items-center justify-center rounded-full bg-accent"
-                  style={{ marginTop: -22, boxShadow: '0px 6px 16px rgba(127, 86, 217, 0.35)' }}
+                  className="size-16 items-center justify-center rounded-full border-4 border-surface bg-accent"
+                  style={{ marginTop: -30, boxShadow: '0px 6px 16px rgba(127, 86, 217, 0.35)' }}
                 >
-                  <Icon name="plus" color={accentForeground} size={28} strokeWidth={2.25} />
+                  <Icon name="plus" color={accentForeground} size={30} strokeWidth={2.25} />
                 </View>
               </Pressable>
             ),
