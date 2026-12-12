@@ -7,6 +7,9 @@ Codex — SPR-015-T005 mobile provider decisions). The owner confirmed Turkish f
 ## Current Branch
 `feat/mobile-push` from `main` `847a793` (PR #57 merged).
 
+## Mobile sign-in refresh (2026-12-12, SPR-015-T008)
+Branch `feat/mobile-sign-in-design` started at `c96277a`; no review-bot commits in the last ten at startup. The bundled illustration and native form use the existing Turkish catalogue, theme and account provisioning. No server changes, new packages or migrations. Mobile typecheck and Android Maestro smoke passed.
+
 ## Working Agreement (owner, 2026-12-08)
 - "Seçenek A": the agent develops, opens PRs and merges them itself; the owner is asked only for important decisions.
 - Merge rule: CI green and no open P1/security finding → merge; P2/P3 answered and collected into the next PR.

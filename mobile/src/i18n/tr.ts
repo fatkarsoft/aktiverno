@@ -3,7 +3,9 @@ export const tr = {
   appName: 'Aktiverno',
   signIn: {
     title: 'Hesabınıza giriş yapın',
-    subtitle: 'Tekrar hoş geldiniz! Lütfen bilgilerinizi girin.',
+    subtitle: 'Aktiverno hesabınızla devam edin.',
+    emailPlaceholder: 'ornek@sirket.com',
+    submitting: 'Giriş yapılıyor…',
     email: 'E-posta',
     password: 'Şifre',
     submit: 'Giriş yap',
