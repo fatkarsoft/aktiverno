@@ -19,7 +19,7 @@ export default function Activities() {
   const router = useRouter();
   const { me } = useSession();
   const canManage = !!me?.permissions.includes('activity:manage');
-  const { data, error, refreshing, refresh } = useRead<{ data: ActivityView[] }>('/activities');
+  const { data, error, pulling, pull } = useRead<{ data: ActivityView[] }>('/activities');
   const [creating, setCreating] = useState(false);
   const [type, setType] = useState('');
   const [name, setName] = useState('');
@@ -63,7 +63,7 @@ export default function Activities() {
             keyExtractor={(a) => a.id}
             keyboardShouldPersistTaps="handled"
             contentContainerClassName="gap-3 pb-10"
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+            refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} />}
             ListHeaderComponent={
               <View className="gap-3">
                 {error && <Text className="text-danger">{error}</Text>}

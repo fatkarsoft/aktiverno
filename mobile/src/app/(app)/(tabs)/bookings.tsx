@@ -85,7 +85,7 @@ export default function Bookings() {
     [day, filter, searching, query, validQuery],
   );
   // A new day, filter or search changes `load`, and the hook reads again.
-  const { data, error, refreshing, refresh } = useBookingRead(load);
+  const { data, error, pulling, pull } = useBookingRead(load);
 
   const subtitle = useMemo(
     () => (searching ? t.searchResults : `${messages.dates.long(day)}${data ? ' · ' + t.count(data.length) : ''}`),
@@ -143,7 +143,7 @@ export default function Bookings() {
           keyExtractor={(b) => b.id}
           contentContainerClassName="gap-3 pb-10"
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+          refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} />}
           ListHeaderComponent={error ? <Text className="text-danger">{error}</Text> : undefined}
           ListEmptyComponent={
             error ? undefined : searching ? (

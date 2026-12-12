@@ -48,7 +48,7 @@ type Editor = { id: string; version: number; decision: Decision; value: string }
 
 export default function Approvals() {
   const { me } = useSession();
-  const { data, error, refreshing, refresh, refreshIfFocused, acceptWrite } = useBookingRead(loadQueue);
+  const { data, error, refreshing, refreshIfFocused, acceptWrite, pulling, pull } = useBookingRead(loadQueue);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [validation, setValidation] = useState<string | null>(null);
@@ -62,8 +62,8 @@ export default function Approvals() {
   const startRefresh = useCallback(() => {
     setEditor(null);
     setValidation(null);
-    void refresh();
-  }, [refresh]);
+    void pull();
+  }, [pull]);
   const submit = async (b: Booking) => {
     if (!editor || editor.id !== b.id || editor.version !== b.version || sending.current || error || refreshing) return;
     const request = decisionRequest(b, editor.decision, editor.value);
@@ -130,7 +130,7 @@ export default function Approvals() {
           keyExtractor={(b) => b.id}
           keyboardShouldPersistTaps="handled"
           contentContainerClassName="gap-3 pb-10"
-          refreshControl={<RefreshControl refreshing={refreshing} enabled={!busy} onRefresh={startRefresh} />}
+          refreshControl={<RefreshControl refreshing={pulling} enabled={!busy} onRefresh={startRefresh} />}
           ListEmptyComponent={
             refreshing && !data ? <Spinner /> : error ? undefined : <EmptyState icon="checkCircle" title={t.empty} />
           }

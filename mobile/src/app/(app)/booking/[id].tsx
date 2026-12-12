@@ -85,7 +85,7 @@ function BookingDetail({ id }: { id: string }) {
     },
     [path],
   );
-  const { data, error, refreshing, refresh, acceptWrite } = useBookingRead(load);
+  const { data, error, refreshing, refresh, acceptWrite, pulling, pull } = useBookingRead(load);
   const booking = data?.booking;
   const clockOffset = data?.clockOffset ?? 0;
   const [busy, setBusy] = useState(false);
@@ -187,7 +187,7 @@ function BookingDetail({ id }: { id: string }) {
       <ScrollView
         contentContainerClassName="gap-5 pb-12"
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} />}
       >
         {error && (
           <>

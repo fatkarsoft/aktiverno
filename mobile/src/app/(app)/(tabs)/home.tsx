@@ -56,7 +56,7 @@ export default function Home() {
   const member = me ? activeMembership(me) : undefined;
   const router = useRouter();
   const load = useCallback((signal: AbortSignal) => readApi('/dashboard', undefined, signal), []);
-  const { data, error, refreshing, refresh } = useBookingRead(load);
+  const { data, error, pulling, pull } = useBookingRead(load);
   const warning = useToneColor('warning');
   const tabs = member && me ? workspaceTabs(member.kind, me.permissions) : null;
   const agency = member?.kind === 'AGENCY';
@@ -69,7 +69,7 @@ export default function Home() {
       <ScrollView
         contentContainerClassName="gap-5 pb-10"
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} />}
       >
         <PageHeader
           testID="home-title"

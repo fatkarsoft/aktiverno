@@ -69,7 +69,7 @@ export default function Menu() {
     {
       href: '/manage/organization',
       icon: 'building',
-      title: messages.manage.organization.title,
+      title: messages.manage.organization.title[member.kind],
       subtitle: messages.manage.organization.subtitle,
       testID: 'menu-organization',
     },
@@ -77,7 +77,7 @@ export default function Menu() {
       href: '/manage/team',
       icon: 'users',
       title: messages.manage.team.title,
-      subtitle: messages.manage.team.subtitle,
+      subtitle: messages.manage.team.subtitle[member.kind],
       testID: 'menu-team',
     },
     ...(provider

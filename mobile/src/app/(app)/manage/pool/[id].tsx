@@ -125,7 +125,7 @@ export default function PoolScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerClassName="gap-5 pb-16"
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={pool.refreshing} onRefresh={() => void pool.refresh()} />}
+          refreshControl={<RefreshControl refreshing={pool.pulling} onRefresh={() => void pool.pull()} />}
         >
           {message && <Text className={message.ok ? 'text-success' : 'text-danger'}>{message.text}</Text>}
           <Section title={messages.manage.activities.general}>
