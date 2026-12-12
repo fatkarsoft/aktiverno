@@ -27,6 +27,9 @@ export default function SignedInLayout() {
       <Stack.Protected guard={activeMembership(me)?.status === 'ACTIVE' && me.permissions.includes('booking:read')}>
         <Stack.Screen name="booking/[id]" />
       </Stack.Protected>
+      <Stack.Protected guard={activeMembership(me)?.status === 'ACTIVE' && me.permissions.includes('booking:update')}>
+        <Stack.Screen name="booking-edit/[id]" />
+      </Stack.Protected>
       <Stack.Protected guard={destination === 'web-only'}>
         <Stack.Screen name="web-only" />
       </Stack.Protected>

@@ -23,7 +23,19 @@ T012 (settings: organization, team, booking settings).
   `tab-newBooking`. Not run here (the owner tests in Codex).
 - Verified: `pnpm --dir mobile exec tsc --noEmit` ✓, `expo export` iOS + Android ✓, root `pnpm check` ✓ (38 files,
   172 tests), `pnpm mobile:api --check` ✓.
-- Next: merge on green CI; then T010.
+- Merged as PR #62 (`979fe5f`). Codex P2s (pending request vs. provider shortcut; day link leaves search) fixed
+  before merge; Inkspect P2 (day picker range) answered and fixed in T010.
+
+## Mobile parity phase 2 (2026-12-13, Claude Code) — SPR-015-T010 IN_PROGRESS
+- Branch `feat/mobile-booking-actions`. `lib/booking-actions.ts` mirrors the web detail rules (edit before the start;
+  cancel until the end — agencies always, providers confirmed only; withdraw change; provider decisions go to Approvals).
+- `app/(app)/booking-edit/[id].tsx`: day strip + start times (`&bookingId=` so its own vehicles count as free), vehicles,
+  people, guest fields, provider total on confirmed bookings (a typed total replaces the rate). PATCH sends only the
+  changed slot fields with `expectedVersion`; 412/`SLOT_CHANGED` reloads.
+- Detail: actions section, inline cancel reason, history timeline (`GET /bookings/{id}/history`).
+- `DateStrip browse`: week arrows, month labels, scrolls to the selected day.
+- Verified: mobile `tsc` ✓, `expo export` iOS+Android ✓, `pnpm check` ✓ (39 files, 175 tests).
+- Next: T011 (activities, resources, reports), T012 (settings).
 
 ## Sign-in illustration clearance (SPR-015-T008)
 PR #60 merged at `71fd596`. No bot commits in the ten inspected at startup. The illustration and signature occupy separate rows so the wordmark cannot cover the ATV. `pnpm --dir mobile typecheck` and Android Maestro `01-smoke-sign-in-screen.yaml` passed. Verified both wheels, rider and balloon in `mobile/e2e-results/signature-spacing/login.png`. Next: merge after CI and review.
