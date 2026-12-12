@@ -5,7 +5,25 @@ Claude Code (Opus 5.5), 2026-12-11, continuing SPR-015-T005 after OpenAI Codex r
 Codex — SPR-015-T005 mobile provider decisions). The owner confirmed Turkish for the current release and catalogue-based support for future languages.
 
 ## Current Branch
-`feat/mobile-push` from `main` `847a793` (PR #57 merged).
+`feat/mobile-redesign-shell` from `main` `8693ecc` (PRs #59–#61 merged by Codex). No review-bot commits in the last ten.
+
+## Mobile redesign phase 1 (2026-12-13, Claude Code) — SPR-015-T009 IN_PROGRESS
+Owner request: light theme only; web parity for providers and agencies; new booking easier to reach; modern lists and
+detail screens; settings in the app. Split into T009 (this PR: shell, kit, home, bookings, detail, approvals, wizard,
+providers list, menu), T010 (booking edit/cancel/history/change requests), T011 (activities, resources, reports),
+T012 (settings: organization, team, booking settings).
+- Light only: `mobile/app.json` `userInterfaceStyle: light`, `Uniwind.setTheme('light')`, `StatusBar style="dark"`.
+- Kit: `components/ui.tsx`, `booking-card.tsx`, `date-strip.tsx`, `icon.tsx` (Heroicons generated from the npm package);
+  `tab-icon.tsx`, `upcoming-tab.tsx` and the `requests` placeholder tab removed.
+- Tabs: `home`, `bookings`, `new-booking` (raised centre "+", testID `tab-newBooking`), `approvals` | `providers`, `menu`.
+  `workspaceTabs` returns `{ newBooking, approvals, providers }`; agencies need `booking:create` + `availability:read`.
+- Server: OpenAPI response schemas for `GET /dashboard` and `GET /providers` (no behavior change); `pnpm mobile:api`
+  now also generates their types.
+- Maestro: sign-out goes through `tab-menu`; flows wait for `home-title`; agency flow checks `providers-title` and
+  `tab-newBooking`. Not run here (the owner tests in Codex).
+- Verified: `pnpm --dir mobile exec tsc --noEmit` ✓, `expo export` iOS + Android ✓, root `pnpm check` ✓ (38 files,
+  172 tests), `pnpm mobile:api --check` ✓.
+- Next: merge on green CI; then T010.
 
 ## Sign-in illustration clearance (SPR-015-T008)
 PR #60 merged at `71fd596`. No bot commits in the ten inspected at startup. The illustration and signature occupy separate rows so the wordmark cannot cover the ATV. `pnpm --dir mobile typecheck` and Android Maestro `01-smoke-sign-in-screen.yaml` passed. Verified both wheels, rider and balloon in `mobile/e2e-results/signature-spacing/login.png`. Next: merge after CI and review.
@@ -26,7 +44,7 @@ Branch `feat/mobile-sign-in-design` started at `c96277a`; no review-bot commits 
   tell the owner explicitly each time. The agent cannot reach the owner's local PostgreSQL.
 
 ## Current Task
-SPR-015-T005: provider decision queue for pending agency bookings and requested changes. Approval and rejection follow effective permissions. All four decision endpoints accept an optional expectedVersion and verify it after locking the tenant-scoped booking. Mobile submits the reviewed version; existing callers can omit it. No new packages or database migration. Device verification uses a separately migrated and seeded local database.
+SPR-015-T009 (mobile redesign phase 1), then T010–T012. Previous: SPR-015-T005: provider decision queue for pending agency bookings and requested changes. Approval and rejection follow effective permissions. All four decision endpoints accept an optional expectedVersion and verify it after locking the tenant-scoped booking. Mobile submits the reviewed version; existing callers can omit it. No new packages or database migration. Device verification uses a separately migrated and seeded local database.
 
 ## M5 checkpoint (2026-12-11, Claude Code) — SPR-015-T006 IN_PROGRESS
 - Server: `push_device` (identity; migration `20261210223551_push_devices`, cascades with user and session),

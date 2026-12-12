@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: Agency - sign in, see own bookings for today, sign out
+name: Agency - sign in, start page, bookings, providers, new request, sign out
 tags: [smoke]
 ---
 - runFlow: subflows/open-fresh.yaml
@@ -9,9 +9,13 @@ tags: [smoke]
       EMAIL: ${AGENCY_EMAIL}
       PASSWORD: ${AGENCY_PASSWORD}
 - extendedWaitUntil:
-    visible: 'Bugünkü randevularım'
+    visible: { id: home-title }
     timeout: 20000
 - assertNotVisible: 'Bir şeyler ters gitti. Lütfen tekrar deneyin.'
+- takeScreenshot: 03-agency-home
+- tapOn:
+    id: tab-bookings
+- assertVisible: { id: bookings-title }
 - takeScreenshot: 03-agency-bookings
 - runFlow:
     when:
@@ -30,6 +34,12 @@ tags: [smoke]
 - tapOn:
     id: tab-providers
 - assertVisible:
+    id: providers-title
+- takeScreenshot: 03-agency-providers
+- tapOn:
+    id: tab-newBooking
+    retryTapIfNoChange: true
+- assertVisible:
     id: booking-form-title
 - runFlow:
     when:
@@ -37,15 +47,10 @@ tags: [smoke]
     file: subflows/create-booking.yaml
     env:
       AGENCY: '1'
-- tapOn:
-    id: tab-requests
-- assertVisible: 'Bu özellik sonraki sürümde kullanıma açılacak.'
-- tapOn:
-    id: tab-bookings
 # Returning to the app keeps the session (no new sign-in).
 - runFlow: subflows/open-again.yaml
 - extendedWaitUntil:
-    visible: 'Bugünkü randevularım'
+    visible: { id: home-title }
     timeout: 20000
 - runFlow: subflows/sign-out.yaml
 - assertNotVisible: 'Bir şeyler ters gitti. Lütfen tekrar deneyin.'

@@ -130,7 +130,11 @@ Other tokens:
 - **Icons**: the same Untitled UI icons as the web if their licence allows use in the app (M0 check), otherwise the
   closest MIT set; 20 px in lists and buttons, stroke as on the web.
 - **Status badges**: the same colors and Turkish labels as the web's booking status badges.
-- **Theme**: light and dark like the web's theme toggle; the app follows the phone's setting by default.
+- **Theme**: light only (owner decision 2026-12-13, SPR-015-T009): `userInterfaceStyle: light` and `Uniwind.setTheme('light')`.
+  The dark variables stay in `global.css` (checked against the web) in case the owner wants dark mode back.
+- **Screen kit** (`mobile/src/components/ui.tsx`, `booking-card.tsx`, `date-strip.tsx`, `icon.tsx`): page header,
+  titled sections on 16 px cards, stat tiles, filter chips, key/value rows with icons, empty states; booking cards carry
+  the status as a left color bar and the web's badge. New bookings sit behind a raised centre "+" tab.
 - **Touch targets**: at least 44 × 44 px; primary actions at the bottom of the screen within thumb reach.
 
 Note (2026-12-10): §2 lists `#6941C6` (brand-700) as the primary color, while the web's solid buttons use

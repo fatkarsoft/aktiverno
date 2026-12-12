@@ -1,13 +1,16 @@
 # Project State
 
-_Last updated: 2026-12-10 (SPR-015-T005 implementation) by OpenAI Codex_
+_Last updated: 2026-12-13 (SPR-015-T009 mobile redesign phase 1) by Claude Code_
 
 | Item | Value |
 |---|---|
 | Current phase | Sprint 15 — Mobile app |
 | Current sprint | S15 |
-| Current task | SPR-015-T006 (mobile push): code done, phone delivery pending the owner's EAS/FCM/APNs setup |
-| Branch | `feat/mobile-push` |
+| Current task | SPR-015-T009 (mobile redesign + web parity, phase 1); T006 push delivery still pending the owner's EAS/FCM/APNs setup |
+| Branch | `feat/mobile-redesign-shell` |
+
+## Mobile redesign (SPR-015-T009…T012)
+Owner request 2026-12-13: light theme only, a more modern look, new bookings easier to reach, and everything a provider or agency can see and do on the web also in the app. Phase 1 (T009) adds the screen kit, the new tabs (Home, Bookings, centre "+", Approvals/Providers, Menu), the start page, day-by-day bookings with filters and search, and redesigned detail, approval and booking screens. Phases 2–4 (T010–T012) add booking edit/cancel/history, activities, resources, reports and settings.
 
 ## Mobile sign-in design
 The owner-requested sign-in refresh (SPR-015-T008) runs on the Android emulator with local Cappadocia artwork above a centered native script wordmark and a scrollable email/password form.

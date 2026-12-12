@@ -41,5 +41,4 @@ name: Provider decides pending agency bookings and changes
       INPUT: 'Yer yok'
       MESSAGE: 'Talep reddedildi.'
 - takeScreenshot: m4-decisions
-- tapOn: { id: tab-bookings }
 - runFlow: ../subflows/sign-out.yaml

@@ -26,7 +26,7 @@ export default function Index() {
   switch (destinationOf(me)) {
     case 'provider':
     case 'agency':
-      return <Redirect href="/bookings" />;
+      return <Redirect href="/home" />;
     case 'web-only':
       return <Redirect href="/web-only" />;
     case 'no-organization':

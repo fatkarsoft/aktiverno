@@ -7,8 +7,8 @@ it('gates provider creation and approval independently', () => {
     newBooking: false,
     approvals: false,
     providers: false,
-    requests: false,
   });
+  expect(workspaceTabs('PROVIDER', ['booking:create']).newBooking).toBe(true);
   expect(workspaceTabs('PROVIDER', ['booking:create']).approvals).toBe(false);
   expect(workspaceTabs('PROVIDER', ['booking:update']).approvals).toBe(true);
 });
@@ -17,8 +17,10 @@ it('exposes agency destinations only with their permissions', () => {
     newBooking: false,
     approvals: false,
     providers: true,
-    requests: true,
   });
+  // An agency request needs the providers' availability as well as booking:create.
+  expect(workspaceTabs('AGENCY', ['booking:create']).newBooking).toBe(false);
+  expect(workspaceTabs('AGENCY', ['booking:create', 'availability:read']).newBooking).toBe(true);
   expect(workspaceTabs('AGENCY', []).providers).toBe(false);
 });
 it('looks up problem reasons before codes and falls back for unknown codes', () => {

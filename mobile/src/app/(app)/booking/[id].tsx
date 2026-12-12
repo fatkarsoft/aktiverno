@@ -1,9 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Card, Spinner, Text } from 'heroui-native';
+import { Button, Spinner, Text } from 'heroui-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, Linking, RefreshControl, ScrollView, View } from 'react-native';
 import { BookingStatusChip } from '@/components/booking-status-chip';
+import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
+import { IconButton, InfoRow, Section, useToneColor } from '@/components/ui';
 import { messages, problemMessage } from '@/i18n';
 import { api } from '@/lib/api';
 import { canRecordOutcome, outcomeRefreshDelay } from '@/lib/booking-outcome';
@@ -84,26 +86,22 @@ function BookingDetail({ id }: { id: string }) {
       ],
     );
   };
-  const rows = booking
-    ? [
-        [t.guest, booking.leadGuestName],
-        [t.phone, booking.leadGuestPhone],
-        member?.kind === 'AGENCY' ? [t.provider, booking.providerName] : [t.agency, booking.agencyName ?? t.direct],
-        [t.reference, booking.agencyReference],
-        [t.pickup, booking.pickupInfo],
-        [t.notes, booking.notes],
-        [t.total, booking.totalMinor === null ? null : t.price(booking.totalMinor, booking.currency)],
-      ]
-    : [];
+  const agency = member?.kind === 'AGENCY';
+  const warning = useToneColor('warning');
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/home'));
+  const day = booking ? `${booking.start.slice(8, 10)}.${booking.start.slice(5, 7)}.${booking.start.slice(0, 4)}` : '';
   return (
     <Screen>
-      <View className="items-start py-2">
-        <Button variant="ghost" testID="booking-back" onPress={() => router.dismissTo('/bookings')}>
-          {t.back}
-        </Button>
+      <View className="flex-row items-center gap-3 py-3">
+        <IconButton icon="back" label={t.back} testID="booking-back" onPress={close} />
+        <Text className="flex-1 text-lg font-semibold text-foreground" testID={booking ? 'booking-detail' : undefined}>
+          {booking ? t.title(booking.number) : ''}
+        </Text>
+        {booking && <BookingStatusChip status={booking.status} />}
       </View>
       <ScrollView
-        contentContainerClassName="gap-4 pb-12"
+        contentContainerClassName="gap-5 pb-12"
+        showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
         {error && (
@@ -117,52 +115,124 @@ function BookingDetail({ id }: { id: string }) {
         {!booking && !error && !refreshing && <Spinner />}
         {booking && (
           <>
-            <View className="flex-row items-center justify-between">
-              <Text type="h4" testID="booking-detail">
-                {t.title(booking.number)}
-              </Text>
-              <BookingStatusChip status={booking.status} />
+            <View className="gap-4 rounded-3xl bg-accent p-5">
+              <View className="gap-1">
+                <Text className="text-sm font-medium text-white/80">{t.activity}</Text>
+                <Text className="text-2xl font-semibold text-accent-foreground">{booking.activityName}</Text>
+              </View>
+              <View className="flex-row gap-3">
+                {[
+                  { icon: 'calendar' as const, label: t.date, value: day },
+                  {
+                    icon: 'clock' as const,
+                    label: t.time,
+                    value: `${booking.start.slice(11, 16)}–${booking.end.slice(11, 16)}`,
+                  },
+                ].map((item) => (
+                  <View
+                    key={item.label}
+                    className="flex-1 flex-row items-center gap-2 rounded-2xl bg-white/15 px-3 py-2.5"
+                  >
+                    <Icon name={item.icon} color="#fff" size={18} />
+                    <View>
+                      <Text className="text-xs text-white/80">{item.label}</Text>
+                      <Text className="text-base font-semibold text-accent-foreground">{item.value}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+              <View className="flex-row gap-3">
+                {booking.units > 0 && (
+                  <View className="flex-1 flex-row items-center gap-2 rounded-2xl bg-white/15 px-3 py-2.5">
+                    <Icon name="vehicle" color="#fff" size={18} />
+                    <Text className="text-base font-semibold text-accent-foreground">
+                      {messages.bookings.vehicles(booking.units)}
+                    </Text>
+                  </View>
+                )}
+                <View className="flex-1 flex-row items-center gap-2 rounded-2xl bg-white/15 px-3 py-2.5">
+                  <Icon name="people" color="#fff" size={18} />
+                  <Text className="text-base font-semibold text-accent-foreground">
+                    {messages.bookings.people(booking.participants)}
+                  </Text>
+                </View>
+              </View>
             </View>
-            <Card>
-              <Card.Header>
-                <Card.Title>{booking.activityName}</Card.Title>
-                <Card.Description>{t.when(booking.start, booking.end)}</Card.Description>
-              </Card.Header>
-              <Card.Body className="gap-3">
-                <Text>
+            {booking.pendingChange && (
+              <View className="gap-2 rounded-2xl border border-warning bg-warning-soft p-4">
+                <View className="flex-row items-center gap-2">
+                  <Icon name="warning" color={warning} size={20} />
+                  <Text className="text-base font-semibold text-foreground">{t.pendingChange}</Text>
+                </View>
+                <Text className="text-sm text-foreground">
+                  {t.when(booking.pendingChange.start, booking.pendingChange.end)} ·{' '}
                   {[
-                    booking.units > 0 && messages.bookings.vehicles(booking.units),
-                    messages.bookings.people(booking.participants),
+                    booking.pendingChange.units > 0 && messages.bookings.vehicles(booking.pendingChange.units),
+                    messages.bookings.people(booking.pendingChange.participants),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
                 </Text>
-                {rows.map(
-                  ([label, value]) =>
-                    value && (
-                      <View key={label}>
-                        <Text className="text-muted">{label}</Text>
-                        <Text>{value}</Text>
-                      </View>
-                    ),
-                )}
-              </Card.Body>
-            </Card>
+                <Text className="text-xs text-muted">
+                  {t.holdUntil}: {messages.approvals.deadline(booking.pendingChange.holdExpiresAt)}
+                </Text>
+              </View>
+            )}
+            {booking.status === 'PENDING' && booking.holdExpiresAt && (
+              <View className="flex-row items-center gap-2 rounded-2xl border border-warning bg-warning-soft p-4">
+                <Icon name="clock" color={warning} size={20} />
+                <Text className="flex-1 text-sm text-foreground">
+                  {t.holdUntil}: {messages.approvals.deadline(booking.holdExpiresAt)}
+                </Text>
+              </View>
+            )}
+            <Section title={t.guestSection}>
+              <InfoRow icon="user" label={t.guest} value={booking.leadGuestName} />
+              <InfoRow
+                icon="phone"
+                label={t.phone}
+                value={booking.leadGuestPhone}
+                onPress={() => void Linking.openURL('tel:' + booking.leadGuestPhone.replace(/[^\d+]/g, ''))}
+              />
+              <InfoRow icon="pin" label={t.pickup} value={booking.pickupInfo} />
+              <InfoRow icon="note" label={t.notes} value={booking.notes} />
+            </Section>
+            <Section title={t.partySection}>
+              {agency ? (
+                <InfoRow icon="building" label={t.provider} value={booking.providerName} />
+              ) : (
+                <InfoRow icon="building" label={t.agency} value={booking.agencyName ?? t.direct} />
+              )}
+              <InfoRow icon="tag" label={t.reference} value={booking.agencyReference} />
+              <InfoRow
+                icon="money"
+                label={t.total}
+                value={
+                  booking.totalMinor === null
+                    ? agency
+                      ? t.noPrice
+                      : null
+                    : t.price(booking.totalMinor, booking.currency)
+                }
+              />
+              <InfoRow icon="xCircle" label={t.cancelled} value={booking.cancelReason} />
+            </Section>
             {!error &&
               canRecordOutcome(member?.kind, me?.permissions ?? [], booking, performance.now() + clockOffset) && (
-                <>
-                  <Button testID="booking-complete" isDisabled={busy} onPress={() => confirm('complete')}>
+                <View className="gap-3">
+                  <Button testID="booking-complete" size="lg" isDisabled={busy} onPress={() => confirm('complete')}>
                     {t.complete}
                   </Button>
                   <Button
                     testID="booking-no-show"
+                    size="lg"
                     variant="outline"
                     isDisabled={busy}
                     onPress={() => confirm('no-show')}
                   >
                     {t.noShow}
                   </Button>
-                </>
+                </View>
               )}
           </>
         )}

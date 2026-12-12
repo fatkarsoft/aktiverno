@@ -76,50 +76,83 @@ const organizationSchema = z.object({
   contactPhone: z.string().nullable(),
 });
 
-const bookingPageSchema = z.object({
-  data: z.array(
-    z.object({
+const bookingViewSchema = z.object({
+  id: z.string(),
+  number: z.int(),
+  status: z.enum(['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
+  activityId: z.string(),
+  activityName: z.string(),
+  start: z.string(),
+  end: z.string(),
+  units: z.int(),
+  participants: z.int(),
+  leadGuestName: z.string(),
+  leadGuestPhone: z.string(),
+  pickupInfo: z.string().nullable(),
+  notes: z.string().nullable(),
+  agencyReference: z.string().nullable(),
+  currency: z.string(),
+  unitPriceMinor: z.int().nullable(),
+  totalMinor: z.int().nullable(),
+  createdAt: z.string(),
+  cancelReason: z.string().nullable(),
+  cancelledAt: z.string().nullable(),
+  cancelSource: z.enum(['PROVIDER_CANCELLED', 'PROVIDER_REJECTED', 'AGENCY_CANCELLED', 'HOLD_EXPIRED']).nullable(),
+  providerId: z.string(),
+  providerName: z.string(),
+  agencyId: z.string().nullable(),
+  agencyName: z.string().nullable(),
+  holdExpiresAt: z.string().nullable(),
+  version: z.int(),
+  pendingChange: z
+    .object({
       id: z.string(),
-      number: z.int(),
-      status: z.enum(['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
-      activityId: z.string(),
-      activityName: z.string(),
       start: z.string(),
       end: z.string(),
       units: z.int(),
       participants: z.int(),
-      leadGuestName: z.string(),
-      leadGuestPhone: z.string(),
-      pickupInfo: z.string().nullable(),
-      notes: z.string().nullable(),
-      agencyReference: z.string().nullable(),
-      currency: z.string(),
-      unitPriceMinor: z.int().nullable(),
-      totalMinor: z.int().nullable(),
+      holdExpiresAt: z.string(),
       createdAt: z.string(),
-      cancelReason: z.string().nullable(),
-      cancelledAt: z.string().nullable(),
-      cancelSource: z.enum(['PROVIDER_CANCELLED', 'PROVIDER_REJECTED', 'AGENCY_CANCELLED', 'HOLD_EXPIRED']).nullable(),
-      providerId: z.string(),
-      providerName: z.string(),
-      agencyId: z.string().nullable(),
-      agencyName: z.string().nullable(),
-      holdExpiresAt: z.string().nullable(),
-      version: z.int(),
-      pendingChange: z
-        .object({
-          id: z.string(),
-          start: z.string(),
-          end: z.string(),
-          units: z.int(),
-          participants: z.int(),
-          holdExpiresAt: z.string(),
-          createdAt: z.string(),
-        })
-        .nullable(),
+    })
+    .nullable(),
+});
+
+const bookingPageSchema = z.object({ data: z.array(bookingViewSchema), nextCursor: z.string().nullable() });
+
+const dayCountSchema = z.object({ date: z.string(), bookings: z.int(), people: z.int(), units: z.int() });
+
+/** `GET /dashboard`: one shape per organization kind (reservations `Dashboard`). */
+const dashboardSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('PROVIDER'),
+    today: z.string(),
+    todayBookings: z.int(),
+    todayPeople: z.int(),
+    todayUnits: z.int(),
+    todayRevenueMinor: z.int(),
+    pendingDecisions: z.int(),
+    next: z.array(bookingViewSchema),
+    week: z.array(dayCountSchema),
+  }),
+  z.object({
+    kind: z.literal('AGENCY'),
+    today: z.string(),
+    upcomingBookings: z.int(),
+    waiting: z.int(),
+    next: z.array(bookingViewSchema),
+    week: z.array(dayCountSchema),
+  }),
+]);
+
+const providerListSchema = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      contactEmail: z.string().nullable(),
+      contactPhone: z.string().nullable(),
     }),
   ),
-  nextCursor: z.string().nullable(),
 });
 
 const jsonSchema = (schema: z.ZodType, io: 'input' | 'output' = 'output') => {
@@ -837,7 +870,12 @@ export function buildOpenApiDocument(serverUrl = '/') {
           tags: ['bookings'],
           summary:
             'Start page summary of the active organization (booking:read); shape depends on the organization kind',
-          responses: { '200': { description: 'ProviderDashboard | AgencyDashboard.' } },
+          responses: {
+            '200': {
+              description: 'ProviderDashboard | AgencyDashboard.',
+              content: { 'application/json': { schema: jsonSchema(dashboardSchema) } },
+            },
+          },
         },
       },
       '/api/v1/bookings/{id}': {
@@ -989,7 +1027,12 @@ export function buildOpenApiDocument(serverUrl = '/') {
           operationId: 'listProviders',
           tags: ['agency'],
           summary: 'Active service providers (agencies, availability:read; ADR-0012, no partnerships)',
-          responses: { '200': { description: '`{ data: Provider[] }`.' } },
+          responses: {
+            '200': {
+              description: '`{ data: Provider[] }`.',
+              content: { 'application/json': { schema: jsonSchema(providerListSchema) } },
+            },
+          },
         },
       },
       '/api/v1/providers/{providerId}/activities': {

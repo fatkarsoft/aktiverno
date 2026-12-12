@@ -58,7 +58,7 @@ Versions below were checked on 2026-12-07 via official sites/release notes; exac
 
 ## 3. Installed Versions (Sprint 1, verified on npm 2026-12-08)
 
-Mobile M1 (TD-034 follow-up): use the five MIT Heroicons 2.2.0 outline paths in `react-native-svg` (license shipped in `mobile/LICENSE-heroicons`). The installed Untitled UI icons package has redistribution restrictions in its license file. Generate mobile GET response types at development time with `json-schema-to-typescript` 15.0.4 (MIT, Node >=16), using the schemas emitted by the existing OpenAPI builder.
+Mobile M1 (TD-034 follow-up; SPR-015-T009 widened the set to the outline icons the screens use, generated from the npm package): use MIT Heroicons 2.2.0 outline paths in `react-native-svg` (license shipped in `mobile/LICENSE-heroicons`). The installed Untitled UI icons package has redistribution restrictions in its license file. Generate mobile GET response types at development time with `json-schema-to-typescript` 15.0.4 (MIT, Node >=16), using the schemas emitted by the existing OpenAPI builder.
 
 | Package | Version | Notes |
 |---|---|---|
