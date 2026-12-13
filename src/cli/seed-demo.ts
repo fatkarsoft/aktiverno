@@ -314,6 +314,32 @@ async function activity(
 
 const hours = (days: number[], open: string, close: string) => days.map((weekday) => ({ weekday, open, close }));
 
+/**
+ * The provider's main activity on sale and its pool, whatever they are called now (the owner's database may have
+ * renamed or replaced the `pnpm db:seed` samples). Without one on sale with at least 4 places, a sample one is made.
+ */
+async function onSale(
+  ctx: AuthenticatedContext,
+  organizationId: string,
+  fallback: {
+    pool: { name: string; kind: string; quantity: number };
+    activity: { type: string; name: string };
+    details: Parameters<typeof editActivity>[2];
+  },
+): Promise<{ activityId: string; poolId: string }> {
+  const links = await db().activityPool.findMany({
+    where: { organizationId, pool: { archivedAt: null, tracksUnits: false, quantity: { gte: 4 } } },
+    orderBy: { pool: { quantity: 'desc' } },
+  });
+  for (const link of links) {
+    const found = await db().activity.findFirst({ where: { id: link.activityId, organizationId, status: 'ACTIVE' } });
+    if (found) return { activityId: found.id, poolId: link.poolId };
+  }
+  const pool = await createPool(ctx, { ...fallback.pool, tracksUnits: false });
+  const activityId = await activity(ctx, fallback.activity, fallback.details, pool.id, 'ACTIVE');
+  return { activityId, poolId: pool.id };
+}
+
 async function main() {
   if (process.env.NODE_ENV === 'production') {
     console.error('db:seed:demo is for development databases only.');
@@ -356,15 +382,25 @@ async function main() {
     await db().organizationProfile.updateMany({ where: { organizationId, contactEmail: null }, data });
 
   console.log('Aktiviteler ve kaynaklar…');
-  const atvPool = await db().resourcePool.findFirstOrThrow({ where: { organizationId: atvOrg, name: 'ATV filosu' } });
-  const balloonPool = await db().resourcePool.findFirstOrThrow({
-    where: { organizationId: balloonOrg, name: 'Balon sepeti' },
-  });
-  const atvSafari = await db().activity.findFirstOrThrow({ where: { organizationId: atvOrg, name: 'ATV Safari' } });
-  const balloon = await db().activity.findFirstOrThrow({
-    where: { organizationId: balloonOrg, name: 'Sıcak Hava Balonu' },
-  });
   const every = [1, 2, 3, 4, 5, 6, 7];
+  const atvMain = await onSale(atvCtx, atvOrg, {
+    pool: { name: 'ATV filosu (örnek)', kind: 'ATV', quantity: 8 },
+    activity: { type: 'ATV', name: 'ATV Safari (örnek)' },
+    details: {
+      description: 'Rehberli orman parkuru.',
+      durationMinutes: 90,
+      openingHours: hours(every, '09:00', '19:00'),
+    },
+  });
+  const balloonMain = await onSale(balloonCtx, balloonOrg, {
+    pool: { name: 'Balon sepeti (örnek)', kind: 'Balon', quantity: 4 },
+    activity: { type: 'Balon', name: 'Sıcak Hava Balonu (örnek)' },
+    details: { description: 'Gün doğumu uçuşu.', durationMinutes: 60, openingHours: hours(every, '05:00', '08:00') },
+  });
+  const atvPool = { id: atvMain.poolId };
+  const balloonPool = { id: balloonMain.poolId };
+  const atvSafari = { id: atvMain.activityId };
+  const balloon = { id: balloonMain.activityId };
 
   const night = await activity(
     atvCtx,
