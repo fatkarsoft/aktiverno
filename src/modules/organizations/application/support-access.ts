@@ -17,10 +17,12 @@ import { authorize, type OrganizationContext } from './organization-context';
 
 export const SUPPORT_ACCESS_MINUTES = [30, 60, 120] as const;
 
-export const startSupportAccessSchema = z.object({
-  reason: z.string().trim().min(10).max(500),
-  minutes: z.union([z.literal(30), z.literal(60), z.literal(120)]),
-});
+export const startSupportAccessSchema = z
+  .object({
+    reason: z.string().trim().min(10).max(500),
+    minutes: z.union([z.literal(30), z.literal(60), z.literal(120)]),
+  })
+  .strict();
 
 export type SupportAccessView = {
   id: string;

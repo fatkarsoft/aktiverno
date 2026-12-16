@@ -253,6 +253,12 @@ Decisions: all activities; start times = opening hours stepped by the duration; 
 | ID | Description | Status | Verification |
 |---|---|---|---|
 | SPR-013-T005 | Remove the retired session/participant model (schedules, sessions, categories, session availability, `bookingMode`/`bookingUnit` input) and rewrite its integration tests to the ADR-0015 model (ADR-0016) | DONE | PR #41 (`7d623f8`): `pnpm check` ✓ (153 unit), `pnpm test:integration` ✓ (108, 17 files), CI ✓; last commit not reviewed by Inkspect (credits ran out) |
+| SPR-013-T006 | Security review of the whole system against OWASP ASVS 4.0.3 L2 (owner approved 2026-12-16): API (authentication, membership, permission, ownership, partnership, validation, errors), Better Auth sessions and cookies, admin panel and support access, worker/outbox, Pubb, push, mobile (session storage, deep links), headers, secrets, Docker. Report in `docs/security/`, findings fixed in follow-up PRs | IN_PROGRESS | First pass done: `docs/security/SECURITY_REVIEW_2026-12.md`; F-01…F-08 fixed (headers, body limits, log serializer, name limit, units 404, strict schemas, mobile https, `effect` override); tenant-isolation sweep test (38 calls); open: F-09 → T007, R-01…R-04 await owner decisions |
+| SPR-013-T007 | Rate limits: tune per endpoint group (sign-in, password reset, writes, reads, mobile), check behind the proxy, tests | TODO | – |
+| SPR-013-T008 | Performance: seeded large tenants, concurrent booking load on one slot (no overbooking), list/report query plans, worker throughput; budgets in TESTING_STRATEGY | TODO | – |
+| SPR-013-T009 | End-to-end tests: Playwright suite for the web (provider, agency, admin journeys) in CI; Maestro flows for the new mobile screens | TODO | – |
+| SPR-013-T010 | Backup and restore drill: PostgreSQL backups, restore into a clean database, RPO/RTO written down (with S14 server) | TODO | – |
+| SPR-013-T011 | KVKK: personal-data inventory (web, mobile, e-mail, logs), retention and deletion/anonymisation, privacy notice and processing-agreement drafts (lawyer review by the owner), access logging | TODO | – |
 
 ## Sprint 15 — Mobile app (ADR-0017; approved by the owner 2026-12-10, runs before S14)
 

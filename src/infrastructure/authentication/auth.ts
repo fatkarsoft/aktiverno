@@ -179,6 +179,17 @@ export function createAuth(deps: AuthDependencies) {
         if (ctx.path.startsWith('/organization') && ctx.request && !OPEN_ORGANIZATION_PATHS.has(ctx.path)) {
           throw new APIError('NOT_FOUND');
         }
+        // A user may rename themselves; names are shown to other organizations and in e-mails, so they stay as short
+        // as the names staff enter for them (120), and the unused avatar URL stays a URL-sized string.
+        if (ctx.path === '/update-user') {
+          const { name, image } = (ctx.body ?? {}) as { name?: unknown; image?: unknown };
+          if (
+            (typeof name === 'string' && (name.trim().length === 0 || name.length > 120)) ||
+            (typeof image === 'string' && image.length > 2048)
+          ) {
+            throw new APIError('BAD_REQUEST', { message: 'Invalid profile.', code: 'VALIDATION_FAILED' });
+          }
+        }
         const rule = EMAIL_RATE_LIMITS[ctx.path];
         const email: unknown = ctx.body?.email;
         if (!rule || typeof email !== 'string' || !email) return;

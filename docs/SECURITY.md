@@ -99,11 +99,16 @@ Order of checks for every protected use case (implemented once in an `authorize(
 
 ## 4. Input, Output and Web Security
 
-- Validation of all input with schemas; reject unknown fields; size limits on bodies and strings.
+- Validation of all input with schemas; reject unknown fields; size limits on bodies and strings: `/api/v1` JSON bodies
+  ≤ 64 KiB and `/api/auth` bodies ≤ 16 KiB, checked while reading (413 `PAYLOAD_TOO_LARGE`, SPR-013-T006); user names
+  set through Better Auth `/update-user` 1–120 characters.
 - SQL injection: Prisma queries; raw SQL only via `Prisma.sql` parameter binding. `$queryRawUnsafe`/`$executeRawUnsafe` forbidden (lint rule).
 - XSS: React escaping; no `dangerouslySetInnerHTML` with user content; strict Content-Security-Policy (nonces for Next.js scripts).
 - CSRF: Better Auth origin checks for auth routes; cookie `SameSite=Lax`; state-changing `/api/v1` requests from browsers must pass an Origin/`Sec-Fetch-Site` check; Server Actions rely on Next.js built-in origin check.
-- Security headers: HSTS, CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`.
+- Security headers (implemented in SPR-013-T006, `src/config/security-headers.ts` via `next.config.ts`): CSP
+  (`default-src 'self'`, Pubb socket in `connect-src`, `frame-ancestors 'none'`, `object-src 'none'`), `X-Frame-Options: DENY`,
+  `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, HSTS in production. Scripts
+  still allow `'unsafe-inline'` (Next.js inline bootstrap); a nonce-based policy is open (review R-03).
 - CORS: same-origin only in MVP.
 - File uploads: none in MVP (logos later with type/size checks and object storage).
 - Rate limiting (Redis): auth endpoints implemented (see §1). Booking writes per user/org and general API per IP follow with those endpoints. If Redis is down: auth endpoints keep limiting in-process (implemented), other endpoints fail open with logging.
@@ -148,3 +153,7 @@ Personal data processed: employee users (name, email, phone), guests (name, phon
 - Legal retention periods for booking/financial records (Turkish Commercial Code / tax law may require years of retention for financial data).
 - ~~Whether platform admins may impersonate users for support~~ → no impersonation; read-only, time-limited, audited support access (ADR-0013).
 - Penetration test before production launch (recommended).
+
+## Reviews
+
+- 2026-12 (SPR-013-T006): `docs/security/SECURITY_REVIEW_2026-12.md` — findings, fixes and open decisions.

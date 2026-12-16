@@ -10,7 +10,11 @@ const DEV_API_PORT = 3030;
  */
 export function apiBaseUrl(): string {
   const configured = process.env.EXPO_PUBLIC_API_URL;
-  if (configured) return configured.replace(/\/$/, '');
+  if (configured) {
+    // Store builds talk to the server over TLS only: the session token travels with every request (SPR-013-T006).
+    if (!__DEV__ && !configured.startsWith('https://')) throw new Error('EXPO_PUBLIC_API_URL must be an https:// URL.');
+    return configured.replace(/\/$/, '');
+  }
   const host = Constants.expoConfig?.hostUri?.split(':')[0];
   if (!host) throw new Error('Set EXPO_PUBLIC_API_URL: the development server address is unknown.');
   return `http://${host}:${DEV_API_PORT}`;

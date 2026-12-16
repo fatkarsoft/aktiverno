@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
+import { securityHeaders } from './src/config/security-headers';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
@@ -25,6 +26,14 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Prisma's generated client and the pg driver must stay server-side Node modules.
   serverExternalPackages: ['pg', 'pino'],
+  // SPR-013-T006: CSP, framing, HSTS and related headers on every response (src/config/security-headers.ts).
+  async headers() {
+    const headers = securityHeaders({
+      production: process.env.NODE_ENV === 'production',
+      realtimeHost: process.env.NEXT_PUBLIC_PUBB_WS_HOST,
+    });
+    return [{ source: '/:path*', headers }];
+  },
   ...(publicHost
     ? {
         allowedDevOrigins: [publicHost.hostname],

@@ -9,10 +9,12 @@ import type { AuthenticatedContext } from './current-user';
  * so it disappears with that session (sign-out, revocation, blocked account). Re-registering the same app install
  * moves its token to the current user and session.
  */
-export const registerPushDeviceSchema = z.object({
-  token: z.string().regex(/^Expo(nent)?PushToken\[[A-Za-z0-9_-]{1,200}\]$/, 'An Expo push token is required.'),
-  platform: z.enum(['ios', 'android']),
-});
+export const registerPushDeviceSchema = z
+  .object({
+    token: z.string().regex(/^Expo(nent)?PushToken\[[A-Za-z0-9_-]{1,200}\]$/, 'An Expo push token is required.'),
+    platform: z.enum(['ios', 'android']),
+  })
+  .strict();
 export type RegisterPushDeviceInput = z.infer<typeof registerPushDeviceSchema>;
 
 const sessionOf = (ctx: AuthenticatedContext) => {

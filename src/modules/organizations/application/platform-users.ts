@@ -30,7 +30,7 @@ export const adminUserListSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
-export const adminUpdateUserSchema = z.object({ blocked: z.boolean() });
+export const adminUpdateUserSchema = z.object({ blocked: z.boolean() }).strict();
 
 export type AdminUserMembership = {
   organizationId: string;
