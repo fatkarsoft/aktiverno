@@ -1,5 +1,5 @@
 import { toNextJsHandler } from 'better-auth/next-js';
-import { readLimitedText } from '@/infrastructure/http/json-body';
+import { readLimitedBytes } from '@/infrastructure/http/json-body';
 import { auth } from '@/infrastructure/authentication/auth';
 import { isAppError } from '@/shared/errors';
 import { problemResponse, toProblem } from '@/shared/problem-details';
@@ -14,9 +14,9 @@ const MAX_AUTH_BODY_BYTES = 16 * 1024;
 /** Better Auth endpoints under /api/auth/* (sign-in, verification, password reset, session). */
 export const GET = (request: Request) => toNextJsHandler(auth()).GET(request);
 export const POST = async (request: Request) => {
-  let body: string;
+  let body: Uint8Array;
   try {
-    body = await readLimitedText(request, MAX_AUTH_BODY_BYTES);
+    body = await readLimitedBytes(request, MAX_AUTH_BODY_BYTES);
   } catch (error) {
     if (!isAppError(error)) throw error;
     const requestId = requestIdFrom(request.headers);
@@ -25,7 +25,7 @@ export const POST = async (request: Request) => {
       'cache-control': 'no-store',
     });
   }
-  // The same request with the body already read (and checked) as text.
+  // The same request with the body already read (and checked): the original bytes, so headers still describe it.
   const checked = new Request(request, { body, duplex: 'half' } as RequestInit);
   return toNextJsHandler(auth()).POST(checked);
 };

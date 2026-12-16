@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { MAX_JSON_BODY_BYTES, readJson, readOptionalJson } from './json-body';
+import { MAX_JSON_BODY_BYTES, readJson, readLimitedBytes, readOptionalJson } from './json-body';
 
 const schema = z.object({ note: z.string() }).strict();
 const post = (body: BodyInit, headers: Record<string, string> = {}) =>
@@ -27,6 +27,22 @@ describe('JSON bodies', () => {
     await expect(
       readJson(post('{}', { 'content-length': String(MAX_JSON_BODY_BYTES + 1) }), schema),
     ).rejects.toMatchObject({ code: 'PAYLOAD_TOO_LARGE' });
+  });
+
+  it('answers 413 without waiting for a cancellation that stays pending', async () => {
+    const source = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < 10; i++) controller.enqueue(new Uint8Array(8 * 1024));
+      },
+    });
+    // The other branch of a tee is never read, so cancelling this branch does not settle.
+    const [branch] = source.tee();
+    await expect(readLimitedBytes(post(branch), 16 * 1024)).rejects.toMatchObject({ code: 'PAYLOAD_TOO_LARGE' });
+  });
+
+  it('keeps the raw bytes (no UTF-8 round trip)', async () => {
+    const bytes = new Uint8Array([0x7b, 0xff, 0xfe, 0x7d]);
+    expect(Array.from(await readLimitedBytes(post(bytes)))).toEqual([0x7b, 0xff, 0xfe, 0x7d]);
   });
 
   it('reports invalid JSON as a validation problem', async () => {

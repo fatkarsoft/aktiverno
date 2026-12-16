@@ -8,12 +8,12 @@ import { fromZodError } from '@/shared/problem-details';
  */
 export const MAX_JSON_BODY_BYTES = 64 * 1024;
 
-/** The body as text, read at most up to the limit (a missing or wrong Content-Length does not get past it). */
-export async function readLimitedText(request: Request, limit = MAX_JSON_BODY_BYTES): Promise<string> {
+/** The raw body, read at most up to the limit (a missing or wrong Content-Length does not get past it). */
+export async function readLimitedBytes(request: Request, limit = MAX_JSON_BODY_BYTES): Promise<Uint8Array> {
   const tooLarge = () => new AppError('PAYLOAD_TOO_LARGE', `The request body must not exceed ${limit / 1024} KiB.`);
   const declared = Number(request.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > limit) throw tooLarge();
-  if (!request.body) return '';
+  if (!request.body) return new Uint8Array();
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -22,12 +22,18 @@ export async function readLimitedText(request: Request, limit = MAX_JSON_BODY_BY
     if (done) break;
     size += value.byteLength;
     if (size > limit) {
-      await reader.cancel().catch(() => undefined);
+      // Cancellation can stay pending (e.g. a teed stream); the 413 does not wait for it.
+      void reader.cancel().catch(() => undefined);
       throw tooLarge();
     }
     chunks.push(value);
   }
-  return new TextDecoder().decode(Buffer.concat(chunks));
+  return Buffer.concat(chunks);
+}
+
+/** The body as UTF-8 text, within the limit. */
+export async function readLimitedText(request: Request, limit = MAX_JSON_BODY_BYTES): Promise<string> {
+  return new TextDecoder().decode(await readLimitedBytes(request, limit));
 }
 
 /** Parse and validate a JSON request body; invalid JSON or schema violations become 422 problem responses. */
