@@ -20,6 +20,27 @@ describe('logger', () => {
     expect(lines[0]).toMatchObject({ level: 'info', service: 'aktiverno', event: 'test.event', msg: 'hello' });
   });
 
+  it('keeps the type and stack but not the message of database and mail errors', () => {
+    const { lines, logger } = capture();
+    class PrismaClientValidationError extends Error {
+      override name = 'PrismaClientValidationError';
+    }
+    const smtp = Object.assign(new Error('Recipient rejected: ayse@example.com'), {
+      code: 'EENVELOPE',
+      command: 'RCPT TO',
+      responseCode: 550,
+    });
+    logger.error({ err: new PrismaClientValidationError('where: { leadGuestPhone: "+905551112233" }') }, 'db');
+    logger.error({ err: smtp }, 'mail');
+    logger.error({ err: new Error('plain failure') }, 'other');
+    const text = JSON.stringify(lines);
+    expect(text).not.toContain('+905551112233');
+    expect(text).not.toContain('ayse@example.com');
+    expect(lines[0]).toMatchObject({ err: { type: 'PrismaClientValidationError' } });
+    expect(lines[1]).toMatchObject({ err: { code: 'EENVELOPE', responseCode: 550 } });
+    expect(lines[2]).toMatchObject({ err: { message: 'plain failure' } });
+  });
+
   it('redacts credentials and personal data', () => {
     const { lines, logger } = capture();
     logger.info({

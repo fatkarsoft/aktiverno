@@ -261,8 +261,12 @@ export async function updatePool(ctx: AuthenticatedContext, poolId: string, inpu
 
 export async function listUnits(ctx: AuthenticatedContext, poolId: string): Promise<UnitView[]> {
   const orgCtx = await provider(ctx);
+  const organizationId = orgCtx.organization.organizationId;
+  // Another organization's (or an unknown) pool is invisible, as on every other pool endpoint.
+  if (!(await db().resourcePool.findFirst({ where: { id: poolId, organizationId }, select: { id: true } })))
+    throw new AppError('NOT_FOUND', 'Resource pool not found.');
   const units = await db().resourceUnit.findMany({
-    where: { poolId, organizationId: orgCtx.organization.organizationId },
+    where: { poolId, organizationId },
     orderBy: [{ status: 'asc' }, { code: 'asc' }],
   });
   return units.map((u) => ({ id: u.id, code: u.code, name: u.name, status: u.status }));

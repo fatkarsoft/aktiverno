@@ -32,6 +32,9 @@
     "admin:create": "node scripts/build-worker.mjs && node --env-file-if-exists=.env dist/create-platform-admin.mjs"
   },
   "pnpm": {
+    "overrides": {
+      "effect": "3.22.6"
+    },
     "onlyBuiltDependencies": [
       "@prisma/engines",
       "prisma",

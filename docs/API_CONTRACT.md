@@ -42,7 +42,7 @@ machine-readable source of truth from Sprint 1 onward; this file keeps conventio
 Initial problem codes: `VALIDATION_FAILED` (400/422), `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404),
 `CONFLICT` (409), `CAPACITY_EXCEEDED` (409), `CUTOFF_PASSED` (409), `PARTNERSHIP_INACTIVE` (403),
 `INVALID_STATE_TRANSITION` (409), `IDEMPOTENCY_KEY_REUSED` (422), `REQUEST_IN_PROGRESS` (409), `PRECONDITION_FAILED` (412),
-`CAPACITY_CONFLICT` (409, with conflicting bookings), `RATE_LIMITED` (429), `INTERNAL` (500).
+`CAPACITY_CONFLICT` (409, with conflicting bookings), `RATE_LIMITED` (429), `PAYLOAD_TOO_LARGE` (413, JSON bodies over 64 KiB), `INTERNAL` (500).
 
 ## 3. Endpoint Overview (v1)
 

@@ -36,7 +36,7 @@ export default function SignIn() {
     try {
       const result = await authClient.signIn.email({ email: email.trim(), password });
       if (result.error) {
-        if (__DEV__) console.warn(`[auth] sign-in Ã¢â€ â€™ ${result.error.status} ${result.error.code ?? ''}`);
+        if (__DEV__) console.warn(`[auth] sign-in → ${result.error.status} ${result.error.code ?? ''}`);
         setError(errorMessage(result.error.code));
       }
     } catch {

@@ -7,7 +7,7 @@ _Last updated: 2026-12-13 (SPR-015-T009 mobile redesign phase 1) by Claude Code_
 | Current phase | Sprint 15 — Mobile app |
 | Current sprint | S15 |
 | Current task | SPR-015-T009 (mobile redesign + web parity, phase 1); T006 push delivery still pending the owner's EAS/FCM/APNs setup |
-| Branch | `feat/mobile-operations` |
+| Branch | `chore/s13-security-review` |
 
 ## Mobile redesign (SPR-015-T009…T012)
 Owner request 2026-12-13: light theme only, a more modern look, new bookings easier to reach, and everything a provider or agency can see and do on the web also in the app. Phase 1 (T009) adds the screen kit, the new tabs (Home, Bookings, centre "+", Approvals/Providers, Menu), the start page, day-by-day bookings with filters and search, and redesigned detail, approval and booking screens. Phase 2 (T010, PR #63) adds booking edit/cancel/withdraw/history; phases 3–4 (T011/T012) add activities, resources, reports, organization, team and booking-rule settings from the Menu tab. Web-only for now: CSV exports, weekly calendar, support-access list.
