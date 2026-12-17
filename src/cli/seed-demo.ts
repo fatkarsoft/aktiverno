@@ -192,9 +192,11 @@ async function past(p: Provider, agency: AuthenticatedContext, activityId: strin
       await attempt(`geçmiş randevu -${back}g`, async () => {
         const fromAgency = (back + i) % 2 === 0;
         const units = 1 + ((back + i) % 3);
-        // Made about 45 days ahead on a day the activity is open (it may be closed on some weekdays), then moved back.
-        let ahead = 45;
-        while (ahead < 52 && !(await slotFor(p, activityId, day(ahead), units))) ahead += 1;
+        // Made on the same weekday 7–8 weeks ahead, then moved back a whole number of weeks: the booking lands on its past
+        // day at a start the activity offers on that weekday (a weekday it is closed gets no booking).
+        let weeks = Math.ceil((45 + back) / 7);
+        if (!(await slotFor(p, activityId, day(weeks * 7 - back), units))) weeks += 1;
+        const ahead = weeks * 7 - back;
         let b = fromAgency
           ? await request(p, agency, activityId, day(ahead), units)
           : await direct(p, activityId, day(ahead), units);
