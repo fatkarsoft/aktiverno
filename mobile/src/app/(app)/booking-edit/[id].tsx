@@ -41,9 +41,7 @@ function EditBooking({ id }: { id: string }) {
     people: '',
     name: '',
     phone: '',
-    pickup: '',
     notes: '',
-    reference: '',
     total: '',
   });
   const [slots, setSlots] = useState<Slot[] | null>(null);
@@ -65,9 +63,7 @@ function EditBooking({ id }: { id: string }) {
       people: String(b.participants),
       name: b.leadGuestName,
       phone: b.leadGuestPhone,
-      pickup: b.pickupInfo ?? '',
       notes: b.notes ?? '',
-      reference: b.agencyReference ?? '',
       total: b.totalMinor === null ? '' : lira(b.totalMinor),
     });
   }, [path]);
@@ -166,10 +162,8 @@ function EditBooking({ id }: { id: string }) {
       expectedVersion: booking.version,
       leadGuestName: name,
       leadGuestPhone: phone,
-      pickupInfo: fields.pickup.trim() || null,
       notes: fields.notes.trim() || null,
       participants: people,
-      ...(agency ? { agencyReference: fields.reference.trim() || null } : {}),
       ...(slotChanged ? { units } : {}),
       // The end shown with the new start: the server refuses it if the duration changed meanwhile (SLOT_CHANGED).
       ...(moved && start ? { start: start.start, end: start.end } : {}),
@@ -281,9 +275,7 @@ function EditBooking({ id }: { id: string }) {
           <Section title={messages.detail.guestSection}>
             {field('name', f.guest, 120)}
             {field('phone', f.phone, 40, 'phone-pad')}
-            {field('pickup', f.pickup, 500)}
             {field('notes', f.notes, 2000)}
-            {agency && field('reference', f.reference, 60)}
           </Section>
           {priceable && (
             <Section title={messages.detail.total}>

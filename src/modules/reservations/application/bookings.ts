@@ -82,9 +82,7 @@ export const createBookingSchema = z
       .regex(/^[+0-9 ()-]+$/),
     /** People coming (e.g. 5 for 3 ATVs); recorded, no rule between people and resources. */
     participants: z.number().int().min(1).max(10_000),
-    pickupInfo: z.string().trim().max(500).nullish(),
     notes: z.string().trim().max(2000).nullish(),
-    agencyReference: z.string().trim().max(60).nullish(),
     ...priceFields,
   })
   .strict();
@@ -138,9 +136,7 @@ export type BookingView = {
   participants: number;
   leadGuestName: string;
   leadGuestPhone: string;
-  pickupInfo: string | null;
   notes: string | null;
-  agencyReference: string | null;
   currency: string;
   /** Price per resource as entered by the provider (per person on bookings before ADR-0015); null for a typed total. */
   unitPriceMinor: number | null;
@@ -408,9 +404,7 @@ async function createAs(
         participants,
         leadGuestName: input.leadGuestName,
         leadGuestPhone: input.leadGuestPhone,
-        pickupInfo: input.pickupInfo ?? null,
         notes: input.notes ?? null,
-        agencyReference: input.agencyReference ?? null,
         currency: CURRENCY,
         unitPriceMinor: price?.unitPriceMinor ?? null,
         totalMinor: price?.totalMinor ?? null,
@@ -674,9 +668,7 @@ export async function toViews(rows: BookingRow[]): Promise<BookingView[]> {
     participants: row.participants,
     leadGuestName: row.leadGuestName,
     leadGuestPhone: row.leadGuestPhone,
-    pickupInfo: row.pickupInfo,
     notes: row.notes,
-    agencyReference: row.agencyReference,
     currency: row.currency,
     unitPriceMinor: row.unitPriceMinor,
     totalMinor: row.totalMinor,

@@ -281,7 +281,6 @@ function BookingDetail({ id }: { id: string }) {
                 value={booking.leadGuestPhone}
                 onPress={() => void Linking.openURL('tel:' + booking.leadGuestPhone.replace(/[^\d+]/g, ''))}
               />
-              <InfoRow icon="pin" label={t.pickup} value={booking.pickupInfo} />
               <InfoRow icon="note" label={t.notes} value={booking.notes} />
             </Section>
             <Section title={t.partySection}>
@@ -290,7 +289,6 @@ function BookingDetail({ id }: { id: string }) {
               ) : (
                 <InfoRow icon="building" label={t.agency} value={booking.agencyName ?? t.direct} />
               )}
-              <InfoRow icon="tag" label={t.reference} value={booking.agencyReference} />
               <InfoRow
                 icon="money"
                 label={t.total}

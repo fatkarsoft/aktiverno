@@ -60,7 +60,7 @@ describe('booking lifecycle', () => {
     expect((await patch(op.jar, b.id, { expectedVersion: 5, leadGuestName: 'X Y' })).status).toBe(412);
 
     const moved = await ok(
-      await patch(op.jar, b.id, { expectedVersion: 0, start: at('10:00'), units: 3, pickupInfo: 'Otel A' }),
+      await patch(op.jar, b.id, { expectedVersion: 0, start: at('10:00'), units: 3, notes: 'Otel A' }),
     );
     expect(moved).toMatchObject({
       start: at('10:00'),
@@ -68,7 +68,7 @@ describe('booking lifecycle', () => {
       units: 3,
       unitPriceMinor: 75_000,
       totalMinor: 225_000, // 3 ATVs × the entered price per ATV
-      pickupInfo: 'Otel A',
+      notes: 'Otel A',
     });
     expect(moved.version).toBeGreaterThan(0);
     expect([await usedAt(a.poolId, '09:00'), await usedAt(a.poolId, '10:00')]).toEqual([0, 3]);
@@ -127,8 +127,8 @@ describe('booking lifecycle', () => {
     expect((await patch(agency.jar, b.id, { unitPriceMinor: 1 })).status).toBe(403);
     // a pending request is priced when it is confirmed, not before
     expect(await reasonOf(await patch(op.jar, b.id, { unitPriceMinor: 1 }))).toBe('PRICE_ON_CONFIRM');
-    const changed = await ok(await patch(agency.jar, b.id, { start: at('10:00'), units: 1, agencyReference: 'R2' }));
-    expect(changed).toMatchObject({ status: 'PENDING', start: at('10:00'), units: 1, agencyReference: 'R2' });
+    const changed = await ok(await patch(agency.jar, b.id, { start: at('10:00'), units: 1, notes: 'R2' }));
+    expect(changed).toMatchObject({ status: 'PENDING', start: at('10:00'), units: 1, notes: 'R2' });
     expect((await db().booking.findUniqueOrThrow({ where: { id: b.id } })).holdExpiresAt).toEqual(hold);
     expect([await usedAt(a.poolId, '09:00'), await usedAt(a.poolId, '10:00')]).toEqual([0, 1]);
   });

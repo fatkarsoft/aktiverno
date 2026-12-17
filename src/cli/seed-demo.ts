@@ -69,7 +69,6 @@ const GUESTS = [
   'Sofia García',
   'Lars Jensen',
 ];
-const PICKUPS = ['Otel lobisi 07:30', 'Kaya Otel, Göreme', 'Marina kapısı', null, 'Havalimanı karşılama', null];
 const NOTES = ['Çocuklu aile', 'Vejetaryen kahvaltı', 'Doğum günü sürprizi', null, null, 'İngilizce rehber istiyor'];
 
 let seq = 0;
@@ -79,7 +78,6 @@ const phone = () =>
 const guest = () => ({
   leadGuestName: pick(GUESTS),
   leadGuestPhone: phone(),
-  pickupInfo: pick(PICKUPS),
   notes: pick(NOTES),
 });
 
@@ -158,7 +156,6 @@ async function request(p: Provider, agency: AuthenticatedContext, activityId: st
     end: slot.end,
     units,
     participants: units * 2,
-    agencyReference: `GT-${2026}${String(1000 + seq).slice(-3)}`,
     ...guest(),
   });
   stats.created += 1;
@@ -194,13 +191,17 @@ async function past(p: Provider, agency: AuthenticatedContext, activityId: strin
     for (let i = 0; i < perDay; i++) {
       await attempt(`geçmiş randevu -${back}g`, async () => {
         const fromAgency = (back + i) % 2 === 0;
+        const units = 1 + ((back + i) % 3);
+        // Made about 45 days ahead on a day the activity is open (it may be closed on some weekdays), then moved back.
+        let ahead = 45;
+        while (ahead < 52 && !(await slotFor(p, activityId, day(ahead), units))) ahead += 1;
         let b = fromAgency
-          ? await request(p, agency, activityId, day(45), 1 + ((back + i) % 3))
-          : await direct(p, activityId, day(45), 1 + ((back + i) % 3));
+          ? await request(p, agency, activityId, day(ahead), units)
+          : await direct(p, activityId, day(ahead), units);
         if (fromAgency) b = await confirm(p, b);
         const roll = (back * 7 + i * 3) % 20;
         if (roll === 0) await cancelBooking(fromAgency ? agency : p.ctx, b.id, 'Müşteri planını değiştirdi');
-        await moveBack(b.id, 45 + back);
+        await moveBack(b.id, ahead + back);
         if (roll === 0) return;
         if (roll <= 2) await markBookingOutcome(p.ctx, b.id, 'NO_SHOW');
         else if (roll <= 16) await markBookingOutcome(p.ctx, b.id, 'COMPLETED');
@@ -289,7 +290,11 @@ async function upcoming(p: Provider, agency: AuthenticatedContext, activityId: s
   });
   await attempt('personel düzenledi', async () => {
     const b = await direct(p, activityId, day(5), 2);
-    await modifyBooking(p.ctx, b.id, { participants: 5, pickupInfo: 'Değişti: Kale Otel', expectedVersion: b.version });
+    await modifyBooking(p.ctx, b.id, {
+      participants: 5,
+      notes: 'Değişti: bir kişi daha geliyor',
+      expectedVersion: b.version,
+    });
   });
   await attempt('süresi dolan talep', async () => {
     const b = await request(p, agency, activityId, day(6), 1);

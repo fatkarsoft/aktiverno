@@ -4,9 +4,7 @@ export type GuestFields = {
   people: string;
   name: string;
   phone: string;
-  pickup: string;
   notes: string;
-  reference: string;
   total: string;
 };
 
@@ -59,9 +57,8 @@ export function bookingPayload(activityId: string, slot: Slot, fields: GuestFiel
       participants: people,
       leadGuestName: name,
       leadGuestPhone: phone,
-      pickupInfo: fields.pickup.trim() || null,
       notes: fields.notes.trim() || null,
-      ...(agency ? { agencyReference: fields.reference.trim() || null } : { totalMinor }),
+      ...(agency ? {} : { totalMinor }),
     },
   };
 }
