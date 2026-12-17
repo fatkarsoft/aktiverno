@@ -99,15 +99,12 @@ describe('agency bookings', () => {
     }
 
     const before = Date.now();
-    const created = await ok(
-      await request(agency.jar, op.organizationId, { ...slot, agencyReference: 'GT-1' }, 'k1'),
-      201,
-    );
+    const created = await ok(await request(agency.jar, op.organizationId, { ...slot, notes: 'GT-1' }, 'k1'), 201);
     expect(created).toMatchObject({
       status: 'PENDING',
       providerId: op.organizationId,
       agencyId: agency.organizationId,
-      agencyReference: 'GT-1',
+      notes: 'GT-1',
       unitPriceMinor: null,
       totalMinor: null, // priced by the provider when confirming (ADR-0014)
     });
@@ -125,9 +122,9 @@ describe('agency bookings', () => {
     expect(availability.data[0]).toMatchObject({ start: at('09:00'), remaining: 6, bookable: true });
 
     // Idempotent per agency: the same key replays for this agency and is independent for another one.
-    expect(
-      (await ok(await request(agency.jar, op.organizationId, { ...slot, agencyReference: 'GT-1' }, 'k1'))).id,
-    ).toBe(created.id);
+    expect((await ok(await request(agency.jar, op.organizationId, { ...slot, notes: 'GT-1' }, 'k1'))).id).toBe(
+      created.id,
+    );
     const other = await ok(await request(otherAgency.jar, op.organizationId, { ...slot }, 'k1'), 201);
     expect(other.id).not.toBe(created.id);
 

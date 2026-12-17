@@ -163,15 +163,12 @@ const priceAfter = (booking: LockedBooking, counts: { units: number; participant
 const priceTouched = (input: { unitPriceMinor?: unknown; totalMinor?: unknown }) =>
   input.unitPriceMinor !== undefined || input.totalMinor !== undefined;
 
-const guestData = (input: ModifyInput, byAgency: boolean) => ({
+const guestData = (input: ModifyInput) => ({
   // People count: informational, no rule between people and resources.
   ...(input.participants !== undefined ? { participants: input.participants } : {}),
   ...(input.leadGuestName !== undefined ? { leadGuestName: input.leadGuestName } : {}),
   ...(input.leadGuestPhone !== undefined ? { leadGuestPhone: input.leadGuestPhone } : {}),
-  ...(input.pickupInfo !== undefined ? { pickupInfo: input.pickupInfo ?? null } : {}),
   ...(input.notes !== undefined ? { notes: input.notes ?? null } : {}),
-  // The agency reference belongs to the agency; staff leave it as it is.
-  ...(byAgency && input.agencyReference !== undefined ? { agencyReference: input.agencyReference ?? null } : {}),
 });
 
 /** The booking's own current holds (not those of a change request), lent to its change request where they cover it. */
@@ -266,7 +263,7 @@ export async function modifyBooking(
         'This booking is priced per person; enter a resource count.',
       );
     }
-    const guest = guestData(input, byAgency);
+    const guest = guestData(input);
     const fields = Object.keys(guest);
     // A new price (staff only): an agency request is priced when it is confirmed, not before. It is multiplied by the
     // counts the booking ends up with: the current ones here, the planned ones for a new slot (below).

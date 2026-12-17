@@ -126,9 +126,7 @@ model Booking {
   participants         Int                  @default(0)
   leadGuestName        String               @map("lead_guest_name")
   leadGuestPhone       String               @map("lead_guest_phone")
-  pickupInfo           String?              @map("pickup_info")
   notes                String?
-  agencyReference      String?              @map("agency_reference")
   currency             String               @default("TRY") @db.Char(3)
   /// Price per resource entered by the provider (ADR-0014; per person on bookings made before ADR-0015); null when only a
   /// total was entered, and on agency requests until the provider confirms them.

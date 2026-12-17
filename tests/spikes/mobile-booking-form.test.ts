@@ -6,9 +6,7 @@ const fields = {
   people: '5',
   name: ' Test Guest ',
   phone: '05000000000',
-  notes: '',
-  pickup: '',
-  reference: 'AG-1',
+  notes: 'Grup',
   total: '1.250,50',
 };
 it('prices a provider booking in minor units and preserves the interval displayed', () => {
@@ -19,7 +17,7 @@ it('prices a provider booking in minor units and preserves the interval displaye
 });
 it('omits prices for agency requests', () => {
   const result = bookingPayload('id', slot, fields, true);
-  expect(result).toMatchObject({ ok: true, body: { agencyReference: 'AG-1' } });
+  expect(result).toMatchObject({ ok: true, body: { notes: 'Grup' } });
   if (result.ok) expect(result.body).not.toHaveProperty('totalMinor');
 });
 it('rejects invalid capacity, guest, people and price inputs', () => {

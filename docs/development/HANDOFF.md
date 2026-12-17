@@ -58,6 +58,11 @@ Branch `feat/mobile-signature` from PR #59. No bot-authored commits in the ten i
 ## Mobile sign-in refresh (2026-12-12, SPR-015-T008)
 Branch `feat/mobile-sign-in-design` started at `c96277a`; no review-bot commits in the last ten at startup. The bundled illustration and native form use the existing Turkish catalogue, theme and account provisioning. No server changes, new packages or migrations. Verified with `pnpm --dir mobile typecheck`, `pnpm --dir mobile export` (iOS and Android), and `maestro test` on Android API 35. Flow 01 passed. Flow 02 initially exposed the keyboard covering the password field; the illustration now collapses during keyboard entry, and the targeted flow 02 rerun passed. Local reports and screenshots: `mobile/e2e-results/signin-redesign/`. Next: review and merge PR #59 when required checks pass.
 
+## Removed booking fields (2026-12-17, Claude Code)
+Owner: remove "Otel / alış yeri" and "Acente referans no" everywhere. Done on web, mobile, API, OpenAPI, demo seed, tests and
+docs; migration `20261217161031_remove_pickup_and_agency_reference` drops `booking.pickup_info` and
+`booking.agency_reference` (values lost; nothing is in production). The owner runs `pnpm db:migrate`.
+
 ## Security review (2026-12-16, Claude Code) — SPR-013-T006 IN_PROGRESS
 Owner approved Sprint 13 for the whole system (web, API, worker, mobile, infrastructure); tasks SPR-013-T006…T011 added.
 Branch `chore/s13-security-review`. Report `docs/security/SECURITY_REVIEW_2026-12.md`: F-01…F-08 fixed in this branch,

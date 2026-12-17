@@ -86,7 +86,7 @@ IDs: `FR-<AREA>-<NN>`. Status: all **[PROPOSED]** unless marked. Business rules 
 
 | ID | Requirement |
 |---|---|
-| FR-BKG-01 | Create booking: activity, start time, resource count, people count, lead guest name and phone, hotel/pickup info, notes, agency reference. Optional `Idempotency-Key`. |
+| FR-BKG-01 | Create booking: activity, start time, resource count, people count, lead guest name and phone, notes (hotel/pickup and agency reference removed 2026-12-17). Optional `Idempotency-Key`. |
 | FR-BKG-02 | Capacity is allocated atomically within the creating transaction; insufficient capacity returns a `409 capacity-exceeded` problem. |
 | FR-BKG-03 | Booking states and transitions per BR-BKG (state machine). |
 | FR-BKG-04 | Modify: change start time, resource count, people, guest data. Capacity release and re-allocation are atomic. |

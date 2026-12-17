@@ -99,10 +99,8 @@ export function BookingDetail({
     [t('detail.when'), `${b.start.slice(0, 10)} ${b.start.slice(11)}–${b.end.slice(11)}`],
     [t('detail.activity'), b.activityName],
     isAgency ? [t('detail.provider'), b.providerName] : [t('detail.agency'), b.agencyName ?? t('direct')],
-    ...(b.agencyId ? ([[t('detail.agencyReference'), b.agencyReference]] as [string, string | null][]) : []),
     [t('detail.guest'), b.leadGuestName],
     [t('detail.phone'), b.leadGuestPhone],
-    [t('detail.pickup'), b.pickupInfo],
     [t('detail.notes'), b.notes],
   ];
   return (

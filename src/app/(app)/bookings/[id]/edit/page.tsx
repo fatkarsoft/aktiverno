@@ -60,9 +60,7 @@ export default async function EditBookingPage({ params }: { params: Promise<{ id
     guest: {
       name: booking.leadGuestName,
       phone: booking.leadGuestPhone,
-      pickup: booking.pickupInfo ?? '',
       notes: booking.notes ?? '',
-      reference: booking.agencyReference ?? '',
     },
     needsApproval: isAgency && booking.status === 'CONFIRMED',
   };

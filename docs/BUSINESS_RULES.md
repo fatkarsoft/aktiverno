@@ -114,7 +114,8 @@ stateDiagram-v2
 - BR-BKG-07 Cancellation releases capacity immediately. Cancellation fees/penalties are recorded as data only (no payment processing in MVP). [PENDING Q-06]
 - BR-BKG-08 Agencies may cancel their own bookings: a pending request until the start, a confirmed booking until the activity's cancellation cut-off (organization default 24 h); after that only the provider may. The same cut-off applies to an agency's change of a confirmed booking (S8). [DECIDED with Q-05; implemented S7/S8]
 - BR-BKG-09 Every state change is recorded with actor and reason (audit log, target `booking`; S6).
-- BR-BKG-12 (S6) Guest data: lead guest name and phone required; hotel/pickup, notes and agency reference optional (Q-15 decided).
+- BR-BKG-12 (S6) Guest data: lead guest name and phone required; notes optional (Q-15 decided). The hotel/pickup and
+  agency-reference fields were removed on 2026-12-17 (owner); such details go into the notes.
 - BR-BKG-13 (ADR-0014, 2026-12-09) The provider enters each booking's price: per resource (e.g. per ATV) or per person, and/or a
   total (total = unit price × count unless typed). Own bookings need it at creation; agency requests carry none until the
   provider confirms them, which needs a price; the agency sees the price only once confirmed.
@@ -172,9 +173,9 @@ stateDiagram-v2
 | Q-12 | Subscription plans: names, limits (users, activities, bookings), trial, billing provider? | **DECIDED 2026-12-08:** None for now; later manual plan assignment by admin (Sprint 11), no billing integration. |
 | Q-13 | May platform admins view tenant booking/guest data for support? | Only via audited "support access" with reason — implemented S11 (ADR-0013): 30–120 min, read-only, visible to the tenant. |
 | Q-14 | How far in advance can sessions be booked (booking horizon)? | **DECIDED 2026-12-08:** 3 months (90 days); sessions generated 90 days ahead. |
-| Q-15 | What guest data must be collected (name, phone, nationality, passport, hotel room, age, weight for balloons)? | **DECIDED 2026-12-08:** lead guest name + phone required; hotel/pickup, notes optional. |
+| Q-15 | What guest data must be collected (name, phone, nationality, passport, hotel room, age, weight for balloons)? | **DECIDED 2026-12-08:** lead guest name + phone required; hotel/pickup, notes optional. **Changed 2026-12-17:** hotel/pickup and agency reference removed; notes only. |
 | Q-16 | Do partners pay operators through the platform? Any need for current-account (cari) tracking in MVP? | No payments; receivable report only. |
-| Q-17 | Pickup/transfer (hotel pickup times, vehicles) — part of MVP? | Pickup info as text field only. |
+| Q-17 | Pickup/transfer (hotel pickup times, vehicles) — part of MVP? | No: the pickup field was removed on 2026-12-17; pickup details go into the notes. |
 | Q-18 | Which currencies must be supported at launch? | TRY, EUR, USD. |
 
 ## Reporting (S12, owner decisions 2026-12-09)

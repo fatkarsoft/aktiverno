@@ -23,9 +23,7 @@ const emptyFields: GuestFields = {
   people: '1',
   name: '',
   phone: '',
-  pickup: '',
   notes: '',
-  reference: '',
   total: '',
 };
 
@@ -374,9 +372,8 @@ export function BookingForm({ agency = false }: { agency?: boolean }) {
               <Section title={messages.detail.guestSection}>
                 {field('name', t.guest, 120)}
                 {field('phone', t.phone, 40, 'phone-pad')}
-                {field('pickup', t.pickup, 500)}
                 {field('notes', t.notes, 2000)}
-                {agency ? field('reference', t.reference, 60) : field('total', t.total, 18, 'decimal-pad')}
+                {!agency && field('total', t.total, 18, 'decimal-pad')}
               </Section>
             </>
           )}

@@ -116,8 +116,8 @@ booking cut-off 60, cancellation cut-off 1440 minutes). Readiness: name, opening
 ### booking (implemented S6, migration `…_bookings`)
 `id`, `number` (unique integer from `booking_number_seq`, from 1001, ADR-0015), `organization_id` (provider), `agency_organization_id?` (S7), `activity_id`,
 `starts_at`, `ends_at` (start + the activity's duration), `status`, `units` (resources booked; 0 only on bookings made per person
-before ADR-0015), `participants`, `lead_guest_name`, `lead_guest_phone`, `pickup_info?`,
-`notes?`, `agency_reference?`, `currency` (TRY), `list_total_minor`, `total_minor` (manual total allowed), `hold_expires_at?`,
+before ADR-0015), `participants`, `lead_guest_name`, `lead_guest_phone`,
+`notes?`, `currency` (TRY), `list_total_minor`, `total_minor` (manual total allowed), `hold_expires_at?`,
 `cancel_reason?`, `cancelled_at?`, `created_by_user_id`, `idempotency_key?` + `request_hash?` (unique per organization), `version`,
 timestamps. CHECKs on range, counts, amounts, currency. Indexes `(organization_id, starts_at)`, `(organization_id, status)`,
 `(agency_organization_id, created_at)`. ADR-0016 dropped `session_id` and `seats`.

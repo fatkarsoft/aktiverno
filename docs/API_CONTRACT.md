@@ -117,7 +117,7 @@ Content-Type: application/json
   "participants": 5,
   "leadGuestName": "Ayşe Yılmaz",
   "leadGuestPhone": "+905551112233",
-  "pickupInfo": "Hotel Lara Beach, lobby 08:30",
+  "notes": "Hotel Lara Beach, lobby 08:30",
   "unitPriceMinor": 150000
 }
 ```

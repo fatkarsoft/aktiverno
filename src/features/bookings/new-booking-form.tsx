@@ -50,7 +50,7 @@ export type EditTarget = {
   total?: string;
   /** The provider may price this booking now (not a pending agency request: that is priced on confirmation). */
   priceable: boolean;
-  guest: { name: string; phone: string; pickup: string; notes: string; reference: string };
+  guest: { name: string; phone: string; notes: string };
   /** Agency editing a confirmed booking: a change of time/amounts goes to the provider for approval. */
   needsApproval: boolean;
 };
@@ -105,7 +105,7 @@ export function NewBookingForm({
   const [unitPrice, setUnitPrice] = useState(edit?.unitPrice ?? '');
   const [total, setTotal] = useState(edit?.total ?? '');
   const [totalTyped, setTotalTyped] = useState(Boolean(edit?.total && !edit?.unitPrice));
-  const [guest, setGuest] = useState(edit?.guest ?? { name: '', phone: '', pickup: '', notes: '', reference: '' });
+  const [guest, setGuest] = useState(edit?.guest ?? { name: '', phone: '', notes: '' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // One key per form: a double click or a retry after a network error never books twice.
@@ -238,9 +238,7 @@ export function NewBookingForm({
     const guestFields = {
       leadGuestName: guest.name.trim(),
       leadGuestPhone: guest.phone.trim(),
-      pickupInfo: guest.pickup.trim() || null,
       notes: guest.notes.trim() || null,
-      ...(forAgency ? { agencyReference: guest.reference.trim() || null } : {}),
       participants: peopleCount,
     };
     const priceChanged = unitPrice !== (edit?.unitPrice ?? '') || (totalTyped ? total : '') !== (edit?.total ?? '');
@@ -416,25 +414,11 @@ export function NewBookingForm({
               maxLength={40}
             />
             <Input
-              label={t('pickup')}
-              value={guest.pickup}
-              onChange={(pickup) => setGuest((g) => ({ ...g, pickup }))}
-              maxLength={500}
-            />
-            <Input
               label={t('notes')}
               value={guest.notes}
               onChange={(notes) => setGuest((g) => ({ ...g, notes }))}
               maxLength={2000}
             />
-            {forAgency && (
-              <Input
-                label={t('agencyReference')}
-                value={guest.reference}
-                onChange={(reference) => setGuest((g) => ({ ...g, reference }))}
-                maxLength={60}
-              />
-            )}
           </div>
         </section>
       </div>
