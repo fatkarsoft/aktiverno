@@ -40,6 +40,7 @@ export default function SignedInLayout() {
         <Stack.Screen name="manage/resources" />
         <Stack.Screen name="manage/pool/[id]" />
         <Stack.Screen name="manage/booking-settings" />
+        <Stack.Screen name="manage/prices" />
       </Stack.Protected>
       <Stack.Protected
         guard={active && (me.permissions.includes('report:read') || me.permissions.includes('report:read-own'))}

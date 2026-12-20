@@ -23,3 +23,4 @@ Never edit the decision of an accepted ADR silently.
 | [0015](ADR-0015-one-activity-model-booking-numbers.md) | One activity model (resources × fixed duration) and plain booking numbers | Accepted |
 | [0016](ADR-0016-retire-session-model.md) | Retire the session / per-person model from code, API and schema | Accepted |
 | [0017](ADR-0017-mobile-app-react-native.md) | Mobile app with React Native, Expo and HeroUI Native (design follows the web) | Accepted |
+| [0018](ADR-0018-agency-price-definitions.md) | Price definitions per agency and activity (suggested on confirmation); ATV riders per vehicle | Accepted |

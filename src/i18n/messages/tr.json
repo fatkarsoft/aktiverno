@@ -383,7 +383,29 @@
       "forbidden": "Bu işlem için yetkiniz yok.",
       "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
     },
-    "durationLabel": "{minutes} dk"
+    "durationLabel": "{minutes} dk",
+    "prices": {
+      "tab": "Fiyat Tanım",
+      "title": "Fiyat Tanım",
+      "subtitle": "Acentelere aktivite bazında araç başı varsayılan fiyat. Acentenin randevusunu onaylarken fiyat alanına gelir; orada değiştirilebilir.",
+      "agency": "Acente",
+      "activity": "Aktivite",
+      "price": "Araç başı fiyat (TL)",
+      "choose": "Seçin",
+      "add": "Ekle",
+      "update": "Güncelle",
+      "edit": "Düzenle",
+      "remove": "Kaldır",
+      "actions": "İşlemler",
+      "current": "Kayıtlı fiyat: {price} TL",
+      "pick": "Acente ve aktivite seçin.",
+      "invalidPrice": "Geçerli bir fiyat girin (ör. 1.500 veya 1.500,50).",
+      "saved": "Fiyat kaydedildi.",
+      "empty": "Henüz fiyat tanımı yok.",
+      "noAgencies": "Sistemde henüz aktif acente yok.",
+      "noActivities": "Önce bir aktivite oluşturun.",
+      "readOnly": "Fiyat tanımlarını yalnızca sahip ve yöneticiler değiştirebilir."
+    }
   },
   "admin": {
     "nav": "Organizasyonlar",
@@ -800,7 +822,8 @@
       "confirmPriceTitle": "Fiyatı girip onaylayın",
       "approvePriceTitle": "Değişikliğin fiyatını girip onaylayın",
       "priceHint": "Bu acenteye verdiğiniz fiyatı girin. Acente fiyatı onaydan sonra görür.",
-      "number": "Randevu no {number}"
+      "number": "Randevu no {number}",
+      "suggestedPrice": "Fiyat Tanım'dan geldi; bu randevu için değiştirebilirsiniz."
     },
     "agencySubtitle": "Acentenizin aldığı randevular, başlangıç saatine göre.",
     "agencyNew": "Randevu al",
@@ -886,6 +909,7 @@
       "organization": "Organizasyon",
       "team": "Ekip",
       "booking": "Randevu ayarları",
+      "prices": "Fiyat Tanım",
       "admin": "Yönetim",
       "organizations": "Organizasyonlar",
       "detail": "Detay",
@@ -939,6 +963,12 @@
       "linkDesc": "Hesap oluşunca bir link gösterilir. Linki kişiye siz iletirsiniz; 7 gün geçerlidir ve tek kullanımlıktır.",
       "later": "Sonrası",
       "laterDesc": "Hesabı organizasyon sayfasından askıya alabilir veya yeni link üretebilirsiniz."
+    },
+    "prices": {
+      "default": "Varsayılan fiyat",
+      "defaultDesc": "Her acente ve aktivite için bir araç başı fiyat tanımlanır. Tanım yoksa fiyat onayda elle girilir.",
+      "confirm": "Onayda",
+      "confirmDesc": "Acente talebini onaylarken tanımlı fiyat araç başı fiyat alanına gelir. Bu randevu için değiştirebilirsiniz; tanım değişmez."
     }
   },
   "support": {

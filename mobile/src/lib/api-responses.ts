@@ -58,6 +58,7 @@ export interface ApiResponses {
         holdExpiresAt: string;
         createdAt: string;
       } | null;
+      suggestedUnitPriceMinor: number | null;
     }[];
     nextCursor: string | null;
   };
@@ -107,6 +108,7 @@ export interface ApiResponses {
             holdExpiresAt: string;
             createdAt: string;
           } | null;
+          suggestedUnitPriceMinor: number | null;
         }[];
         week: {
           date: string;
@@ -157,6 +159,7 @@ export interface ApiResponses {
             holdExpiresAt: string;
             createdAt: string;
           } | null;
+          suggestedUnitPriceMinor: number | null;
         }[];
         week: {
           date: string;
@@ -171,6 +174,24 @@ export interface ApiResponses {
       name: string;
       contactEmail: string | null;
       contactPhone: string | null;
+    }[];
+  };
+  '/agencies': {
+    data: {
+      id: string;
+      name: string;
+    }[];
+  };
+  '/agency-prices': {
+    data: {
+      id: string;
+      agencyId: string;
+      agencyName: string;
+      activityId: string;
+      activityName: string;
+      unitPriceMinor: number;
+      currency: string;
+      updatedAt: string;
     }[];
   };
 }

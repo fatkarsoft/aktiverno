@@ -9,11 +9,17 @@ import { cx } from '@/ui/utils/cx';
 export function SettingsTabs({ isProvider }: { isProvider: boolean }) {
   const t = useTranslations('org.settingsNav');
   const tb = useTranslations('activities.settings');
+  const tp = useTranslations('activities.prices');
   const pathname = usePathname();
   const tabs = [
     { href: '/settings/organization', label: t('organization') },
     { href: '/settings/team', label: t('team') },
-    ...(isProvider ? [{ href: '/settings/booking', label: tb('tab') }] : []),
+    ...(isProvider
+      ? [
+          { href: '/settings/booking', label: tb('tab') },
+          { href: '/settings/prices', label: tp('tab') },
+        ]
+      : []),
   ];
   return (
     <nav className="flex gap-3 border-b border-secondary">

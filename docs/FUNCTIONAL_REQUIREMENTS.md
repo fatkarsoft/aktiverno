@@ -105,6 +105,7 @@ IDs: `FR-<AREA>-<NN>`. Status: all **[PROPOSED]** unless marked. Business rules 
 | FR-PRC-02 | ~~Validity periods (seasonal prices)~~ — removed with the price lists (ADR-0014). |
 | FR-PRC-03 | Different prices per agency and per customer: entered per booking by the provider; agencies see a price only after confirmation (ADR-0014). |
 | FR-PRC-04 | The booking stores the entered price (price per unit, total, currency). |
+| FR-PRC-05 | Price definitions (ADR-0018): providers set a default price per vehicle for an agency on an activity (settings tab "Fiyat Tanım", mobile menu); it fills the price when confirming that agency's request and stays editable there. |
 
 ## RPT — Reporting
 

@@ -10,6 +10,7 @@ import {
   setActiveOrganizationSchema,
   updateOrganizationSchema,
 } from '@/modules/organizations';
+import { setAgencyPriceSchema } from '@/modules/catalog';
 import { registerPushDeviceSchema } from '@/modules/identity';
 import {
   cancelBookingSchema,
@@ -114,7 +115,21 @@ const bookingViewSchema = z.object({
       createdAt: z.string(),
     })
     .nullable(),
+  suggestedUnitPriceMinor: z.int().nullable(),
 });
+
+const agencyPriceSchema = z.object({
+  id: z.string(),
+  agencyId: z.string(),
+  agencyName: z.string(),
+  activityId: z.string(),
+  activityName: z.string(),
+  unitPriceMinor: z.int(),
+  currency: z.string(),
+  updatedAt: z.string(),
+});
+
+const agencyListSchema = z.object({ data: z.array(z.object({ id: z.string(), name: z.string() })) });
 
 const bookingPageSchema = z.object({ data: z.array(bookingViewSchema), nextCursor: z.string().nullable() });
 
@@ -687,6 +702,56 @@ export function buildOpenApiDocument(serverUrl = '/') {
           operationId: 'deleteResourceUnavailability',
           tags: ['resources'],
           summary: 'Remove an unavailable period',
+          responses: { '204': { description: 'Deleted.' }, '404': problemResponse('NOT_FOUND') },
+        },
+      },
+      '/api/v1/agencies': {
+        get: {
+          operationId: 'listAgencies',
+          tags: ['pricing'],
+          summary: 'Active agencies, names only (providers, activity:read; price definitions)',
+          responses: {
+            '200': {
+              description: '`{ data: Agency[] }`.',
+              content: { 'application/json': { schema: jsonSchema(agencyListSchema) } },
+            },
+            '403': problemResponse('Not a provider organization (KIND_REQUIRED).'),
+          },
+        },
+      },
+      '/api/v1/agency-prices': {
+        get: {
+          operationId: 'listAgencyPrices',
+          tags: ['pricing'],
+          summary: 'Price definitions per agency and activity (FR-PRC-05; providers, activity:read)',
+          responses: {
+            '200': {
+              description: '`{ data: AgencyPrice[] }`.',
+              content: { 'application/json': { schema: jsonSchema(z.object({ data: z.array(agencyPriceSchema) })) } },
+            },
+          },
+        },
+        put: {
+          operationId: 'setAgencyPrice',
+          tags: ['pricing'],
+          summary: 'Set the default price per resource for an agency on an activity (pricing:manage)',
+          requestBody: jsonBody(setAgencyPriceSchema),
+          responses: {
+            '200': {
+              description: 'Saved.',
+              content: { 'application/json': { schema: jsonSchema(agencyPriceSchema) } },
+            },
+            '404': problemResponse('Unknown activity or agency (NOT_FOUND).'),
+            '422': problemResponse('VALIDATION_FAILED'),
+          },
+        },
+      },
+      '/api/v1/agency-prices/{id}': {
+        parameters: [idParameter],
+        delete: {
+          operationId: 'deleteAgencyPrice',
+          tags: ['pricing'],
+          summary: 'Remove a price definition (pricing:manage)',
           responses: { '204': { description: 'Deleted.' }, '404': problemResponse('NOT_FOUND') },
         },
       },

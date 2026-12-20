@@ -89,6 +89,13 @@ export default function Menu() {
             subtitle: messages.manage.bookingSettings.subtitle,
             testID: 'menu-booking-settings',
           },
+          {
+            href: '/manage/prices' as Href,
+            icon: 'money' as const,
+            title: messages.manage.prices.title,
+            subtitle: messages.manage.prices.subtitle,
+            testID: 'menu-prices',
+          },
         ]
       : []),
   ];

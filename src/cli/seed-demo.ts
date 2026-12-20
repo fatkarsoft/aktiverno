@@ -1,5 +1,5 @@
 import { db } from '@/infrastructure/database/client';
-import { createActivity } from '@/modules/catalog';
+import { createActivity, setAgencyPrice } from '@/modules/catalog';
 import type { AuthenticatedContext } from '@/modules/identity';
 import {
   addDays,
@@ -502,6 +502,22 @@ async function main() {
 
   const atv: Provider = { ctx: atvCtx, id: atvOrg, unitPrice: 150_000 };
   const balloonP: Provider = { ctx: balloonCtx, staff: balloonStaff, id: balloonOrg, unitPrice: 900_000 };
+
+  // Price definitions ("Fiyat Tanım", ADR-0018): pending requests of this agency show them when confirming.
+  await attempt('fiyat tanımı', () =>
+    setAgencyPrice(atvCtx, {
+      agencyId: agency.sessionActiveOrganizationId!,
+      activityId: atvSafari.id,
+      unitPriceMinor: 140_000,
+    }),
+  );
+  await attempt('fiyat tanımı', () =>
+    setAgencyPrice(balloonCtx, {
+      agencyId: agency.sessionActiveOrganizationId!,
+      activityId: balloon.id,
+      unitPriceMinor: 850_000,
+    }),
+  );
 
   console.log('Ege ATV Safari randevuları…');
   await past(atv, agency, atvSafari.id, 2);

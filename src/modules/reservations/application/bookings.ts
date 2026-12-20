@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Prisma } from '@/generated/prisma/client';
 import { db, inTransaction, type TransactionClient } from '@/infrastructure/database/client';
 import { recordAudit } from '@/modules/audit';
-import { activityNames, readActivityForBooking } from '@/modules/catalog';
+import { activityNames, agencyUnitPrices, readActivityForBooking } from '@/modules/catalog';
 import type { AuthenticatedContext } from '@/modules/identity';
 import {
   activeProvider,
@@ -203,6 +203,11 @@ export type BookingView = {
   version: number;
   /** An agency's change request waiting for the provider (S8); the booking itself is unchanged until approved. */
   pendingChange: PendingChangeView | null;
+  /**
+   * The provider's price definition for this agency and activity (FR-PRC-05), offered as the price per resource when
+   * confirming an agency request. Only for the provider, on a pending request booked by resource count; else null.
+   */
+  suggestedUnitPriceMinor: number | null;
 };
 
 export type PendingChangeView = {
@@ -697,13 +702,29 @@ export const scopeOf = (orgCtx: OrganizationContext) =>
     ? { agencyOrganizationId: orgCtx.organization.organizationId }
     : { organizationId: orgCtx.organization.organizationId };
 
-export async function toViews(rows: BookingRow[]): Promise<BookingView[]> {
-  const [activities, organizations] = await Promise.all([
+/**
+ * Views of booking rows. `viewer` is the organization reading them: a provider also gets its price definitions on
+ * pending agency requests (`suggestedUnitPriceMinor`); agencies and other callers never do.
+ */
+export async function toViews(rows: BookingRow[], viewer?: OrganizationContext): Promise<BookingView[]> {
+  const providerId = viewer?.organization.kind === 'PROVIDER' ? viewer.organization.organizationId : null;
+  const priced = providerId
+    ? rows.filter(
+        (r) => r.status === 'PENDING' && r.agencyOrganizationId && r.units > 0 && r.organizationId === providerId,
+      )
+    : [];
+  const [activities, organizations, suggested] = await Promise.all([
     activityNames(rows.map((r) => r.activityId)),
     organizationNames(
       rows.flatMap((r) => [r.organizationId, ...(r.agencyOrganizationId ? [r.agencyOrganizationId] : [])]),
     ),
+    agencyUnitPrices(
+      providerId ?? '',
+      priced.map((r) => ({ agencyId: r.agencyOrganizationId!, activityId: r.activityId })),
+    ),
   ]);
+  const suggestionOf = (row: BookingRow) =>
+    priced.includes(row) ? (suggested.get(`${row.agencyOrganizationId}:${row.activityId}`) ?? null) : null;
   return rows.map((row) => ({
     id: row.id,
     number: row.number,
@@ -733,13 +754,14 @@ export async function toViews(rows: BookingRow[]): Promise<BookingView[]> {
     holdExpiresAt: row.status === 'PENDING' && row.holdExpiresAt ? utcToWallTime(row.holdExpiresAt, TIME_ZONE) : null,
     version: row.version,
     pendingChange: row.changes[0] ? changeView(row.changes[0]) : null,
+    suggestedUnitPriceMinor: suggestionOf(row),
   }));
 }
 
 export async function readOne(orgCtx: OrganizationContext, bookingId: string): Promise<BookingView> {
   const row = await db().booking.findFirst({ where: { id: bookingId, ...scopeOf(orgCtx) }, include: bookingInclude });
   if (!row) throw new AppError('NOT_FOUND', 'Booking not found.');
-  return (await toViews([row]))[0]!;
+  return (await toViews([row], orgCtx))[0]!;
 }
 
 /** One booking (`booking:read`): the provider's own, or for an agency one it made; anything else is not found. */
@@ -812,7 +834,7 @@ export async function listBookingsIn(
   });
   const page = rows.slice(0, q.limit);
   return {
-    data: await toViews(page),
+    data: await toViews(page, orgCtx),
     nextCursor: rows.length > q.limit ? encodeCursor(page[page.length - 1]!) : null,
   };
 }

@@ -1,4 +1,4 @@
-import { priceMinor } from './booking-form';
+import { minorInput, priceMinor } from './booking-form';
 import type { Booking } from './types';
 export type Decision = 'approve' | 'reject';
 
@@ -34,4 +34,16 @@ export function blankApprovalTotal(
   if (!change || booking.unitPriceMinor === null || booking.totalMinor === null) return null;
   if (booking.units === 0 && change.units > 0) return booking.totalMinor;
   return booking.unitPriceMinor * (change.units > 0 ? change.units : change.participants);
+}
+
+/**
+ * The total to start from when approving a new agency request: the provider's price definition (FR-PRC-05) times the
+ * vehicles, as the input reads it. Empty when there is none (or for a change request); the provider can change it.
+ */
+export function suggestedApprovalInput(
+  booking: Pick<Booking, 'status' | 'pendingChange' | 'units' | 'suggestedUnitPriceMinor'>,
+): string {
+  if (booking.status !== 'PENDING' || booking.pendingChange || booking.suggestedUnitPriceMinor === null) return '';
+  if (booking.units <= 0) return '';
+  return minorInput(booking.suggestedUnitPriceMinor * booking.units);
 }

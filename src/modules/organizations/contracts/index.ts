@@ -11,10 +11,13 @@ export {
 } from '../application/organization-context';
 export {
   activeProvider,
+  isActiveAgency,
+  listAgencies,
   listProviders,
   mayListenTo,
   membersWithPermission,
   organizationNames,
+  type AgencySummary,
   type ProviderSummary,
   type Recipient,
 } from '../application/directory';

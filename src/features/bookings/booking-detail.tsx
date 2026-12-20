@@ -66,6 +66,8 @@ export function BookingDetail({
   const [pricing, setPricing] = useState<'confirm' | 'change/approve' | null>(null);
   const approving = pricing === 'change/approve' ? change : null;
   const converting = !!approving && b.units === 0 && approving.units > 0;
+  // The provider's price definition for this agency and activity (FR-PRC-05): only a starting value when confirming.
+  const suggested = pricing === 'confirm' ? b.suggestedUnitPriceMinor : null;
   const act = async (action: Action, price?: { unitPriceMinor: number | null; totalMinor: number | null }) => {
     setBusy(true);
     setError(null);
@@ -181,7 +183,8 @@ export function BookingDetail({
               }
               // Moving a booking priced per person to a resource count: the per-person rate is not a rate per resource,
               // so the agreed total is offered instead (ADR-0016).
-              initialUnitMinor={converting ? null : b.unitPriceMinor}
+              initialUnitMinor={converting ? null : (b.unitPriceMinor ?? suggested)}
+              unitHint={suggested !== null && b.unitPriceMinor === null ? t('detail.suggestedPrice') : undefined}
               initialTotalMinor={converting ? b.totalMinor : null}
               submitLabel={pricing === 'confirm' ? t('detail.confirm') : t('detail.approveChange')}
               busy={busy}
@@ -320,6 +323,7 @@ function PricePanel({
   count,
   initialUnitMinor,
   initialTotalMinor,
+  unitHint,
   submitLabel,
   busy,
   onCancel,
@@ -331,6 +335,8 @@ function PricePanel({
   count: number;
   initialUnitMinor: number | null;
   initialTotalMinor: number | null;
+  /** Shown under the price per resource (e.g. that it comes from the price definitions). */
+  unitHint?: string;
   submitLabel: string;
   busy: boolean;
   onCancel: () => void;
@@ -360,6 +366,7 @@ function PricePanel({
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
           label={byResource ? t('form.unitPriceResource') : t('form.unitPricePerson')}
+          hint={unitHint}
           inputMode="decimal"
           placeholder="0"
           value={unit}

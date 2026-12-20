@@ -259,6 +259,7 @@ Decisions: all activities; start times = opening hours stepped by the duration; 
 | SPR-013-T009 | End-to-end tests: Playwright suite for the web (provider, agency, admin journeys) in CI; Maestro flows for the new mobile screens | TODO | – |
 | SPR-013-T010 | Backup and restore drill: PostgreSQL backups, restore into a clean database, RPO/RTO written down (with S14 server) | TODO | – |
 | SPR-013-T011 | KVKK: personal-data inventory (web, mobile, e-mail, logs), retention and deletion/anonymisation, privacy notice and processing-agreement drafts (lawyer review by the owner), access logging | TODO | – |
+| SPR-013-T012 | Owner requests 2026-12-20: no kind/tax number in settings (PR #72); customer instead of responsible person with phone validation, transfer switch with pick-up place, booking description, ATV riders 2N/2N − 1 (PR #73); price definitions per agency × activity suggested when confirming ("Fiyat Tanım", ADR-0018) | IN_PROGRESS | #72 `76b175d`, #73 `05876a9` merged; price definitions PR open |
 
 ## Sprint 15 — Mobile app (ADR-0017; approved by the owner 2026-12-10, runs before S14)
 

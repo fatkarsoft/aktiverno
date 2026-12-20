@@ -27,6 +27,12 @@ export function shiftDay(day: string, delta: number) {
   return date.toISOString().slice(0, 10);
 }
 
+/** Kuruş → what `priceMinor` reads back ("1500", "1500,50"), for prefilled price inputs. */
+export function minorInput(minor: number) {
+  const cents = minor % 100;
+  return String(Math.floor(minor / 100)) + (cents ? ',' + String(cents).padStart(2, '0') : '');
+}
+
 export function priceMinor(value: string) {
   const raw = value.trim();
   const grouped = /^[1-9]\d{0,2}(\.\d{3})+,\d{1,2}$/.test(raw);
