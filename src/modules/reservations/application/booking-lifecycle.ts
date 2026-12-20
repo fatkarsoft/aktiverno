@@ -8,7 +8,7 @@ import { AppError } from '@/shared/errors';
 import { uuidv7 } from '@/shared/ids';
 import { TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime } from '@/shared/zoned-time';
-import { agencyMayCancel, enteredPrice, holdExpiry } from '../domain/booking';
+import { agencyMayCancel, enteredPrice, holdExpiry, ridersRange } from '../domain/booking';
 import {
   audit,
   bookingError,
@@ -282,8 +282,8 @@ export async function modifyBooking(
     checkEnd(booking, input);
     if (!changesSlot(booking, input)) {
       if (input.participants !== undefined && booking.units > 0) {
-        const { type } = await tx.activity.findUniqueOrThrow({
-          where: { id: booking.activityId },
+        const { type } = await tx.activity.findFirstOrThrow({
+          where: { id: booking.activityId, organizationId: booking.organizationId },
           select: { type: true },
         });
         checkRiders(type, booking.units, input.participants);
@@ -360,13 +360,15 @@ export async function modifyBooking(
         },
       });
     }
-    // Guest details apply at once; the people count of a booking priced per person (units 0) is billed, so it waits on
-    // the change request and is applied with the new resource count on approval.
+    // Guest details apply at once. The people count waits on the change request and is applied with the new resource
+    // count on approval when it depends on that count: it is billed (priced per person, units 0), or it is bound to the
+    // vehicle count (ATV, BR-BKG-13), so a rejected or lapsed request cannot leave e.g. 2 vehicles with 6 riders.
+    const heldPeople = booking.units === 0 || ridersRange(activity.type, p.units) !== null;
     await tx.booking.update({
       where: { id: bookingId },
       data: {
         ...guest,
-        ...(booking.units === 0 ? { participants: booking.participants } : {}),
+        ...(heldPeople ? { participants: booking.participants } : {}),
         version: { increment: 1 },
       },
     });

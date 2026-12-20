@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { POST as postApproveChange } from '@/app/api/v1/bookings/[id]/change/approve/route';
+import { POST as postRejectChange } from '@/app/api/v1/bookings/[id]/change/reject/route';
+import { POST as postConfirm } from '@/app/api/v1/bookings/[id]/confirm/route';
 import { PATCH as patchBooking } from '@/app/api/v1/bookings/[id]/route';
 import { db } from '@/infrastructure/database/client';
 import { call } from './api-client';
@@ -49,6 +52,27 @@ describe('booking customer, transfer and ATV riders', () => {
     // Other activities keep free people counts.
     const tour = await activity(op.jar, { units: 10, type: 'Balon', name: 'Balon' });
     await ok(await book(op.jar, slot(tour.activityId, at('09:00'), 3, 1)), 201);
+  });
+
+  it('holds the ATV people count with a change request: a rejected request leaves 2N or 2N − 1 people', async () => {
+    const op = await organization();
+    const agency = await organization('AGENCY');
+    const atv = await activity(op.jar, { units: 10, type: 'ATV' });
+    const b = await ok(await agencyBook(agency.jar, op.organizationId, slot(atv.activityId, at('13:00'), 2, 4)), 201);
+    await ok(await call(postConfirm, op.jar, { id: b.id, body: { unitPriceMinor: 100_000 } }));
+
+    const requested = await ok(await patch(agency.jar, b.id, { units: 3, participants: 6 }));
+    expect(requested).toMatchObject({ units: 2, participants: 4, pendingChange: { units: 3 } });
+    expect(await ok(await call(postRejectChange, op.jar, { id: b.id, body: { reason: 'Dolu' } }))).toMatchObject({
+      units: 2,
+      participants: 4,
+    });
+
+    await ok(await patch(agency.jar, b.id, { units: 3, participants: 5 }));
+    expect(await ok(await call(postApproveChange, op.jar, { id: b.id, body: {} }))).toMatchObject({
+      units: 3,
+      participants: 5,
+    });
   });
 
   it('writes the customer phone one way and refuses what is not a phone number', async () => {
