@@ -69,7 +69,6 @@ model OrganizationProfile {
   kind           OrganizationKind
   status         OrganizationStatus @default(ACTIVE)
   legalName      String             @map("legal_name")
-  taxNumber      String?            @map("tax_number")
   contactEmail   String?            @map("contact_email")
   contactPhone   String?            @map("contact_phone")
   createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)

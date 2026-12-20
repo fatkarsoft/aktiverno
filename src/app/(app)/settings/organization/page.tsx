@@ -92,7 +92,6 @@ export default async function OrganizationSettingsPage({
             name: organization.name,
             legalName: organization.legalName,
             kind: organization.kind,
-            taxNumber: organization.taxNumber ?? '',
             contactEmail: organization.contactEmail ?? '',
             contactPhone: organization.contactPhone ?? '',
           }}

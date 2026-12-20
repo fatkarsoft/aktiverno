@@ -29,7 +29,6 @@ export type OrganizationProfileView = {
   legalName: string;
   kind: OrganizationKind;
   status: 'ACTIVE' | 'SUSPENDED';
-  taxNumber: string | null;
   contactEmail: string | null;
   contactPhone: string | null;
 };
@@ -45,7 +44,6 @@ export async function loadProfile(organizationId: string, client: Pick<Transacti
     legalName: p.legalName,
     kind: p.kind,
     status: p.status,
-    taxNumber: p.taxNumber,
     contactEmail: p.contactEmail,
     contactPhone: p.contactPhone,
   };

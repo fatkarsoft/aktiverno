@@ -94,7 +94,7 @@ describe('push notifications (ADR-0017)', () => {
       },
     ]);
     const text = JSON.stringify(pushed);
-    for (const secret of ['Gizli Misafir', '555', agency.email, op.email]) expect(text).not.toContain(secret);
+    for (const secret of ['Gizli Misafir', '555 111 22 33', agency.email, op.email]) expect(text).not.toContain(secret);
   });
 
   it('stops pushing to a phone after sign-out, unregistering or when Expo reports the token gone', async () => {

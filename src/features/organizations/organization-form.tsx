@@ -14,7 +14,6 @@ export type OrganizationFormValues = {
   name: string;
   legalName: string;
   kind: OrganizationKind;
-  taxNumber: string;
   contactEmail: string;
   contactPhone: string;
 };
@@ -23,7 +22,6 @@ export const defaultOrganizationValues = (): OrganizationFormValues => ({
   name: '',
   legalName: '',
   kind: 'PROVIDER',
-  taxNumber: '',
   contactEmail: '',
   contactPhone: '',
 });
@@ -32,7 +30,6 @@ export const defaultOrganizationValues = (): OrganizationFormValues => ({
 export const toRequestBody = ({ kind, ...values }: OrganizationFormValues, includeKind: boolean) => ({
   ...values,
   ...(includeKind ? { kind } : {}),
-  taxNumber: values.taxNumber.trim() || null,
   contactEmail: values.contactEmail.trim() || null,
   contactPhone: values.contactPhone.trim() || null,
 });
@@ -50,7 +47,7 @@ export function OrganizationForm({
   initial: OrganizationFormValues;
   submitLabel: string;
   readOnly?: boolean;
-  /** The kind is chosen once, at creation; afterwards it is shown read-only. */
+  /** The kind is chosen once, by the platform admin at creation; settings do not show it (owner, 2026-12-20). */
   kindEditable?: boolean;
   onSubmit: (values: OrganizationFormValues) => Promise<{ ok: true } | { ok: false; problem: Problem }>;
   secondaryAction?: React.ReactNode;
@@ -121,31 +118,24 @@ export function OrganizationForm({
           isDisabled={readOnly}
           maxLength={200}
         />
-        <div className="flex flex-col gap-3">
-          <span id="kind-label" className="text-sm font-medium text-secondary">
-            {t('form.kind')}
-          </span>
-          <RadioGroup
-            aria-labelledby="kind-label"
-            value={values.kind}
-            onChange={(value) => set('kind', value as OrganizationKind)}
-            isDisabled={readOnly || !kindEditable}
-            size="md"
-          >
-            {(['PROVIDER', 'AGENCY'] as const).map((kind) => (
-              <RadioButton key={kind} value={kind} label={t(`kinds.${kind}`)} hint={t(`kindHints.${kind}`)} />
-            ))}
-          </RadioGroup>
-          {!kindEditable && <span className="text-sm text-tertiary">{t('form.kindFixed')}</span>}
-        </div>
-        <Input
-          label={t('form.taxNumber')}
-          value={values.taxNumber}
-          onChange={(v) => set('taxNumber', v)}
-          isInvalid={invalid.has('taxNumber')}
-          isDisabled={readOnly}
-          maxLength={40}
-        />
+        {kindEditable && (
+          <div className="flex flex-col gap-3">
+            <span id="kind-label" className="text-sm font-medium text-secondary">
+              {t('form.kind')}
+            </span>
+            <RadioGroup
+              aria-labelledby="kind-label"
+              value={values.kind}
+              onChange={(value) => set('kind', value as OrganizationKind)}
+              isDisabled={readOnly}
+              size="md"
+            >
+              {(['PROVIDER', 'AGENCY'] as const).map((kind) => (
+                <RadioButton key={kind} value={kind} label={t(`kinds.${kind}`)} hint={t(`kindHints.${kind}`)} />
+              ))}
+            </RadioGroup>
+          </div>
+        )}
         <div className="grid gap-5 sm:grid-cols-2">
           <Input
             label={t('form.contactEmail')}

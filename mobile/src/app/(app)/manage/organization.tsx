@@ -4,14 +4,14 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { FormField } from '@/components/form-field';
 import { Screen } from '@/components/screen';
-import { InfoRow, Section, SubHeader } from '@/components/ui';
+import { Section, SubHeader } from '@/components/ui';
 import { messages, problemMessage } from '@/i18n';
 import { api } from '@/lib/api';
 import { useRead, type OrganizationView } from '@/lib/manage';
 import { activeMembership, useSession } from '@/lib/session';
 
 const t = messages.manage.organization;
-const empty = { name: '', legalName: '', taxNumber: '', contactEmail: '', contactPhone: '' };
+const empty = { name: '', legalName: '', contactEmail: '', contactPhone: '' };
 
 /** Organization settings (SPR-015-T012, web `/settings/organization`); changes need `organization:update`. */
 export default function OrganizationSettings() {
@@ -31,7 +31,6 @@ export default function OrganizationSettings() {
       setForm({
         name: data.name,
         legalName: data.legalName,
-        taxNumber: data.taxNumber ?? '',
         contactEmail: data.contactEmail ?? '',
         contactPhone: data.contactPhone ?? '',
       });
@@ -47,7 +46,6 @@ export default function OrganizationSettings() {
       body: {
         name: form.name.trim(),
         legalName: form.legalName.trim(),
-        taxNumber: form.taxNumber.trim() || null,
         contactEmail: form.contactEmail.trim() || null,
         contactPhone: form.contactPhone.trim() || null,
       },
@@ -81,12 +79,8 @@ export default function OrganizationSettings() {
           ) : (
             <>
               <Section>
-                <InfoRow icon="building" label={t.kind} value={t.kinds[data.kind]} />
-              </Section>
-              <Section>
                 {field('name', t.name[kind], 120)}
                 {field('legalName', t.legalName, 200)}
-                {field('taxNumber', t.taxNumber, 40)}
                 {field('contactEmail', t.contactEmail, 254, 'email-address')}
                 {field('contactPhone', t.contactPhone, 40, 'phone-pad')}
               </Section>

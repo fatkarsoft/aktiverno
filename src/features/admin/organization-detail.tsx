@@ -70,7 +70,6 @@ export function AdminOrganizationDetail({
 
   const rows: [string, string | null][] = [
     [t('detail.legalName'), organization.legalName],
-    [t('detail.taxNumber'), organization.taxNumber],
     [t('detail.contactEmail'), organization.contactEmail],
     [t('detail.contactPhone'), organization.contactPhone],
   ];

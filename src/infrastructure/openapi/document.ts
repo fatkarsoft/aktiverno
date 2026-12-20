@@ -71,7 +71,6 @@ const organizationSchema = z.object({
   legalName: z.string(),
   kind: z.enum(ORGANIZATION_KINDS),
   status: z.enum(['ACTIVE', 'SUSPENDED']),
-  taxNumber: z.string().nullable(),
   contactEmail: z.string().nullable(),
   contactPhone: z.string().nullable(),
 });
