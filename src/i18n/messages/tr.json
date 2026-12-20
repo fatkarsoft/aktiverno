@@ -147,11 +147,9 @@
       "nameHint": "Ekibinizde ve iş ortaklarınızda görünen ad.",
       "legalName": "Ticari unvan",
       "legalNamePlaceholder": "Örn. Kapadokya Balon Turizm A.Ş.",
-      "taxNumber": "Vergi numarası (isteğe bağlı)",
       "contactEmail": "İletişim e-postası (isteğe bağlı)",
       "contactPhone": "İletişim telefonu (isteğe bağlı)",
-      "kind": "Tür",
-      "kindFixed": "Tür, hesap oluşturulduktan sonra değiştirilemez."
+      "kind": "Tür"
     },
     "settings": {
       "title": "Organizasyon ayarları",
@@ -423,7 +421,6 @@
       "back": "Organizasyonlar",
       "profile": "Bilgiler",
       "legalName": "Ticari unvan",
-      "taxNumber": "Vergi numarası",
       "contactEmail": "İletişim e-postası",
       "contactPhone": "İletişim telefonu",
       "members": "Üyeler",

@@ -84,7 +84,7 @@ erDiagram
 ## 4. Key Tables (logical columns)
 
 ### organization_profile
-`organization_id PK/FK`, `kind organization_kind` (`PROVIDER`, `AGENCY`; indexed), `status` (`ACTIVE`, `SUSPENDED`), `legal_name`, `tax_number?`, `contact_email?`, `contact_phone?`, timestamps (ADR-0012, migration `20261208150000_tenant_kinds_turkish`).
+`organization_id PK/FK`, `kind organization_kind` (`PROVIDER`, `AGENCY`; indexed), `status` (`ACTIVE`, `SUSPENDED`), `legal_name`, `contact_email?`, `contact_phone?`, timestamps (ADR-0012, migration `20261208150000_tenant_kinds_turkish`).
 
 ### partnership
 Dropped from the MVP (ADR-0012): agencies see every active provider.

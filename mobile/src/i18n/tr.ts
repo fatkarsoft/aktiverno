@@ -205,11 +205,8 @@ export const tr = {
       subtitle: 'Şirket bilgileri',
       name: { PROVIDER: 'Organizasyon adı', AGENCY: 'Acente adı' },
       legalName: 'Ticari unvan',
-      taxNumber: 'Vergi numarası (isteğe bağlı)',
       contactEmail: 'İletişim e-postası (isteğe bağlı)',
       contactPhone: 'İletişim telefonu (isteğe bağlı)',
-      kind: 'Tür',
-      kinds: { PROVIDER: 'Organizasyon', AGENCY: 'Acente' },
       readOnly: 'Bu bilgileri yalnızca sahip değiştirebilir.',
     },
     team: {

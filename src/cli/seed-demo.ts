@@ -374,16 +374,10 @@ async function main() {
   }
 
   console.log('Şirket bilgileri…');
-  const contacts: [string, { taxNumber: string; contactEmail: string; contactPhone: string }][] = [
-    [atvOrg, { taxNumber: '1234567890', contactEmail: 'rezervasyon@egeatv.test', contactPhone: '+90 252 555 10 10' }],
-    [
-      balloonOrg,
-      { taxNumber: '9876543210', contactEmail: 'ucus@kapadokyabalon.test', contactPhone: '+90 384 555 20 20' },
-    ],
-    [
-      orgs['test-gokhan-turizm']!,
-      { taxNumber: '5556667778', contactEmail: 'satis@gokhanturizm.test', contactPhone: '+90 212 555 30 30' },
-    ],
+  const contacts: [string, { contactEmail: string; contactPhone: string }][] = [
+    [atvOrg, { contactEmail: 'rezervasyon@egeatv.test', contactPhone: '+90 252 555 10 10' }],
+    [balloonOrg, { contactEmail: 'ucus@kapadokyabalon.test', contactPhone: '+90 384 555 20 20' }],
+    [orgs['test-gokhan-turizm']!, { contactEmail: 'satis@gokhanturizm.test', contactPhone: '+90 212 555 30 30' }],
   ];
   for (const [organizationId, data] of contacts)
     await db().organizationProfile.updateMany({ where: { organizationId, contactEmail: null }, data });

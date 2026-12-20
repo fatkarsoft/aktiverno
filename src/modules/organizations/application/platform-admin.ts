@@ -106,7 +106,6 @@ async function createOnce(
         organizationId,
         kind: input.kind,
         legalName: input.legalName,
-        taxNumber: input.taxNumber ?? null,
         contactEmail: input.contactEmail ?? null,
         contactPhone: input.contactPhone ?? null,
       },

@@ -7,7 +7,6 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 const profileFields = {
   name: text(120),
   legalName: text(200),
-  taxNumber: text(40).nullish(),
   contactEmail: z.email().max(254).nullish(),
   contactPhone: text(40).nullish(),
 };

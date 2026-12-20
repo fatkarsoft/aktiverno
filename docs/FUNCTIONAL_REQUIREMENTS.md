@@ -18,7 +18,7 @@ IDs: `FR-<AREA>-<NN>`. Status: all **[PROPOSED]** unless marked. Business rules 
 | ID | Requirement |
 |---|---|
 | FR-ORG-01 | The platform administration creates an organization (provider) or agency together with its first user, who becomes its Owner (ADR-0012). |
-| FR-ORG-02 | Organization profile: legal name, display name, slug, country, time zone (IANA), default currency, default locale, contact data, tax number (optional). |
+| FR-ORG-02 | Organization profile: legal name, display name, slug, country, time zone (IANA), default currency, default locale, contact data (tax number removed 2026-12-20). |
 | FR-ORG-03 | Capabilities: `OPERATOR`, `PARTNER` (one or both). Self-selected by the organization; a platform admin can suspend (Q-11, decided). |
 | FR-ORG-04 | Owners/managers add people with name, email and role; the person gets a set-password link (7 days). One organization per user for now; the model allows several. |
 | FR-ORG-05 | Members can be assigned roles, suspended or removed. The last Owner cannot be removed or demoted. |

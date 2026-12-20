@@ -103,7 +103,6 @@ export type OrganizationView = {
   legalName: string;
   kind: 'PROVIDER' | 'AGENCY';
   status: 'ACTIVE' | 'SUSPENDED';
-  taxNumber: string | null;
   contactEmail: string | null;
   contactPhone: string | null;
 };
