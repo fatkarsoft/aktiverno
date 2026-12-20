@@ -820,7 +820,20 @@
       "approvePriceTitle": "Değişikliğin fiyatını girip onaylayın",
       "priceHint": "Bu acenteye verdiğiniz fiyatı girin. Acente fiyatı onaydan sonra görür.",
       "number": "Randevu no {number}",
-      "suggestedPrice": "Fiyat Tanım'dan geldi; bu randevu için değiştirebilirsiniz."
+      "suggestedPrice": "Fiyat Tanım'dan geldi; bu randevu için değiştirebilirsiniz.",
+      "whatsapp": {
+        "button": "WhatsApp ile gönder",
+        "title": "Transfer bilgisi",
+        "number": "Randevu no",
+        "activity": "Aktivite",
+        "when": "Tarih",
+        "customer": "Müşteri",
+        "phone": "Telefon",
+        "pickup": "Alınış yeri",
+        "vehicles": "Araç",
+        "people": "Kişi",
+        "notes": "Açıklama"
+      }
     },
     "agencySubtitle": "Acentenizin aldığı randevular, başlangıç saatine göre.",
     "agencyNew": "Randevu al",

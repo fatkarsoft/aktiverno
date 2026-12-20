@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { bookingActions } from '@/lib/booking-actions';
 import { canRecordOutcome, outcomeRefreshDelay } from '@/lib/booking-outcome';
 import { activeMembership, useSession } from '@/lib/session';
+import { transferMessage, whatsAppShareLink } from '@/lib/transfer-message';
 import type { Booking } from '@/lib/types';
 import { useBookingRead } from '@/lib/use-booking-read';
 
@@ -283,6 +284,21 @@ function BookingDetail({ id }: { id: string }) {
               />
               <InfoRow icon="pin" label={t.transfer} value={booking.hasTransfer ? booking.pickupPlace : t.noTransfer} />
               <InfoRow icon="note" label={t.notes} value={booking.notes} />
+              {/* Transfer bookings: customer details to the driver over WhatsApp; the sender picks the recipient. */}
+              {booking.hasTransfer && (booking.status === 'PENDING' || booking.status === 'CONFIRMED') && (
+                <Button
+                  testID="booking-whatsapp"
+                  variant="outline"
+                  className="mt-2"
+                  onPress={() =>
+                    void Linking.openURL(whatsAppShareLink(transferMessage(booking, t.whatsAppLabels))).catch(() =>
+                      Alert.alert(t.whatsApp, messages.errors.generic),
+                    )
+                  }
+                >
+                  {t.whatsApp}
+                </Button>
+              )}
             </Section>
             <Section title={t.partySection}>
               {agency ? (
