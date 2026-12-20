@@ -729,7 +729,6 @@
         "pickupPlace": "Transferli randevuda alınacak yeri girin."
       },
       "submitRequest": "Randevu talebi gönder",
-      "requestHint": "Talep organizasyonun onayına gider. Yer 24 saat (ya da satış kapanana kadar) sizin için ayrılır.",
       "activityLabel": "Aktivite",
       "changeHint": "Bu değişiklik organizasyonun onayına gider. Onaylanana kadar mevcut randevu geçerlidir; yeni yer 24 saat (ya da satış kapanana kadar) sizin için ayrılır.",
       "submitChangeRequest": "Değişiklik talebi gönder",

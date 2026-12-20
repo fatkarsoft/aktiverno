@@ -486,7 +486,6 @@ export function NewBookingForm({
       {/* Summary, price and actions stay at the bottom of the window on wide screens while the fields above scroll. */}
       <footer className="flex flex-col gap-3 rounded-b-xl bg-primary p-4 md:px-6 lg:sticky lg:bottom-0 lg:z-10 lg:shadow-[0_-6px_12px_-8px_rgb(10_13_18_/_0.12)]">
         {edit?.needsApproval && slotChanged && <FormAlert tone="info">{t('changeHint')}</FormAlert>}
-        {forAgency && !edit && <FormAlert tone="info">{t('requestHint')}</FormAlert>}
         {quoteError && <FormAlert>{quoteError}</FormAlert>}
         {error && <FormAlert>{error}</FormAlert>}
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
