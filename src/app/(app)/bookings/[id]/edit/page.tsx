@@ -40,7 +40,7 @@ export default async function EditBookingPage({ params }: { params: Promise<{ id
     ? (await orNull(getProviderOffer(active, booking.providerId, booking.activityId)))?.activity
     : await orNull(getActivity(active, booking.activityId));
   if (!activity) redirect(`/bookings/${id}`);
-  const option = { id: activity.id, name: activity.name };
+  const option = { id: activity.id, name: activity.name, type: activity.type };
   const edit: EditTarget = {
     bookingId: booking.id,
     version: booking.version,
@@ -61,6 +61,8 @@ export default async function EditBookingPage({ params }: { params: Promise<{ id
       name: booking.leadGuestName,
       phone: booking.leadGuestPhone,
       notes: booking.notes ?? '',
+      hasTransfer: booking.hasTransfer,
+      pickupPlace: booking.pickupPlace ?? '',
     },
     needsApproval: isAgency && booking.status === 'CONFIRMED',
   };

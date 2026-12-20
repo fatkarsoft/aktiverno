@@ -1,11 +1,12 @@
 import { uuid } from 'expo';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Input, Label, Spinner, Text, TextField } from 'heroui-native';
+import { Button, Description, Input, Label, Spinner, Switch, Text, TextField } from 'heroui-native';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { messages, problemMessage } from '@/i18n';
 import { api, type ApiResult } from '@/lib/api';
-import { bookingPayload, shiftDay, type GuestFields, type Slot } from '@/lib/booking-form';
+import { bookingPayload, ridersRange, shiftDay, type GuestFields, type Slot } from '@/lib/booking-form';
+import { formatPhone } from '@/lib/phone';
 import { todayInIstanbul } from '@/lib/config';
 import { useSession } from '@/lib/session';
 import type { Booking } from '@/lib/types';
@@ -16,7 +17,8 @@ import { Screen } from './screen';
 import { EmptyState, ListRow, PageHeader, Section, useToneColor } from './ui';
 
 const t = messages.form;
-type Choice = { id: string; name: string };
+/** A provider or an activity; activities carry their type (ATV people rule). */
+type Choice = { id: string; name: string; type?: string };
 type Activity = Choice & { status: string };
 const emptyFields: GuestFields = {
   units: '1',
@@ -24,6 +26,8 @@ const emptyFields: GuestFields = {
   name: '',
   phone: '',
   notes: '',
+  hasTransfer: false,
+  pickupPlace: '',
   total: '',
 };
 
@@ -192,9 +196,9 @@ export function BookingForm({ agency = false }: { agency?: boolean }) {
   };
   const submit = async () => {
     if (!slot || !activity || !canCreate || inFlight.current) return;
-    const payload = bookingPayload(activity.id, slot, fields, agency);
+    const payload = bookingPayload(activity.id, slot, fields, agency, activity.type ?? '');
     if (!payload.ok) {
-      setError(t[payload.error]);
+      setError(payload.error === 'riders' ? t.riders(payload.riders, Number(fields.units)) : t[payload.error]);
       return;
     }
     const request = pending ?? { key: uuid.v4(), body: payload.body, path: base + '/bookings' };
@@ -244,11 +248,13 @@ export function BookingForm({ agency = false }: { agency?: boolean }) {
       setBusy(false);
     }
   };
+  type TextKey = Exclude<keyof GuestFields, 'hasTransfer'>;
   function field(
-    key: keyof GuestFields,
+    key: TextKey,
     label: string,
     maxLength: number,
     keyboardType: 'default' | 'phone-pad' | 'decimal-pad' | 'number-pad' = 'default',
+    options: { multiline?: boolean; placeholder?: string; hint?: string | null; onBlur?: () => void } = {},
   ) {
     return (
       <TextField isDisabled={locked}>
@@ -259,11 +265,19 @@ export function BookingForm({ agency = false }: { agency?: boolean }) {
           editable={!locked}
           maxLength={maxLength}
           keyboardType={keyboardType}
+          multiline={options.multiline}
+          numberOfLines={options.multiline ? 4 : undefined}
+          placeholder={options.placeholder}
+          onBlur={options.onBlur}
+          style={options.multiline ? { minHeight: 96, textAlignVertical: 'top' } : undefined}
           onChangeText={(v) => setFields((old) => ({ ...old, [key]: v }))}
         />
+        {options.hint ? <Description>{options.hint}</Description> : null}
       </TextField>
     );
   }
+  const riders = ridersRange(activity?.type ?? '', Number(fields.units) || 0);
+  const phoneInvalid = fields.phone.trim() !== '' && !formatPhone(fields.phone);
   return (
     <Screen>
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -366,13 +380,38 @@ export function BookingForm({ agency = false }: { agency?: boolean }) {
                 <Text className="text-sm text-success">{t.available(slot.remaining)}</Text>
                 <View className="flex-row gap-3">
                   <View className="flex-1">{field('units', t.units, 4, 'number-pad')}</View>
-                  <View className="flex-1">{field('people', t.people, 5, 'number-pad')}</View>
+                  <View className="flex-1">
+                    {field('people', t.people, 5, 'number-pad', { hint: riders ? t.ridersHint(riders) : null })}
+                  </View>
                 </View>
               </Section>
-              <Section title={messages.detail.guestSection}>
+              <Section title={t.customer}>
                 {field('name', t.guest, 120)}
-                {field('phone', t.phone, 40, 'phone-pad')}
-                {field('notes', t.notes, 2000)}
+                {field('phone', t.phone, 40, 'phone-pad', {
+                  placeholder: '0555 111 22 33',
+                  hint: phoneInvalid ? t.phoneHint : null,
+                  onBlur: () => setFields((old) => ({ ...old, phone: formatPhone(old.phone) ?? old.phone })),
+                })}
+                <View className="flex-row items-center justify-between gap-3">
+                  <View className="flex-1">
+                    <Text className="text-sm font-medium text-foreground">{t.transfer}</Text>
+                    <Text className="text-xs text-muted">{t.transferHint}</Text>
+                  </View>
+                  <Switch
+                    testID="form-transfer"
+                    isDisabled={locked}
+                    isSelected={fields.hasTransfer}
+                    onSelectedChange={(hasTransfer) => setFields((old) => ({ ...old, hasTransfer }))}
+                  />
+                </View>
+                {fields.hasTransfer &&
+                  field('pickupPlace', t.pickupPlace, 200, 'default', { placeholder: t.pickupPlacePlaceholder })}
+              </Section>
+              <Section title={t.description}>
+                {field('notes', t.descriptionLabel, 2000, 'default', {
+                  multiline: true,
+                  placeholder: t.descriptionPlaceholder,
+                })}
                 {!agency && field('total', t.total, 18, 'decimal-pad')}
               </Section>
             </>

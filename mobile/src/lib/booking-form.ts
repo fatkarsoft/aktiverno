@@ -1,3 +1,5 @@
+import { formatPhone } from './phone';
+
 export type Slot = { start: string; end: string; remaining: number; bookable: boolean };
 export type GuestFields = {
   units: string;
@@ -5,8 +7,19 @@ export type GuestFields = {
   name: string;
   phone: string;
   notes: string;
+  hasTransfer: boolean;
+  pickupPlace: string;
   total: string;
 };
+
+/**
+ * People on ATV activities: two riders per vehicle, at most one vehicle with a single rider (the server's `ridersRange`,
+ * src/modules/reservations/domain/booking.ts; tests/spikes keep them equal).
+ */
+export function ridersRange(activityType: string, units: number): { min: number; max: number } | null {
+  if (units <= 0 || activityType.trim().toLocaleUpperCase('tr-TR') !== 'ATV') return null;
+  return { min: units * 2 - 1, max: units * 2 };
+}
 
 export function shiftDay(day: string, delta: number) {
   const date = new Date(day + 'T12:00:00Z');
@@ -22,7 +35,13 @@ export function priceMinor(value: string) {
   return Math.round(Number(normalized) * 100);
 }
 
-export function bookingPayload(activityId: string, slot: Slot, fields: GuestFields, agency: boolean) {
+export function bookingPayload(
+  activityId: string,
+  slot: Slot,
+  fields: GuestFields,
+  agency: boolean,
+  activityType = '',
+) {
   const units = Number(fields.units),
     people = Number(fields.people);
   if (
@@ -34,16 +53,14 @@ export function bookingPayload(activityId: string, slot: Slot, fields: GuestFiel
     people > 10000
   )
     return { ok: false as const, error: 'counts' as const };
-  const name = fields.name.trim(),
-    phone = fields.phone.trim();
-  if (
-    name.length < 2 ||
-    name.length > 120 ||
-    phone.replace(/\D/g, '').length < 5 ||
-    phone.length > 40 ||
-    !/^\+?[0-9 ()-]+$/.test(phone)
-  )
-    return { ok: false as const, error: 'guestError' as const };
+  const riders = ridersRange(activityType, units);
+  if (riders && (people < riders.min || people > riders.max))
+    return { ok: false as const, error: 'riders' as const, riders };
+  const name = fields.name.trim();
+  const phone = formatPhone(fields.phone);
+  if (name.length < 2 || name.length > 120 || !phone) return { ok: false as const, error: 'guestError' as const };
+  const pickupPlace = fields.pickupPlace.trim();
+  if (fields.hasTransfer && pickupPlace.length < 2) return { ok: false as const, error: 'pickupPlaceError' as const };
   const totalMinor = priceMinor(fields.total);
   if (!agency && (!Number.isSafeInteger(totalMinor) || totalMinor > 1_000_000_000))
     return { ok: false as const, error: 'amount' as const };
@@ -58,6 +75,8 @@ export function bookingPayload(activityId: string, slot: Slot, fields: GuestFiel
       leadGuestName: name,
       leadGuestPhone: phone,
       notes: fields.notes.trim() || null,
+      hasTransfer: fields.hasTransfer,
+      pickupPlace: fields.hasTransfer ? pickupPlace : null,
       ...(agency ? {} : { totalMinor }),
     },
   };

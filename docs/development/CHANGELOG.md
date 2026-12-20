@@ -5,6 +5,7 @@ Format based on Keep a Changelog. Versions follow SemVer once the application is
 ## [Unreleased]
 
 ### Changed
+- 2026-12-20: Booking form (web and app): "Müşteri bilgileri" instead of the responsible person, with a validated phone number written one way; a "Transferli mi?" switch with the pick-up place; "Randevu açıklaması" as a multi-line description; on ATV activities the people count must be twice the vehicles or one fewer (checked by the API too). Migration `booking_transfer`. (owner request)
 - 2026-12-20: Organization settings no longer show the organization/agency kind (still chosen by the platform admin when creating); the tax number is removed everywhere, column dropped (migration `remove_tax_number`). (owner request)
 - 2026-12-17: Removed the booking fields "Otel / alış yeri" (`pickupInfo`) and "Acente referans no" (`agencyReference`) everywhere — web and mobile forms, booking screens, API, OpenAPI, demo data — and dropped their columns (migration `remove_pickup_and_agency_reference`; existing values are deleted). Such details go into the notes. (owner request)
 - 2026-12-16: Security review, first pass (SPR-013-T006): security headers (CSP, frame denial, HSTS…), request body limits (413), personal data kept out of error logs, user-name limit, consistent 404 for another organization's pool units, stricter request schemas, https-only API in store builds of the app, `effect` dependency patched; tenant-isolation sweep test. Report: `docs/security/SECURITY_REVIEW_2026-12.md`.

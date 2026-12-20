@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agencyMayCancel, bookingNumberOf, enteredPrice, holdExpiry } from './booking';
+import { agencyMayCancel, bookingNumberOf, enteredPrice, holdExpiry, ridersRange } from './booking';
 
 describe('booking rules', () => {
   it('reads typed booking numbers', () => {
@@ -36,5 +36,17 @@ describe('enteredPrice (ADR-0014)', () => {
     expect(enteredPrice({ totalMinor: 0 }, 3)).toEqual({ unitPriceMinor: null, totalMinor: 0 });
     expect(enteredPrice({}, 3)).toBeNull();
     expect(enteredPrice({ unitPriceMinor: null, totalMinor: null }, 3)).toBeNull();
+  });
+});
+
+describe('ridersRange (ATV: two riders per vehicle, one vehicle may carry one)', () => {
+  it('allows 2N or 2N − 1 people on ATV activities', () => {
+    expect(ridersRange('ATV', 1)).toEqual({ min: 1, max: 2 });
+    expect(ridersRange(' atv ', 3)).toEqual({ min: 5, max: 6 });
+  });
+  it('has no rule for other activities or bookings without vehicles', () => {
+    expect(ridersRange('Balon', 3)).toBeNull();
+    expect(ridersRange('ATV Gece', 3)).toBeNull();
+    expect(ridersRange('ATV', 0)).toBeNull();
   });
 });

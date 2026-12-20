@@ -65,7 +65,7 @@ describe('bookings', () => {
     expect((await ok(await call(getBooking, op.jar, { id: created.id }))).totalMinor).toBe(270_000);
     const list = await ok(await call(listBookings, op.jar, { query: `from=${day}&to=${day}` }));
     expect(list.data.map((b: { id: string; activityName: string }) => [b.id, b.activityName])).toEqual([
-      [created.id, 'ATV Turu'],
+      [created.id, 'Test Turu'],
     ]);
   });
 

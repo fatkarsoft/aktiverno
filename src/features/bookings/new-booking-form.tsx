@@ -8,12 +8,17 @@ import { FormAlert } from '@/features/auth/auth-card';
 import { apiRequest, type Problem } from '@/features/organizations/api-client';
 import { formatLira, parseLira } from '@/features/shared/money';
 import type { BookingView, Quote, SlotAvailability } from '@/modules/reservations/contracts/views';
+import { ridersRange } from '@/modules/reservations/contracts/rules';
+import { formatPhone } from '@/shared/phone';
 import { Button } from '@/ui/components/base/buttons/button';
 import { Input } from '@/ui/components/base/input/input';
 import { NativeSelect } from '@/ui/components/base/select/select-native';
+import { TextArea } from '@/ui/components/base/textarea/textarea';
+import { Toggle } from '@/ui/components/base/toggle/toggle';
 import { cx } from '@/ui/utils/cx';
 
-type ActivityOption = { id: string; name: string };
+/** `type` decides the people rule (ATV: `ridersRange`). */
+type ActivityOption = { id: string; name: string; type: string };
 
 const REASONS = [
   'CAPACITY_EXCEEDED',
@@ -33,7 +38,11 @@ const REASONS = [
   'VERSION_MISMATCH',
   'HOLD_EXPIRED',
   'BOOKING_STARTED',
+  'PARTICIPANTS_PER_VEHICLE',
+  'PICKUP_PLACE_REQUIRED',
 ] as const;
+
+export type GuestFields = { name: string; phone: string; notes: string; hasTransfer: boolean; pickupPlace: string };
 
 export type EditTarget = {
   bookingId: string;
@@ -50,7 +59,7 @@ export type EditTarget = {
   total?: string;
   /** The provider may price this booking now (not a pending agency request: that is priced on confirmation). */
   priceable: boolean;
-  guest: { name: string; phone: string; notes: string };
+  guest: GuestFields;
   /** Agency editing a confirmed booking: a change of time/amounts goes to the provider for approval. */
   needsApproval: boolean;
 };
@@ -100,12 +109,19 @@ export function NewBookingForm({
   const [units, setUnits] = useState(edit ? edit.units : '1');
   const [quoteFor, setQuoteFor] = useState<{ key: string; quote: Quote | null; error: string | null } | null>(null);
   const [people, setPeople] = useState(edit?.people ?? '');
+  // ATV: 2 riders per vehicle, one vehicle may carry one (owner rule 2026-12-20; the API checks it too).
+  const activityType = activities.find((a) => a.id === activityId)?.type ?? '';
+  const riders = ridersRange(activityType, Number(units) || 0);
+  const peopleOutOfRange =
+    riders !== null && people.trim() !== '' && (Number(people) < riders.min || Number(people) > riders.max);
   // The provider's price (ADR-0014): per resource; the total follows unless typed over.
   const canPrice = !forAgency && (edit ? edit.priceable : true);
   const [unitPrice, setUnitPrice] = useState(edit?.unitPrice ?? '');
   const [total, setTotal] = useState(edit?.total ?? '');
   const [totalTyped, setTotalTyped] = useState(Boolean(edit?.total && !edit?.unitPrice));
-  const [guest, setGuest] = useState(edit?.guest ?? { name: '', phone: '', notes: '' });
+  const [guest, setGuest] = useState<GuestFields>(
+    edit?.guest ?? { name: '', phone: '', notes: '', hasTransfer: false, pickupPlace: '' },
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // One key per form: a double click or a retry after a network error never books twice.
@@ -233,12 +249,19 @@ export function NewBookingForm({
     if (canPrice && unitMinor === null && totalMinor === null) return setError(t('errors.priceRequired'));
     const peopleCount = Number(people);
     if (!(peopleCount > 0)) return setError(t('errors.peopleRequired'));
+    if (riders && (peopleCount < riders.min || peopleCount > riders.max))
+      return setError(t('errors.ridersRange', { min: riders.min, max: riders.max, units: Number(units) }));
+    const phone = formatPhone(guest.phone);
+    if (!phone || guest.name.trim().length < 2) return setError(t('errors.customer'));
+    if (guest.hasTransfer && guest.pickupPlace.trim().length < 2) return setError(t('errors.pickupPlace'));
     setBusy(true);
     setError(null);
     const guestFields = {
       leadGuestName: guest.name.trim(),
-      leadGuestPhone: guest.phone.trim(),
+      leadGuestPhone: phone,
       notes: guest.notes.trim() || null,
+      hasTransfer: guest.hasTransfer,
+      pickupPlace: guest.hasTransfer ? guest.pickupPlace.trim() : null,
       participants: peopleCount,
     };
     const priceChanged = unitPrice !== (edit?.unitPrice ?? '') || (totalTyped ? total : '') !== (edit?.total ?? '');
@@ -388,12 +411,20 @@ export function NewBookingForm({
           <h2 className="text-md font-semibold text-primary">{t('what')}</h2>
           <div className="grid gap-4 sm:grid-cols-3">
             <Input label={t('units')} type="number" value={units} onChange={setUnits} />
-            <Input label={t('people')} type="number" value={people} placeholder="0" onChange={setPeople} />
+            <Input
+              label={t('people')}
+              type="number"
+              value={people}
+              placeholder="0"
+              onChange={setPeople}
+              hint={riders ? t('ridersHint', { min: riders.min, max: riders.max }) : undefined}
+              isInvalid={peopleOutOfRange}
+            />
           </div>
         </section>
 
         <section className={section}>
-          <h2 className="text-md font-semibold text-primary">{t('guest')}</h2>
+          <h2 className="text-md font-semibold text-primary">{t('customer')}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
               label={t('guestName')}
@@ -406,20 +437,45 @@ export function NewBookingForm({
             <Input
               label={t('guestPhone')}
               type="tel"
-              placeholder="+90 5xx xxx xx xx"
+              placeholder="0555 111 22 33"
               value={guest.phone}
               onChange={(phone) => setGuest((g) => ({ ...g, phone }))}
+              onBlur={() => setGuest((g) => ({ ...g, phone: formatPhone(g.phone) ?? g.phone }))}
               isRequired
               hideRequiredIndicator
+              isInvalid={guest.phone.trim() !== '' && !formatPhone(guest.phone)}
+              hint={guest.phone.trim() !== '' && !formatPhone(guest.phone) ? t('phoneHint') : undefined}
               maxLength={40}
             />
-            <Input
-              label={t('notes')}
-              value={guest.notes}
-              onChange={(notes) => setGuest((g) => ({ ...g, notes }))}
-              maxLength={2000}
-            />
           </div>
+          <Toggle
+            label={t('transfer')}
+            hint={t('transferHint')}
+            isSelected={guest.hasTransfer}
+            onChange={(hasTransfer) => setGuest((g) => ({ ...g, hasTransfer }))}
+          />
+          {guest.hasTransfer && (
+            <Input
+              label={t('pickupPlace')}
+              placeholder={t('pickupPlacePlaceholder')}
+              value={guest.pickupPlace}
+              onChange={(pickupPlace) => setGuest((g) => ({ ...g, pickupPlace }))}
+              isRequired
+              hideRequiredIndicator
+              maxLength={200}
+            />
+          )}
+        </section>
+
+        <section className={section}>
+          <h2 className="text-md font-semibold text-primary">{t('description')}</h2>
+          <TextArea
+            label={t('descriptionLabel')}
+            placeholder={t('descriptionPlaceholder')}
+            value={guest.notes}
+            onChange={(notes) => setGuest((g) => ({ ...g, notes }))}
+            maxLength={2000}
+          />
         </section>
       </div>
       {/* Wide screens: price summary and actions stay in view on the right (owner request 2026-12-09). */}
