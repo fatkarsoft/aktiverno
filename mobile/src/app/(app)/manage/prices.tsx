@@ -31,10 +31,16 @@ export default function PricesScreen() {
   const existing = list.find((p) => p.agencyId === agencyId && p.activityId === activityId);
   const sellable = (activities.data?.data ?? []).filter((a) => a.status !== 'ARCHIVED');
 
-  // Choosing a pair that already has a price shows it, ready to change.
+  // Choosing a pair that already has a price shows it, ready to change. Only a new choice fills the field: a refresh
+  // (focus, foreground, pull) must not overwrite a price being typed.
+  const [filledFor, setFilledFor] = useState('');
+  const choice = `${agencyId}:${activityId}`;
   useEffect(() => {
-    if (existing) setPrice(minorInput(existing.unitPriceMinor));
-  }, [existing]);
+    if (existing && filledFor !== choice) {
+      setPrice(minorInput(existing.unitPriceMinor));
+      setFilledFor(choice);
+    }
+  }, [existing, filledFor, choice]);
 
   const write = async (request: () => ReturnType<typeof api>, done: string) => {
     setBusy(true);
