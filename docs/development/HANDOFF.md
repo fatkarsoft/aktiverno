@@ -58,6 +58,21 @@ Branch `feat/mobile-signature` from PR #59. No bot-authored commits in the ten i
 ## Mobile sign-in refresh (2026-12-12, SPR-015-T008)
 Branch `feat/mobile-sign-in-design` started at `c96277a`; no review-bot commits in the last ten at startup. The bundled illustration and native form use the existing Turkish catalogue, theme and account provisioning. No server changes, new packages or migrations. Verified with `pnpm --dir mobile typecheck`, `pnpm --dir mobile export` (iOS and Android), and `maestro test` on Android API 35. Flow 01 passed. Flow 02 initially exposed the keyboard covering the password field; the illustration now collapses during keyboard entry, and the targeted flow 02 rerun passed. Local reports and screenshots: `mobile/e2e-results/signin-redesign/`. Next: review and merge PR #59 when required checks pass.
 
+## Owner requests of 2026-12-20 (Claude Code) — SPR-013-T012
+- PR #72 (`76b175d`): organization kind hidden in settings; tax number removed everywhere (migration `…_remove_tax_number`).
+- PR #73 (`05876a9`): "Müşteri" (name + validated phone, `src/shared/phone.ts`), transfer switch + pick-up place, booking
+  description (the `notes` field), ATV riders 2N or 2N − 1 (BR-BKG-15; held with an agency change request). Migration
+  `…_booking_transfer`. Codex P1 (activity lookup without organization filter) and P2 (people count of an ATV change
+  request applied too early) fixed before merge.
+- Branch `feat/agency-prices`: price definitions (ADR-0018, FR-PRC-05, BR-PRC-06): `agency_price` (migration
+  `20261220110353_agency_prices`), `GET /agencies`, `GET/PUT /agency-prices`, `DELETE /agency-prices/{id}` (`pricing:manage`
+  to edit), `suggestedUnitPriceMinor` on provider booking views; web tab `/settings/prices`, confirm panel prefill; mobile
+  Menu → Fiyat Tanım and approvals prefill (vehicles × price). Demo seed adds two definitions.
+- Verified on this branch: `pnpm check` ✓, `pnpm test:integration` ✓ (23 files, 127 tests), mobile `tsc` ✓, Android
+  `expo export` ✓, `pnpm build` ✓, demo seed on a fresh DB (182 bookings, 2 definitions), Chromium screenshots of
+  `/settings/prices` and the confirm panel (prefilled 1.400 / 2.800, no page errors).
+- Owner after merge: `pnpm install`, `pnpm db:migrate`, `pnpm db:generate`, restart `pnpm dev` and `pnpm worker`.
+
 ## Removed booking fields (2026-12-17, Claude Code)
 Owner: remove "Otel / alış yeri" and "Acente referans no" everywhere. Done on web, mobile, API, OpenAPI, demo seed, tests and
 docs; migration `20261217161031_remove_pickup_and_agency_reference` drops `booking.pickup_info` and
