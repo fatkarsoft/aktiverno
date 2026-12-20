@@ -73,6 +73,8 @@ Kind column (ADR-0012): O = provider organization (`PROVIDER`), P = agency (`AGE
 | `PUT /activities/{id}/pool` `{poolId \| null}` | The pool the activity sells (one resource per booked unit); 404 foreign pool, 409 `POOL_ARCHIVED`, 409 `NOT_READY` when an active activity would lose it | O | `activity:manage` |
 | `POST /activities/{id}/status` | Status DRAFT/ACTIVE/ARCHIVED (activation requires readiness, 409 `NOT_READY` with `issues`: `NAME_MISSING`, `OPENING_HOURS_MISSING`, `POOL_MISSING`) | O | `activity:manage` |
 | `GET/PUT /booking-settings` | Organization default cut-offs and cancellation policy (Q-05) | O | `activity:manage` (PUT) |
+| `GET /agencies` | Active agencies `{data: [{id, name}]}` for price definitions | O | `activity:read` |
+| `GET/PUT /agency-prices`, `DELETE /agency-prices/{id}` | Price definitions (ADR-0018): list `{data}`; set `{agencyId, activityId, unitPriceMinor}` (replaces the pair's price; 404 unknown activity or agency). Provider booking views carry `suggestedUnitPriceMinor` on pending agency requests | O | GET `activity:read`; PUT/DELETE `pricing:manage` |
 | `GET/POST /resource-pools`, `GET/PATCH /resource-pools/{id}` | Pools (GET: any operator member; PATCH: name, kind, quantity, archived). Quantity of unit-tracking pools = active units | O | `resource:manage` |
 | `GET/POST /resource-pools/{id}/units`, `PATCH /resource-units/{id}` | Units | O | `resource:manage` |
 | `GET/POST /resource-unavailabilities`, `DELETE /resource-unavailabilities/{id}` | Maintenance/unavailability; `startsAt`/`endsAt` are wall times `YYYY-MM-DDTHH:mm` in the organization time zone; 409 `CAPACITY_CONFLICT` if more than the pool would be unavailable | O | `resource-unavailability:manage` |

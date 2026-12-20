@@ -64,6 +64,31 @@ export async function activeProvider(organizationId: string, tx?: TransactionCli
   };
 }
 
+export type AgencySummary = { id: string; name: string };
+
+/**
+ * Active agencies, by name, for providers (`activity:read`): every agency may book every provider (no partnerships,
+ * ADR-0012), so a provider may set prices for any of them (FR-PRC-05). Names only.
+ */
+export async function listAgencies(ctx: AuthenticatedContext): Promise<AgencySummary[]> {
+  await authorizeForKind(ctx, 'PROVIDER', 'activity:read');
+  const rows = await db().organizationProfile.findMany({
+    where: { kind: 'AGENCY', status: 'ACTIVE' },
+    select: { organizationId: true, organization: { select: { name: true } } },
+    orderBy: { organization: { name: 'asc' } },
+  });
+  return rows.map((r) => ({ id: r.organizationId, name: r.organization.name }));
+}
+
+/** Whether the organization is an active agency (for callers that already authorized the provider). */
+export async function isActiveAgency(organizationId: string): Promise<boolean> {
+  const row = await db().organizationProfile.findUnique({
+    where: { organizationId },
+    select: { kind: true, status: true },
+  });
+  return row?.kind === 'AGENCY' && row.status === 'ACTIVE';
+}
+
 /** Display names of organizations (for booking lists that span providers or agencies). */
 export async function organizationNames(ids: readonly string[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];

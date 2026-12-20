@@ -139,6 +139,9 @@ stateDiagram-v2
 - BR-PRC-05 (ADR-0014) Agencies never see a price before the provider confirms their request; bookings by resource count
   record the number of people too (required; no rule between people and resources).
 - BR-PRC-04 Multi-currency: price list currency fixed per list; no FX conversion in MVP. [ASSUMPTION]
+- BR-PRC-06 (ADR-0018, 2026-12-20) Price definitions ("Fiyat Tanım"): a provider may keep one price per resource for each
+  agency × activity. It is only offered as the price when confirming that agency's request; the provider can change it
+  there, and the booking keeps what was confirmed. Agencies never see definitions; editing needs `pricing:manage`.
 
 ## 7. Time
 

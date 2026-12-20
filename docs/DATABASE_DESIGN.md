@@ -29,7 +29,7 @@ Status: **[PROPOSED]** logical model. No migrations exist yet; the physical Pris
 | identity (Better Auth) | `user`, `session`, `account`, `verification` — implemented in migration `…_identity` (Sprint 2); snake_case columns, `timestamptz`, `user.is_platform_admin` |
 | organizations (Better Auth org plugin + own) | `organization`, `member`, `invitation` (Better Auth); `organization_profile` (own: kind, status, legal and contact details) |
 | partnerships | dropped from the MVP (ADR-0012) |
-| catalog | `activity`, `catalog_settings` (ADR-0016: no `activity_type` table, no participant categories) |
+| catalog | `activity`, `catalog_settings`, `agency_price` (ADR-0016: no `activity_type` table, no participant categories) |
 | pricing | `price_list`, `price` |
 | reservations | `resource_pool`, `resource_unit`, `resource_unavailability`, `activity_pool`, `booking`, `booking_change`, `resource_allocation`, `unit_assignment` (planned) — ADR-0016 retired `schedule`, `activity_session`, `booking_line` and requirement modes |
 | subscriptions | `subscription_plan`, `organization_subscription` |
@@ -100,6 +100,11 @@ this long; at most one day), `opening_hours jsonb NOT NULL DEFAULT '[]'` (`[{wee
 several ranges per weekday, no overlaps), `status` (`DRAFT`, `ACTIVE`, `ARCHIVED`), `version`, timestamps. Start times of a day are
 the opening ranges stepped by the duration. Cut-offs and the cancellation policy are the organization's (`catalog_settings`:
 booking cut-off 60, cancellation cut-off 1440 minutes). Readiness: name, opening hours, a pool that is not archived.
+
+### agency_price (ADR-0018, migration `…_agency_prices`)
+`id`, `organization_id` (provider), `agency_organization_id`, `activity_id` → `activity` (cascade), `unit_price_minor int
+NOT NULL CHECK ≥ 0`, `currency char(3) DEFAULT 'TRY'`, timestamps; unique `(organization_id, agency_organization_id,
+activity_id)`. A suggestion for confirming that agency's requests; bookings never reference it.
 
 ### resource_pool / resource_unit / resource_unavailability
 - `resource_pool`: `id`, `organization_id`, `name`, `kind` (free text label), `quantity int CHECK (quantity >= 0)`, `tracks_units bool`, `version`.

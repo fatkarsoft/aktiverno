@@ -6,7 +6,7 @@ import { Icon } from '@/components/icon';
 import { EmptyState, IconButton, PageHeader, useToneColor } from '@/components/ui';
 import { messages, problemMessage } from '@/i18n';
 import { api, readApi, type ApiResult } from '@/lib/api';
-import { blankApprovalTotal, decisionRequest, type Decision } from '@/lib/approval';
+import { blankApprovalTotal, decisionRequest, suggestedApprovalInput, type Decision } from '@/lib/approval';
 import { shiftDay } from '@/lib/booking-form';
 import { todayInIstanbul } from '@/lib/config';
 import { useSession } from '@/lib/session';
@@ -57,7 +57,12 @@ export default function Approvals() {
   const open = (b: Booking, decision: Decision) => {
     setNotice(null);
     setValidation(null);
-    setEditor({ id: b.id, version: b.version, decision, value: '' });
+    setEditor({
+      id: b.id,
+      version: b.version,
+      decision,
+      value: decision === 'approve' ? suggestedApprovalInput(b) : '',
+    });
   };
   const startRefresh = useCallback(() => {
     setEditor(null);
@@ -205,6 +210,11 @@ export default function Approvals() {
                         }}
                       />
                     </TextField>
+                    {active.decision === 'approve' && suggestedApprovalInput(b) !== '' && (
+                      <Text testID="approval-suggested" className="text-sm text-muted">
+                        {t.suggested(messages.detail.price(b.suggestedUnitPriceMinor!, b.currency), b.units)}
+                      </Text>
+                    )}
                     {active.decision === 'approve' && blankTotal !== null && (
                       <Text testID="approval-blank-total">
                         {t.preserveRate(messages.detail.price(blankTotal, b.currency))}

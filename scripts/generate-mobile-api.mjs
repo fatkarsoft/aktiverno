@@ -17,7 +17,7 @@ await build({
 const mod = await import(pathToFileURL(resolve(bundle)).href);
 const doc = mod.buildOpenApiDocument();
 const properties = {};
-for (const path of ['/me', '/bookings', '/dashboard', '/providers']) {
+for (const path of ['/me', '/bookings', '/dashboard', '/providers', '/agencies', '/agency-prices']) {
   const schema = doc.paths['/api/v1' + path].get.responses['200'].content['application/json'].schema;
   properties[path] = schema.$ref ? doc.components.schemas[schema.$ref.split('/').pop()] : schema;
 }

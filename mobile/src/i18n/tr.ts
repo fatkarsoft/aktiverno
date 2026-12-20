@@ -238,6 +238,24 @@ export const tr = {
       readOnly: 'Bu ayarları yalnızca sahip ve yöneticiler değiştirebilir.',
       minutesError: 'Dakikaları 0 ile 43200 arasında girin.',
     },
+    prices: {
+      title: 'Fiyat Tanım',
+      subtitle: 'Acente ve aktivite için araç başı fiyat',
+      hint: 'Acentenin randevusunu onaylarken bu fiyat gelir; onayda değiştirebilirsiniz.',
+      agency: 'Acente',
+      activity: 'Aktivite',
+      price: 'Araç başı fiyat (TL)',
+      add: 'Kaydet',
+      remove: 'Kaldır',
+      defined: 'Tanımlı fiyatlar',
+      empty: 'Henüz fiyat tanımı yok.',
+      noAgencies: 'Sistemde henüz aktif acente yok.',
+      noActivities: 'Önce bir aktivite oluşturun.',
+      pick: 'Acente ve aktivite seçin.',
+      priceError: 'Geçerli bir fiyat girin (ör. 1500 veya 1500,50).',
+      removed: 'Fiyat tanımı kaldırıldı.',
+      readOnly: 'Fiyat tanımlarını yalnızca sahip ve yöneticiler değiştirebilir.',
+    },
   },
   providersList: {
     title: 'Organizasyonlar',
@@ -336,6 +354,8 @@ export const tr = {
     rejected: 'Talep reddedildi.',
     holdUntil: 'Karar için son zaman',
     preserveRate: (total: string) => `Tutarı boş bırakırsanız onaylanacak toplam: ${total}`,
+    suggested: (price: string, units: number) =>
+      `Fiyat Tanım: araç başı ${price} × ${units} araç. Değiştirebilirsiniz.`,
     unknown: 'İşlemin sonucu doğrulanamadı. Güncel durumu görmek için listeyi yenileyin.',
   },
   detail: {

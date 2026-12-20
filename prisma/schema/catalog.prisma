@@ -24,6 +24,7 @@ model Activity {
   version         Int            @default(0)
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  agencyPrices    AgencyPrice[]
 
   @@index([organizationId, status])
   @@map("activity")
@@ -38,4 +39,21 @@ model CatalogSettings {
   updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("catalog_settings")
+}
+
+/// A provider's default price per resource for one agency on one activity (FR-PRC-05, "Fiyat Tanım"). Only a
+/// suggestion: it fills the price when the provider confirms that agency's request, and stays editable there.
+model AgencyPrice {
+  id                   String   @id @db.Uuid
+  organizationId       String   @map("organization_id")
+  agencyOrganizationId String   @map("agency_organization_id")
+  activityId           String   @map("activity_id") @db.Uuid
+  activity             Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  unitPriceMinor       Int      @map("unit_price_minor")
+  currency             String   @default("TRY") @db.Char(3)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, agencyOrganizationId, activityId])
+  @@map("agency_price")
 }

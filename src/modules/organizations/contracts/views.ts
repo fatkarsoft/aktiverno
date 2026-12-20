@@ -4,7 +4,7 @@ export type { AdminMemberView, AdminOrganizationSummary, CreatedOrganization } f
 export type { OrganizationProfileView } from '../application/manage-organization';
 export type { SetPasswordLink } from '@/modules/identity';
 export type { OrganizationKind, Permission, Role } from '../domain/permissions';
-export type { ProviderSummary } from '../application/directory';
+export type { AgencySummary, ProviderSummary } from '../application/directory';
 export type { AdminUserDetail, AdminUserMembership, AdminUserSummary } from '../application/platform-users';
 export type { AdminAuditEntry } from '../application/platform-audit';
 export type { SupportAccessView } from '../application/support-access';

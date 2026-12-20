@@ -7,3 +7,5 @@ export type Dashboard = ApiResponses['/dashboard'];
 export type ProviderDashboard = Extract<Dashboard, { kind: 'PROVIDER' }>;
 export type AgencyDashboard = Extract<Dashboard, { kind: 'AGENCY' }>;
 export type ProviderSummary = ApiResponses['/providers']['data'][number];
+export type AgencySummary = ApiResponses['/agencies']['data'][number];
+export type AgencyPrice = ApiResponses['/agency-prices']['data'][number];
