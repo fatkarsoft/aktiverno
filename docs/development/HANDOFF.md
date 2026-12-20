@@ -73,6 +73,13 @@ Branch `feat/mobile-sign-in-design` started at `c96277a`; no review-bot commits 
   `/settings/prices` and the confirm panel (prefilled 1.400 / 2.800, no page errors).
 - Owner after merge: `pnpm install`, `pnpm db:migrate`, `pnpm db:generate`, restart `pnpm dev` and `pnpm worker`.
 
+## Transfer details over WhatsApp (2026-12-20, Claude Code)
+Owner chose wa.me after weighing the WhatsApp Cloud API (per-message charges, Meta Tech Provider onboarding) and
+unofficial libraries (whatsapp-web.js, WaSP/Baileys: ban risk, declined). `src/shared/transfer-message.ts` (copied to
+`mobile/src/lib/transfer-message.ts`, test keeps them identical) builds the text; the web and mobile booking detail show
+"WhatsApp ile gönder" on pending/confirmed transfer bookings, opening `https://wa.me/?text=…` (no recipient: the sender
+picks the driver). PRs #75 (compact booking form) and #76 (agency request hint removed) merged earlier the same day.
+
 ## Removed booking fields (2026-12-17, Claude Code)
 Owner: remove "Otel / alış yeri" and "Acente referans no" everywhere. Done on web, mobile, API, OpenAPI, demo seed, tests and
 docs; migration `20261217161031_remove_pickup_and_agency_reference` drops `booking.pickup_info` and

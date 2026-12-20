@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { transferMessage, whatsAppShareLink } from '@/shared/transfer-message';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { FormAlert } from '@/features/auth/auth-card';
@@ -96,6 +97,26 @@ export function BookingDetail({
       setBusy(false);
     }
   };
+
+  // Transfer bookings: send the customer details to the driver or transfer company over WhatsApp (owner request
+  // 2026-12-20). A wa.me link without a number, so the sender picks the recipient and sends from their own WhatsApp.
+  const whatsApp =
+    b.hasTransfer && open
+      ? whatsAppShareLink(
+          transferMessage(b, {
+            title: t('detail.whatsapp.title'),
+            number: t('detail.whatsapp.number'),
+            activity: t('detail.whatsapp.activity'),
+            when: t('detail.whatsapp.when'),
+            customer: t('detail.whatsapp.customer'),
+            phone: t('detail.whatsapp.phone'),
+            pickup: t('detail.whatsapp.pickup'),
+            vehicles: t('detail.whatsapp.vehicles'),
+            people: t('detail.whatsapp.people'),
+            notes: t('detail.whatsapp.notes'),
+          }),
+        )
+      : null;
 
   const rows: [string, string | null][] = [
     [t('detail.when'), `${b.start.slice(0, 10)} ${b.start.slice(11)}–${b.end.slice(11)}`],
@@ -240,6 +261,11 @@ export function BookingDetail({
                     {t('detail.noShow')}
                   </Button>
                 </>
+              )}
+              {whatsApp && (
+                <Button size="md" color="secondary" href={whatsApp} target="_blank" rel="noopener noreferrer">
+                  {t('detail.whatsapp.button')}
+                </Button>
               )}
               {canCancel && cancellable && (isAgency || b.status === 'CONFIRMED') && (
                 <Button size="md" color="secondary-destructive" onPress={() => setCancelling('cancel')}>
