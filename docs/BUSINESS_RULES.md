@@ -119,7 +119,7 @@ stateDiagram-v2
   (`+90 555 111 22 33`, otherwise `+<digits>`; `src/shared/phone.ts`). Optional booking description ("Randevu açıklaması",
   the `notes` field). Transfer: an optional switch; with a transfer the pick-up place is required (one text field), without
   one no place is kept (owner 2026-12-20). The earlier hotel/pickup and agency-reference fields were removed on 2026-12-17.
-- BR-BKG-13 (owner 2026-12-20) ATV riders: on activities whose type is "ATV", N vehicles carry 2N or 2N − 1 people (two
+- BR-BKG-15 (owner 2026-12-20) ATV riders: on activities whose type is "ATV", N vehicles carry 2N or 2N − 1 people (two
   riders per vehicle, at most one vehicle with a single rider); more or fewer is refused (422 `PARTICIPANTS_PER_VEHICLE`)
   on create, edit and change requests. Other activity types keep a free people count.
 - BR-BKG-13 (ADR-0014, 2026-12-09) The provider enters each booking's price: per resource (e.g. per ATV) or per person, and/or a

@@ -362,7 +362,7 @@ export async function modifyBooking(
     }
     // Guest details apply at once. The people count waits on the change request and is applied with the new resource
     // count on approval when it depends on that count: it is billed (priced per person, units 0), or it is bound to the
-    // vehicle count (ATV, BR-BKG-13), so a rejected or lapsed request cannot leave e.g. 2 vehicles with 6 riders.
+    // vehicle count (ATV, BR-BKG-15), so a rejected or lapsed request cannot leave e.g. 2 vehicles with 6 riders.
     const heldPeople = booking.units === 0 || ridersRange(activity.type, p.units) !== null;
     await tx.booking.update({
       where: { id: bookingId },
