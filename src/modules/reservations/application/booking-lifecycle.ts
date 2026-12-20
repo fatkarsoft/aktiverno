@@ -30,6 +30,8 @@ import {
   RollbackWith,
   type BookingView,
   type Credit,
+  checkRiders,
+  transferOf,
   type LockedBooking,
   type Plan,
   type Quote,
@@ -163,12 +165,13 @@ const priceAfter = (booking: LockedBooking, counts: { units: number; participant
 const priceTouched = (input: { unitPriceMinor?: unknown; totalMinor?: unknown }) =>
   input.unitPriceMinor !== undefined || input.totalMinor !== undefined;
 
-const guestData = (input: ModifyInput) => ({
-  // People count: informational, no rule between people and resources.
+const guestData = (input: ModifyInput, booking: LockedBooking) => ({
+  // People count; on ATV activities checked against the vehicles (`checkRiders`).
   ...(input.participants !== undefined ? { participants: input.participants } : {}),
   ...(input.leadGuestName !== undefined ? { leadGuestName: input.leadGuestName } : {}),
   ...(input.leadGuestPhone !== undefined ? { leadGuestPhone: input.leadGuestPhone } : {}),
   ...(input.notes !== undefined ? { notes: input.notes ?? null } : {}),
+  ...(input.hasTransfer !== undefined || input.pickupPlace !== undefined ? transferOf(input, booking) : {}),
 });
 
 /** The booking's own current holds (not those of a change request), lent to its change request where they cover it. */
@@ -263,7 +266,7 @@ export async function modifyBooking(
         'This booking is priced per person; enter a resource count.',
       );
     }
-    const guest = guestData(input);
+    const guest = guestData(input, booking);
     const fields = Object.keys(guest);
     // A new price (staff only): an agency request is priced when it is confirmed, not before. It is multiplied by the
     // counts the booking ends up with: the current ones here, the planned ones for a new slot (below).
@@ -278,6 +281,13 @@ export async function modifyBooking(
     };
     checkEnd(booking, input);
     if (!changesSlot(booking, input)) {
+      if (input.participants !== undefined && booking.units > 0) {
+        const { type } = await tx.activity.findUniqueOrThrow({
+          where: { id: booking.activityId },
+          select: { type: true },
+        });
+        checkRiders(type, booking.units, input.participants);
+      }
       const price = priceFor({ units: booking.units, participants: input.participants ?? booking.participants });
       if (fields.length === 0 && !price) return;
       await tx.booking.update({
@@ -293,6 +303,7 @@ export async function modifyBooking(
     }
     const { path, activity, p } = await planChange(tx, orgCtx, booking, input, now);
     const participants = input.participants ?? booking.participants;
+    checkRiders(activity.type, p.units, participants);
     const price = priceFor({ units: p.units, participants });
     if (path === 'APPLY') {
       const holdExpiresAt =

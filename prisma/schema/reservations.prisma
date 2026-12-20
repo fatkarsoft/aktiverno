@@ -17,16 +17,16 @@ enum UnavailabilityReason {
 
 /// Interchangeable resources with a quantity (e.g. "ATV Single" × 20). With `tracksUnits`, quantity = number of ACTIVE units.
 model ResourcePool {
-  id             String                        @id @db.Uuid
-  organizationId String                        @map("organization_id")
+  id             String                   @id @db.Uuid
+  organizationId String                   @map("organization_id")
   name           String
   kind           String
   quantity       Int
-  tracksUnits    Boolean                       @default(false) @map("tracks_units")
-  archivedAt     DateTime?                     @map("archived_at") @db.Timestamptz(3)
-  version        Int                           @default(0)
-  createdAt      DateTime                      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tracksUnits    Boolean                  @default(false) @map("tracks_units")
+  archivedAt     DateTime?                @map("archived_at") @db.Timestamptz(3)
+  version        Int                      @default(0)
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
   units          ResourceUnit[]
   unavailability ResourceUnavailability[]
   activities     ActivityPool[]
@@ -127,6 +127,9 @@ model Booking {
   leadGuestName        String               @map("lead_guest_name")
   leadGuestPhone       String               @map("lead_guest_phone")
   notes                String?
+  /// Pick-up transfer (owner 2026-12-20); the place is required with a transfer.
+  hasTransfer          Boolean              @default(false) @map("has_transfer")
+  pickupPlace          String?              @map("pickup_place")
   currency             String               @default("TRY") @db.Char(3)
   /// Price per resource entered by the provider (ADR-0014; per person on bookings made before ADR-0015); null when only a
   /// total was entered, and on agency requests until the provider confirms them.

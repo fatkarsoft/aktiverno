@@ -75,7 +75,11 @@ let seq = 0;
 const pick = <T>(list: readonly T[]) => list[seq++ % list.length]!;
 const phone = () =>
   `+90 5${30 + (seq % 60)} ${String(100 + ((seq * 37) % 900))} ${String(10 + (seq % 89))} ${String(10 + ((seq * 7) % 89))}`;
+const PLACES = ['Kaya Otel, Göreme', 'Marina kapısı', 'Lara Beach Otel lobisi', 'Havalimanı dış hatlar'];
+const transfer = () =>
+  seq % 3 === 0 ? { hasTransfer: true, pickupPlace: pick(PLACES) } : { hasTransfer: false, pickupPlace: null };
 const guest = () => ({
+  ...transfer(),
   leadGuestName: pick(GUESTS),
   leadGuestPhone: phone(),
   notes: pick(NOTES),
@@ -139,7 +143,8 @@ async function direct(p: Provider, activityId: string, date: string, units: numb
     start: slot.start,
     end: slot.end,
     units,
-    participants: units + (seq % 3),
+    // Two riders per vehicle, sometimes one fewer (the ATV rule; other activities accept any count).
+    participants: units * 2 - (seq % 2),
     unitPriceMinor: p.unitPrice,
     ...guest(),
   });
@@ -172,6 +177,7 @@ async function askChange(p: Provider, agency: AuthenticatedContext, b: BookingVi
     start: slot.start,
     end: slot.end,
     units: b.units + 1,
+    participants: (b.units + 1) * 2,
     expectedVersion: b.version,
   });
 }
@@ -280,7 +286,7 @@ async function upcoming(p: Provider, agency: AuthenticatedContext, activityId: s
     [
       'acente bilgileri düzenledi',
       13,
-      (b) => modifyBooking(agency, b.id, { participants: b.participants + 1, notes: 'Bir kişi daha katılıyor' }),
+      (b) => modifyBooking(agency, b.id, { participants: b.participants - 1, notes: 'Bir kişi gelemiyor' }),
     ],
   ];
   for (const [what, d, then] of cases)
@@ -293,7 +299,7 @@ async function upcoming(p: Provider, agency: AuthenticatedContext, activityId: s
   await attempt('personel düzenledi', async () => {
     const b = await direct(p, activityId, day(5), 2);
     await modifyBooking(p.ctx, b.id, {
-      participants: 5,
+      participants: 3,
       notes: 'Değişti: bir kişi daha geliyor',
       expectedVersion: b.version,
     });

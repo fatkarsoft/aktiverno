@@ -88,6 +88,8 @@ const bookingViewSchema = z.object({
   leadGuestName: z.string(),
   leadGuestPhone: z.string(),
   notes: z.string().nullable(),
+  hasTransfer: z.boolean(),
+  pickupPlace: z.string().nullable(),
   currency: z.string(),
   unitPriceMinor: z.int().nullable(),
   totalMinor: z.int().nullable(),

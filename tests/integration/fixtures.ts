@@ -51,6 +51,8 @@ export async function activity(
     duration?: number;
     openingHours?: { weekday: number; open: string; close: string }[];
     name?: string;
+    /** Activity type; 'ATV' turns on the riders-per-vehicle rule (`ridersRange`), so the default is a neutral one. */
+    type?: string;
     activate?: boolean;
   } = {},
 ) {
@@ -58,7 +60,10 @@ export async function activity(
   const duration = opts.duration ?? 60;
   if (!Number.isInteger(duration) || duration < 5 || duration > 1440) throw new Error(`invalid duration ${duration}`);
   const poolId = opts.poolId ?? (await resourcePool(jar, opts.units ?? 5));
-  const { id } = await ok(await call(postActivity, jar, { body: { type: 'ATV', name: opts.name ?? 'ATV Turu' } }), 201);
+  const { id } = await ok(
+    await call(postActivity, jar, { body: { type: opts.type ?? 'Tur', name: opts.name ?? 'Test Turu' } }),
+    201,
+  );
   await ok(
     await call(patchActivity, jar, {
       id,

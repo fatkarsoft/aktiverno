@@ -39,4 +39,3 @@ model CatalogSettings {
 
   @@map("catalog_settings")
 }
-

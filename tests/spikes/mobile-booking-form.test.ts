@@ -7,6 +7,8 @@ const fields = {
   name: ' Test Guest ',
   phone: '05000000000',
   notes: 'Grup',
+  hasTransfer: false,
+  pickupPlace: '',
   total: '1.250,50',
 };
 it('prices a provider booking in minor units and preserves the interval displayed', () => {
@@ -53,4 +55,35 @@ it('accepts decimal entry and a formatted international guest number', () => {
     ok: true,
     body: { totalMinor: 125 },
   });
+});
+
+it('writes the phone one way and checks transfer and ATV riders like the server', async () => {
+  const { ridersRange: serverRange } = await import('../../src/modules/reservations/domain/booking');
+  const { ridersRange } = await import('../../mobile/src/lib/booking-form');
+  for (const [type, units] of [
+    ['ATV', 3],
+    ['atv', 1],
+    ['Balon', 2],
+    ['ATV', 0],
+  ] as const)
+    expect(ridersRange(type, units)).toEqual(serverRange(type, units));
+  expect(bookingPayload('id', slot, { ...fields, phone: '0555 111 22 33' }, false)).toMatchObject({
+    ok: true,
+    body: { leadGuestPhone: '+90 555 111 22 33', hasTransfer: false, pickupPlace: null },
+  });
+  expect(bookingPayload('id', slot, { ...fields, hasTransfer: true, pickupPlace: ' ' }, false)).toMatchObject({
+    ok: false,
+    error: 'pickupPlaceError',
+  });
+  expect(bookingPayload('id', slot, { ...fields, hasTransfer: true, pickupPlace: 'Kaya Otel' }, false)).toMatchObject({
+    ok: true,
+    body: { hasTransfer: true, pickupPlace: 'Kaya Otel' },
+  });
+  // 2 ATVs: 3 or 4 people.
+  expect(bookingPayload('id', slot, { ...fields, units: '2', people: '5' }, false, 'ATV')).toMatchObject({
+    ok: false,
+    error: 'riders',
+    riders: { min: 3, max: 4 },
+  });
+  expect(bookingPayload('id', slot, { ...fields, units: '2', people: '3' }, false, 'ATV')).toMatchObject({ ok: true });
 });

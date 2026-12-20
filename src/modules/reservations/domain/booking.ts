@@ -53,3 +53,13 @@ export function enteredPrice(
   if (unit !== null) return { unitPriceMinor: unit, totalMinor: unit * count };
   return null;
 }
+
+/**
+ * People per booking on ATV activities (owner rule 2026-12-20): an ATV takes two riders, and at most one ATV may go
+ * with a single rider, so N vehicles carry 2N or 2N − 1 people. Applies to activities whose type is "ATV" (any case);
+ * other activities, and bookings without vehicles, have no rule. Returns the allowed range or null.
+ */
+export function ridersRange(activityType: string, units: number): { min: number; max: number } | null {
+  if (units <= 0 || activityType.trim().toLocaleUpperCase('tr-TR') !== 'ATV') return null;
+  return { min: units * 2 - 1, max: units * 2 };
+}

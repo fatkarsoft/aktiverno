@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Input, Label, Spinner, Text, TextField } from 'heroui-native';
+import { Button, Input, Label, Spinner, Switch, Text, TextField } from 'heroui-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { DateStrip } from '@/components/date-strip';
@@ -9,6 +9,7 @@ import { IconButton, Section, useToneColor } from '@/components/ui';
 import { messages, problemMessage } from '@/i18n';
 import { api } from '@/lib/api';
 import { priceMinor, type Slot } from '@/lib/booking-form';
+import { formatPhone } from '@/lib/phone';
 import { todayInIstanbul } from '@/lib/config';
 import { activeMembership, useSession } from '@/lib/session';
 import type { Booking } from '@/lib/types';
@@ -42,8 +43,10 @@ function EditBooking({ id }: { id: string }) {
     name: '',
     phone: '',
     notes: '',
+    pickupPlace: '',
     total: '',
   });
+  const [hasTransfer, setHasTransfer] = useState(false);
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,6 +59,7 @@ function EditBooking({ id }: { id: string }) {
     if (!result.ok) return setLoadError(problemMessage(result.problem));
     const b = result.data;
     setBooking(b);
+    setHasTransfer(b.hasTransfer);
     setDay(b.start.slice(0, 10));
     setStart(null);
     setFields({
@@ -64,6 +68,7 @@ function EditBooking({ id }: { id: string }) {
       name: b.leadGuestName,
       phone: b.leadGuestPhone,
       notes: b.notes ?? '',
+      pickupPlace: b.pickupPlace ?? '',
       total: b.totalMinor === null ? '' : lira(b.totalMinor),
     });
   }, [path]);
@@ -127,6 +132,7 @@ function EditBooking({ id }: { id: string }) {
     label: string,
     maxLength: number,
     keyboardType: 'default' | 'phone-pad' | 'decimal-pad' | 'number-pad' = 'default',
+    multiline = false,
   ) {
     return (
       <TextField isDisabled={busy}>
@@ -137,6 +143,8 @@ function EditBooking({ id }: { id: string }) {
           editable={!busy}
           maxLength={maxLength}
           keyboardType={keyboardType}
+          multiline={multiline}
+          style={multiline ? { minHeight: 96, textAlignVertical: 'top' } : undefined}
           onChangeText={set(key)}
         />
       </TextField>
@@ -153,8 +161,9 @@ function EditBooking({ id }: { id: string }) {
       return setError(messages.errors.UNITS_REQUIRED!);
     if (!/^\d+$/.test(fields.people) || people < 1 || people > 10000) return setError(f.counts);
     const name = fields.name.trim();
-    const phone = fields.phone.trim();
-    if (name.length < 2 || phone.length < 5 || !/^[+0-9 ()-]+$/.test(phone)) return setError(f.guestError);
+    const phone = formatPhone(fields.phone);
+    if (name.length < 2 || !phone) return setError(f.guestError);
+    if (hasTransfer && fields.pickupPlace.trim().length < 2) return setError(f.pickupPlaceError);
     const totalChanged = priceable && fields.total.trim() !== initialTotal;
     const totalMinor = totalChanged ? priceMinor(fields.total) : null;
     if (totalChanged && (totalMinor === null || Number.isNaN(totalMinor))) return setError(f.amount);
@@ -163,6 +172,8 @@ function EditBooking({ id }: { id: string }) {
       leadGuestName: name,
       leadGuestPhone: phone,
       notes: fields.notes.trim() || null,
+      hasTransfer,
+      pickupPlace: hasTransfer ? fields.pickupPlace.trim() : null,
       participants: people,
       ...(slotChanged ? { units } : {}),
       // The end shown with the new start: the server refuses it if the duration changed meanwhile (SLOT_CHANGED).
@@ -272,11 +283,19 @@ function EditBooking({ id }: { id: string }) {
               <View className="flex-1">{field('people', f.people, 5, 'number-pad')}</View>
             </View>
           </Section>
-          <Section title={messages.detail.guestSection}>
+          <Section title={f.customer}>
             {field('name', f.guest, 120)}
             {field('phone', f.phone, 40, 'phone-pad')}
-            {field('notes', f.notes, 2000)}
+            <View className="flex-row items-center justify-between gap-3">
+              <View className="flex-1">
+                <Text className="text-sm font-medium text-foreground">{f.transfer}</Text>
+                <Text className="text-xs text-muted">{f.transferHint}</Text>
+              </View>
+              <Switch isDisabled={busy} isSelected={hasTransfer} onSelectedChange={setHasTransfer} />
+            </View>
+            {hasTransfer && field('pickupPlace', f.pickupPlace, 200)}
           </Section>
+          <Section title={f.description}>{field('notes', f.descriptionLabel, 2000, 'default', true)}</Section>
           {priceable && (
             <Section title={messages.detail.total}>
               {field('total', t.total, 18, 'decimal-pad')}

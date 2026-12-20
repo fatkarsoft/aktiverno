@@ -18,7 +18,7 @@ export default async function NewBookingPage() {
   if (active.organization.kind !== 'PROVIDER') return <ProviderOnlyNotice />;
   const activities = (await listActivities(active))
     .filter((a) => a.status === 'ACTIVE')
-    .map((a) => ({ id: a.id, name: a.name }));
+    .map((a) => ({ id: a.id, name: a.name, type: a.type }));
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">

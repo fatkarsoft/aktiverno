@@ -101,6 +101,7 @@ export function BookingDetail({
     isAgency ? [t('detail.provider'), b.providerName] : [t('detail.agency'), b.agencyName ?? t('direct')],
     [t('detail.guest'), b.leadGuestName],
     [t('detail.phone'), b.leadGuestPhone],
+    [t('detail.transfer'), b.hasTransfer ? b.pickupPlace : t('detail.noTransfer')],
     [t('detail.notes'), b.notes],
   ];
   return (

@@ -13,11 +13,12 @@ import {
   type OrganizationContext,
 } from '@/modules/organizations';
 import { AppError } from '@/shared/errors';
+import { formatPhone } from '@/shared/phone';
 import { uuidv7 } from '@/shared/ids';
 import { CURRENCY, TIME_ZONE } from '@/shared/locale';
 import { utcToWallTime, wallTimeToUtc } from '@/shared/zoned-time';
 import { freeUnits, heldOver, slotAt, type Hold } from '../domain/availability';
-import { agencyMayCancel, bookingNumberOf, enteredPrice, holdExpiry } from '../domain/booking';
+import { agencyMayCancel, bookingNumberOf, enteredPrice, holdExpiry, ridersRange } from '../domain/booking';
 import { addDays, BOOKING_HORIZON_DAYS, isoWeekday } from '../domain/calendar';
 import { enqueueBookingEvents } from './booking-events';
 import { busyWindows, lockPools } from './busy';
@@ -63,6 +64,48 @@ export const quoteSchema = z.object(slotFields).strict();
  */
 /** Largest total a booking can carry (10 million TL; `total_minor` is a PostgreSQL INTEGER). */
 export const MAX_TOTAL_MINOR = 1_000_000_000;
+
+/** A phone number in any common spelling, stored as `formatPhone` writes it (+90 555 111 22 33). */
+export const phoneField = z
+  .string()
+  .trim()
+  .max(40)
+  .transform((value, ctx) => {
+    const phone = formatPhone(value);
+    if (!phone) {
+      ctx.addIssue({ code: 'custom', message: 'INVALID_PHONE' });
+      return z.NEVER;
+    }
+    return phone;
+  });
+
+/**
+ * Transfer fields as stored: the place is required with a transfer and dropped without one. `current` is the booking
+ * being edited (what the request leaves out stays as it is).
+ */
+export function transferOf(
+  input: { hasTransfer?: boolean; pickupPlace?: string | null },
+  current: { hasTransfer: boolean; pickupPlace: string | null } = { hasTransfer: false, pickupPlace: null },
+): { hasTransfer: boolean; pickupPlace: string | null } {
+  const hasTransfer = input.hasTransfer ?? current.hasTransfer;
+  const place = input.pickupPlace !== undefined ? input.pickupPlace || null : current.pickupPlace;
+  if (!hasTransfer) return { hasTransfer: false, pickupPlace: null };
+  if (!place || place.length < 2) {
+    throw invalid('/pickupPlace', 'PICKUP_PLACE_REQUIRED', 'Enter where the customer is picked up.');
+  }
+  return { hasTransfer: true, pickupPlace: place };
+}
+
+/** People per booking on ATV activities (`ridersRange`); 422 PARTICIPANTS_PER_VEHICLE outside 2N − 1…2N. */
+export function checkRiders(activityType: string, units: number, participants: number) {
+  const range = ridersRange(activityType, units);
+  if (range && (participants < range.min || participants > range.max)) {
+    throw new AppError('VALIDATION_FAILED', `Enter ${range.min} or ${range.max} people for ${units} vehicles.`, {
+      errors: [{ pointer: '/participants', code: 'PARTICIPANTS_PER_VEHICLE' }],
+      extensions: { reason: 'PARTICIPANTS_PER_VEHICLE', min: range.min, max: range.max },
+    });
+  }
+}
 export const priceFields = {
   unitPriceMinor: z.number().int().min(0).max(100_000_000).nullish(),
   totalMinor: z.number().int().min(0).max(MAX_TOTAL_MINOR).nullish(),
@@ -73,16 +116,16 @@ export const priceSchema = z.object({ ...priceFields, ...decisionVersion }).stri
 export const createBookingSchema = z
   .object({
     ...slotFields,
+    /** The customer (owner 2026-12-20: "müşteri", formerly the lead guest): name and a valid phone number. */
     leadGuestName: z.string().trim().min(2).max(120),
-    leadGuestPhone: z
-      .string()
-      .trim()
-      .min(5)
-      .max(40)
-      .regex(/^[+0-9 ()-]+$/),
-    /** People coming (e.g. 5 for 3 ATVs); recorded, no rule between people and resources. */
+    leadGuestPhone: phoneField,
+    /** People coming; on ATV activities 2 per vehicle, one vehicle may carry one (`ridersRange`). */
     participants: z.number().int().min(1).max(10_000),
+    /** Booking description (shown as "Randevu açıklaması"). */
     notes: z.string().trim().max(2000).nullish(),
+    /** Pick-up from a hotel or another place; the place is required with a transfer (`transferOf`). */
+    hasTransfer: z.boolean().optional(),
+    pickupPlace: z.string().trim().max(200).nullish(),
     ...priceFields,
   })
   .strict();
@@ -137,6 +180,8 @@ export type BookingView = {
   leadGuestName: string;
   leadGuestPhone: string;
   notes: string | null;
+  hasTransfer: boolean;
+  pickupPlace: string | null;
   currency: string;
   /** Price per resource as entered by the provider (per person on bookings before ADR-0015); null for a typed total. */
   unitPriceMinor: number | null;
@@ -361,6 +406,7 @@ async function createAs(
       : `own:${idempotencyKey}`
     : null;
   const requestHash = hashOf(input);
+  const transfer = transferOf(input);
   const result = await inTransaction(async (tx) => {
     if (storedKey) {
       // Serialize requests with the same key: a concurrent retry waits here and then sees the committed booking,
@@ -383,6 +429,7 @@ async function createAs(
     if (agencyId) await activeProvider(providerId, tx);
     const p = await plan(tx, providerId, input);
     const participants = input.participants;
+    checkRiders(p.activity.type, p.units, participants);
     const bookingId = uuidv7();
     // Agencies send no price (schema); the provider's own bookings always carry one (checked above).
     const entered = agencyId ? null : enteredPrice(input, p.units);
@@ -405,6 +452,7 @@ async function createAs(
         leadGuestName: input.leadGuestName,
         leadGuestPhone: input.leadGuestPhone,
         notes: input.notes ?? null,
+        ...transfer,
         currency: CURRENCY,
         unitPriceMinor: price?.unitPriceMinor ?? null,
         totalMinor: price?.totalMinor ?? null,
@@ -669,6 +717,8 @@ export async function toViews(rows: BookingRow[]): Promise<BookingView[]> {
     leadGuestName: row.leadGuestName,
     leadGuestPhone: row.leadGuestPhone,
     notes: row.notes,
+    hasTransfer: row.hasTransfer,
+    pickupPlace: row.pickupPlace,
     currency: row.currency,
     unitPriceMinor: row.unitPriceMinor,
     totalMinor: row.totalMinor,

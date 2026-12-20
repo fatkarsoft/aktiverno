@@ -34,6 +34,8 @@ export interface ApiResponses {
       leadGuestName: string;
       leadGuestPhone: string;
       notes: string | null;
+      hasTransfer: boolean;
+      pickupPlace: string | null;
       currency: string;
       unitPriceMinor: number | null;
       totalMinor: number | null;
@@ -81,6 +83,8 @@ export interface ApiResponses {
           leadGuestName: string;
           leadGuestPhone: string;
           notes: string | null;
+          hasTransfer: boolean;
+          pickupPlace: string | null;
           currency: string;
           unitPriceMinor: number | null;
           totalMinor: number | null;
@@ -129,6 +133,8 @@ export interface ApiResponses {
           leadGuestName: string;
           leadGuestPhone: string;
           notes: string | null;
+          hasTransfer: boolean;
+          pickupPlace: string | null;
           currency: string;
           unitPriceMinor: number | null;
           totalMinor: number | null;

@@ -114,8 +114,14 @@ stateDiagram-v2
 - BR-BKG-07 Cancellation releases capacity immediately. Cancellation fees/penalties are recorded as data only (no payment processing in MVP). [PENDING Q-06]
 - BR-BKG-08 Agencies may cancel their own bookings: a pending request until the start, a confirmed booking until the activity's cancellation cut-off (organization default 24 h); after that only the provider may. The same cut-off applies to an agency's change of a confirmed booking (S8). [DECIDED with Q-05; implemented S7/S8]
 - BR-BKG-09 Every state change is recorded with actor and reason (audit log, target `booking`; S6).
-- BR-BKG-12 (S6) Guest data: lead guest name and phone required; notes optional (Q-15 decided). The hotel/pickup and
-  agency-reference fields were removed on 2026-12-17 (owner); such details go into the notes.
+- BR-BKG-12 (S6) Customer data ("Müşteri", formerly lead guest): name and phone required; the phone must be a valid
+  Turkish number (any common spelling) or an international number with a country code, and is stored one way
+  (`+90 555 111 22 33`, otherwise `+<digits>`; `src/shared/phone.ts`). Optional booking description ("Randevu açıklaması",
+  the `notes` field). Transfer: an optional switch; with a transfer the pick-up place is required (one text field), without
+  one no place is kept (owner 2026-12-20). The earlier hotel/pickup and agency-reference fields were removed on 2026-12-17.
+- BR-BKG-13 (owner 2026-12-20) ATV riders: on activities whose type is "ATV", N vehicles carry 2N or 2N − 1 people (two
+  riders per vehicle, at most one vehicle with a single rider); more or fewer is refused (422 `PARTICIPANTS_PER_VEHICLE`)
+  on create, edit and change requests. Other activity types keep a free people count.
 - BR-BKG-13 (ADR-0014, 2026-12-09) The provider enters each booking's price: per resource (e.g. per ATV) or per person, and/or a
   total (total = unit price × count unless typed). Own bookings need it at creation; agency requests carry none until the
   provider confirms them, which needs a price; the agency sees the price only once confirmed.

@@ -33,7 +33,7 @@ export default async function AgencyBookPage({
     throw error;
   });
   if (!result) notFound();
-  const activities = result.activities.map((a) => ({ id: a.id, name: a.name }));
+  const activities = result.activities.map((a) => ({ id: a.id, name: a.name, type: a.type }));
   return (
     <div className="flex flex-col gap-6">
       <Button

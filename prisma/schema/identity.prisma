@@ -26,17 +26,17 @@ model User {
 }
 
 model Session {
-  id                   String   @id
-  expiresAt            DateTime @map("expires_at") @db.Timestamptz(3)
-  token                String   @unique
-  ipAddress            String?  @map("ip_address")
-  userAgent            String?  @map("user_agent")
+  id                   String       @id
+  expiresAt            DateTime     @map("expires_at") @db.Timestamptz(3)
+  token                String       @unique
+  ipAddress            String?      @map("ip_address")
+  userAgent            String?      @map("user_agent")
   /// Active organization of this session (Better Auth organization plugin); validated server-side on use.
-  activeOrganizationId String?  @map("active_organization_id")
-  userId               String   @map("user_id")
-  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  activeOrganizationId String?      @map("active_organization_id")
+  userId               String       @map("user_id")
+  user                 User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt            DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
   pushDevices          PushDevice[]
 
   @@index([userId])
