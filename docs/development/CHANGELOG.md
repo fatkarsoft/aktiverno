@@ -5,6 +5,7 @@ Format based on Keep a Changelog. Versions follow SemVer once the application is
 ## [Unreleased]
 
 ### Changed
+- 2026-12-21: "WhatsApp ile gönder" is for providers only (agencies no longer see it) and shows the WhatsApp mark (simple-icons, TD-035).
 - 2026-12-20: Transfer bookings get a "WhatsApp ile gönder" button (web and mobile detail, provider and agency) that opens WhatsApp with the customer details; the sender picks the recipient (wa.me link, free; the WhatsApp APIs and unofficial libraries were considered and declined for now).
 - 2026-12-20: Compact booking form (web new/edit/agency request): one card, activity, date, vehicles and people on one row, customer, phone, transfer and pick-up on one row, two-line description; summary, price and actions in a footer under the fields that sticks to the bottom of the window on wide screens.
 - 2026-12-20: Price definitions ("Fiyat Tanım", ADR-0018): providers keep a default price per vehicle for each agency and activity (settings tab and mobile menu); it fills the price when confirming that agency's request and stays editable. Migration `20261220110353_agency_prices`.

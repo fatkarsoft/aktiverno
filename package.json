@@ -10,6 +10,7 @@
   },
   "scripts": {
     "mobile:api": "node scripts/generate-mobile-api.mjs",
+    "mobile:icons": "node scripts/generate-brand-icons.mjs",
     "dev": "next dev --port 3030",
     "build": "prisma generate && next build && node scripts/build-worker.mjs",
     "start": "next start --port 3030",
@@ -62,6 +63,7 @@
     "react-aria-components": "1.23.0",
     "react-dom": "19.3.1",
     "redis": "6.4.0",
+    "simple-icons": "16.41.0",
     "tailwind-merge": "3.7.3",
     "zod": "4.6.7"
   },
