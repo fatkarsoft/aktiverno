@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { transferMessage, whatsAppShareLink } from '@/shared/transfer-message';
+import { WhatsAppIcon } from '@/ui/components/foundations/brand/whatsapp-icon';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { FormAlert } from '@/features/auth/auth-card';
@@ -99,9 +100,10 @@ export function BookingDetail({
   };
 
   // Transfer bookings: send the customer details to the driver or transfer company over WhatsApp (owner request
-  // 2026-12-20). A wa.me link without a number, so the sender picks the recipient and sends from their own WhatsApp.
+  // 2026-12-20; providers only, 2026-12-21). A wa.me link without a number: the sender picks the recipient and sends
+  // from their own WhatsApp.
   const whatsApp =
-    b.hasTransfer && open
+    b.hasTransfer && open && !isAgency
       ? whatsAppShareLink(
           transferMessage(b, {
             title: t('detail.whatsapp.title'),
@@ -263,7 +265,14 @@ export function BookingDetail({
                 </>
               )}
               {whatsApp && (
-                <Button size="md" color="secondary" href={whatsApp} target="_blank" rel="noopener noreferrer">
+                <Button
+                  size="md"
+                  color="secondary"
+                  href={whatsApp}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  iconLeading={WhatsAppIcon}
+                >
                   {t('detail.whatsapp.button')}
                 </Button>
               )}

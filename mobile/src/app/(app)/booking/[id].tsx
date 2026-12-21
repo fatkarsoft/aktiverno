@@ -5,6 +5,7 @@ import { Alert, Linking, RefreshControl, ScrollView, View } from 'react-native';
 import { BookingStatusChip } from '@/components/booking-status-chip';
 import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
+import { WhatsAppIcon } from '@/components/whatsapp-icon';
 import { IconButton, InfoRow, ListRow, Section, useToneColor } from '@/components/ui';
 import { messages, problemMessage } from '@/i18n';
 import { api } from '@/lib/api';
@@ -284,8 +285,8 @@ function BookingDetail({ id }: { id: string }) {
               />
               <InfoRow icon="pin" label={t.transfer} value={booking.hasTransfer ? booking.pickupPlace : t.noTransfer} />
               <InfoRow icon="note" label={t.notes} value={booking.notes} />
-              {/* Transfer bookings: customer details to the driver over WhatsApp; the sender picks the recipient. */}
-              {booking.hasTransfer && (booking.status === 'PENDING' || booking.status === 'CONFIRMED') && (
+              {/* Transfer bookings, providers only: customer details to the driver over WhatsApp; the sender picks the recipient. */}
+              {!agency && booking.hasTransfer && (booking.status === 'PENDING' || booking.status === 'CONFIRMED') && (
                 <Button
                   testID="booking-whatsapp"
                   variant="outline"
@@ -296,7 +297,8 @@ function BookingDetail({ id }: { id: string }) {
                     )
                   }
                 >
-                  {t.whatsApp}
+                  <WhatsAppIcon />
+                  <Button.Label>{t.whatsApp}</Button.Label>
                 </Button>
               )}
             </Section>
